@@ -31,7 +31,7 @@ class HardeningTest
     {
         $root = dirname(__DIR__);
         $code = sprintf(
-            "define(\"APP_ENV\", \"$appEnv\"); define(\"DB_NAME\", \"$dbName\"); define(\"DB_HOST\", \"$dbHost\"); define(\"DB_PORT\", \"$dbPort\"); define(\"DB_NAME_TEST\", \"$allowlistDbName\"); try { require \"$root/tests/fixtures.php\"; echo 'LOADED'; } catch (Throwable $e) { echo 'REFUSED: ' . $e->getMessage(); }"
+            "define(\"APP_ENV\", \"$appEnv\"); define(\"DB_NAME\", \"$dbName\"); define(\"DB_HOST\", \"$dbHost\"); define(\"DB_PORT\", \"$dbPort\"); define(\"DB_NAME_TEST\", \"$allowlistDbName\"); try { require \"$root/tests/fixtures.php\"; echo 'LOADED'; } catch (Throwable \$e) { echo 'REFUSED: ' . \$e->getMessage(); }"
         );
         $cmd = escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 -d display_errors=0 -r ' . escapeshellarg($code) . ' 2>&1';
         $output = (string)shell_exec('cd ' . escapeshellarg($root) . ' && ' . $cmd);
