@@ -272,11 +272,21 @@ function getAttendanceStatuses(): array
     return ['present' => 'Present', 'absent' => 'Absent', 'late' => 'Late', 'excused' => 'Excused'];
 }
 
+function isOnOrBeforeToday(string $date, ?string $today = null): bool
+{
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return false;
+    }
+    $today = $today ?: date('Y-m-d');
+    return $date <= $today;
+}
+
 function markAttendance(PDO $pdo, int $schoolId, int $studentId, string $date, string $status, ?string $remarks, ?int $markedBy): bool
 {
     if (!array_key_exists($status, getAttendanceStatuses())
         || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)
-        || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) {
+        || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))
+        || !isOnOrBeforeToday($date)) {
         return false;
     }
     $studentCheck = $pdo->prepare("SELECT id FROM students WHERE id = ? AND school_id = ? LIMIT 1");
@@ -403,8 +413,11 @@ function consumePasswordResetToken(PDO $pdo, string $raw, string $newPassword): 
         $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
         if ($passwordHash === false) throw new RuntimeException('Password hashing failed.');
 
+        $versionSql = dbTableHasColumn($pdo, 'users', 'session_version')
+            ? ', session_version = session_version + 1'
+            : '';
         $userStmt = $pdo->prepare(
-            "UPDATE users SET password = ?, must_change_password = 0
+            "UPDATE users SET password = ?, must_change_password = 0{$versionSql}
              WHERE email = ? AND is_active = 1"
         );
         $userStmt->execute([$passwordHash, $token['email']]);
@@ -436,9 +449,9 @@ function consumePasswordResetToken(PDO $pdo, string $raw, string $newPassword): 
  * Order of preference:
  *   1. SMTP (configured via MAIL_* env vars)
  *   2. PHP mail() wrapper
- *   3. Local dev fallback: append link to storage/logs/reset-links.log
  *
- * Never returns the raw token to the caller; the response is always generic.
+ * Never returns the raw token to the caller and never writes it to a log.
+ * The HTTP response is always generic.
  */
 function sendPasswordResetEmail(string $email, string $token): bool
 {
@@ -605,22 +618,8 @@ function sendPasswordResetEmail(string $email, string $token): bool
         }
     }
 
-    // Local development fallback: the log directory is blocked by .htaccess.
-    $isLocalDev = (getenv('APP_ENV') ?? 'local') === 'local'
-        && in_array($_SERVER['HTTP_HOST'] ?? 'localhost', ['localhost', '127.0.0.1', '::1'], true);
-    if ($isLocalDev) {
-        try {
-            $logDir = dirname(__DIR__) . '/storage/logs';
-            if (!is_dir($logDir)) @mkdir($logDir, 0700, true);
-            $logFile = $logDir . '/reset-links.log';
-            $entry = date('Y-m-d H:i:s') . ' | ' . $email . ' | ' . $resetLink . "\n";
-            file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
-            return true;
-        } catch (Throwable $e) {
-            error_log('Local reset link logging failed: ' . $e->getMessage());
-        }
-    }
-
+    // Do not write reset links to disk. A link in a log is a password.
+    // If SMTP and mail() both fail, the caller shows a generic delivery error.
     return false;
 }
 
@@ -676,6 +675,9 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
 
     $max = (float)$assessment['max_marks'];
     if ($marks !== null && ($marks < 0 || $marks > $max)) {
+        return false;
+    }
+    if ($remarks !== null && mb_strlen($remarks) > 500) {
         return false;
     }
 
@@ -797,8 +799,10 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
     if ($amount <= 0 || abs($amount - round($amount, 2)) > 0.00001
         || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)
         || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))
+        || !isOnOrBeforeToday($date)
         || ($method !== null && !in_array($method, $validMethods, true))
-        || ($reference !== null && mb_strlen($reference) > 100)) {
+        || ($reference !== null && mb_strlen($reference) > 100)
+        || ($notes !== null && mb_strlen($notes) > 500)) {
         return false;
     }
 
@@ -899,6 +903,8 @@ function requireAuth() {
         header('Location: ' . getBasePath() . 'auth/login.php');
         exit;
     }
+    // Every authenticated gate re-checks account, role, school and session version.
+    enforceSession();
 }
 
 // Require specific role
@@ -994,6 +1000,56 @@ function logActivity($pdo, $userId, $action, $entityType = null, $entityId = nul
 }
 
 // Alias for logActivity
+/**
+ * Sliding-window rate limit backed by the rate_limits table.
+ *
+ * Records one attempt when the window is not full and returns true when the
+ * caller must be refused. Failures are logged and treated as "allowed" so a
+ * missing table can never lock every user out of the application.
+ */
+function rate_limit_exceeded(PDO $pdo, string $bucket, string $identifier, int $maxAttempts, int $windowSeconds): bool {
+    if ($maxAttempts <= 0 || $windowSeconds <= 0 || strlen($bucket) > 40) {
+        return true;
+    }
+    $key = hash('sha256', $identifier);
+    // Serialize requests for this bucket/identifier. Without a per-key lock,
+    // simultaneous requests can all observe the same count and bypass quota.
+    $lockName = 'rl:' . substr(hash('sha256', $bucket . ':' . $key), 0, 61);
+    $locked = false;
+    try {
+        $lock = $pdo->prepare('SELECT GET_LOCK(?, 2)');
+        $lock->execute([$lockName]);
+        $locked = (int)$lock->fetchColumn() === 1;
+        if (!$locked) {
+            return true;
+        }
+
+        // Use the database clock so connection time zones cannot shift the window.
+        $pdo->prepare("DELETE FROM rate_limits WHERE bucket = ? AND created_at < DATE_SUB(NOW(), INTERVAL ? SECOND)")
+            ->execute([$bucket, $windowSeconds]);
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE bucket = ? AND identifier = ? AND created_at >= DATE_SUB(NOW(), INTERVAL ? SECOND)");
+        $stmt->execute([$bucket, $key, $windowSeconds]);
+        if ((int)$stmt->fetchColumn() >= $maxAttempts) {
+            return true;
+        }
+        $pdo->prepare("INSERT INTO rate_limits (bucket, identifier) VALUES (?, ?)")->execute([$bucket, $key]);
+        return false;
+    } catch (PDOException $e) {
+        // If the limiter cannot be trusted, deny the protected operation.
+        error_log('Rate limit check failed closed: ' . $e->getMessage());
+        return true;
+    } finally {
+        if ($locked) {
+            try {
+                $release = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+                $release->execute([$lockName]);
+            } catch (Throwable $e) {
+                error_log('Rate limit lock release failed: ' . $e->getMessage());
+            }
+        }
+    }
+}
+
 function recordActivity($pdo, $userId, $action, $entityType = null, $entityId = null, $description = null) {
     return logActivity($pdo, $userId, $action, $entityType, $entityId, $description);
 }
@@ -1165,24 +1221,82 @@ function getActiveEmergencyAlert($pdo, $schoolId = null) {
     }
 }
 
-// Get upcoming school events and holidays
-// $schoolId null = platform-wide feed (super admin); otherwise tenant-scoped.
+// Upcoming events for one school. A missing school id returns nothing —
+// never the calendar of every tenant.
 function getSchoolEventsList($pdo, $limit = 6, $onlyUpcoming = true, ?int $schoolId = null) {
+    if ($schoolId === null || $schoolId <= 0) {
+        return [];
+    }
     try {
         $where = $onlyUpcoming ? "event_date >= CURDATE() AND status != 'Cancelled'" : "1=1";
-        $params = [];
-        if ($schoolId !== null) {
-            $where .= " AND e.school_id = ?";
-            $params[] = (int)$schoolId;
-        }
+        $where .= " AND e.school_id = ?";
         $stmt = $pdo->prepare("SELECT e.*, u.full_name as author_name FROM school_events e LEFT JOIN users u ON e.created_by = u.id WHERE $where ORDER BY e.event_date ASC LIMIT ?");
-        foreach ($params as $i => $p) $stmt->bindValue($i + 1, $p, PDO::PARAM_INT);
-        $stmt->bindValue(count($params) + 1, (int)$limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, (int)$schoolId, PDO::PARAM_INT);
+        $stmt->bindValue(2, (int)$limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         return [];
     }
+}
+
+// Only a platform super administrator is unbounded by a school.
+// A school-scoped "admin" with a NULL school_id is not a platform operator.
+function isPlatformOperator(string $role, $schoolId = null): bool
+{
+    return $role === 'super_admin';
+}
+
+function dbTableHasColumn(PDO $pdo, string $table, string $column): bool
+{
+    static $cache = [];
+    $key = $table . '.' . $column;
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+        return $cache[$key] = false;
+    }
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?"
+        );
+        $stmt->execute([$table, $column]);
+        return $cache[$key] = ((int)$stmt->fetchColumn() > 0);
+    } catch (Throwable $e) {
+        return $cache[$key] = false;
+    }
+}
+
+function hashUnusablePassword(): string
+{
+    $hash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+    if ($hash === false) {
+        throw new RuntimeException('Password hashing failed.');
+    }
+    return $hash;
+}
+
+/**
+ * Email a single-use setup/reset link. The raw token is never returned.
+ */
+function deliverAccountSetupLink(PDO $pdo, string $email): bool
+{
+    $token = createPasswordResetToken($pdo, $email);
+    if ($token === null) {
+        return false;
+    }
+    return sendPasswordResetEmail($email, $token);
+}
+
+function accountProvisionedMessage(string $email, bool $setupEmailSent): string
+{
+    $who = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : 'the new account';
+    if ($setupEmailSent) {
+        return 'Account created for ' . $who . '. A one-time setup link was emailed. It expires in one hour. The password is not shown.';
+    }
+    return 'Account created for ' . $who . ', but the setup email could not be sent. Ask them to use Forgot password. No password was displayed or logged.';
 }
 
 // Enforce session validation on every request (C4: live session invalidation)
@@ -1196,9 +1310,8 @@ function getSchoolEventsList($pdo, $limit = 6, $onlyUpcoming = true, ?int $schoo
  *   - students.id       (must exist and be scoped to the user's school)
  *   - schools.is_active / schools.status (suspended/disabled -> immediate logout)
  *
- * Results are cached for at most 60 seconds per session, keyed to a fingerprint
- * of user_id + role + school_id, so a normal page load doesn't hit the DB beyond
- * once a minute but a suspension/deactivation is enforced within 60s.
+ * Results are not cached. Deactivation, suspension, trial expiry, role changes
+ * and password changes take effect on the next request.
  *
  * Safe to call from AJAX/JSON endpoints: responds with 401 JSON instead of an
  * HTML redirect when the request is an XHR / expects JSON.
@@ -1261,26 +1374,17 @@ function enforceSession(?PDO $pdo = null): void
         $fail('invalid_role', $isAjax);
     }
 
-    // 3. Without a DB handle, only the structural checks above can run
-    //    (e.g. during the login POST before $pdo is available).
-    if (!$pdo) {
-        return;
+    // 3. Authentication must fail closed if the database cannot be reached.
+    // Structural session keys alone are never sufficient authorization.
+    if (!$pdo instanceof PDO) {
+        $fail('session_validation_unavailable', $isAjax);
     }
 
-    // 4. Up to 60s of caching keyed to the session fingerprint.
-    $now = time();
-    $validatedAt = (int)($_SESSION['_validated_at'] ?? 0);
-    $fingerprint = hash('sha256',
-        (string)($_SESSION['user_id'] ?? '') . '|' .
-        (string)($_SESSION['user_role'] ?? '') . '|' .
-        (string)($_SESSION['school_id'] ?? '')
-    );
-    if ($validatedAt > 0 && ($now - $validatedAt) < 60 && ($_SESSION['_validated_fp'] ?? '') === $fingerprint) {
-        return;
+    $userColumns = 'id, role, is_active, school_id';
+    if (dbTableHasColumn($pdo, 'users', 'session_version')) {
+        $userColumns .= ', session_version';
     }
-
-    // 5. Re-read the user row and check account state
-    $stmt = $pdo->prepare("SELECT id, role, is_active, school_id FROM users WHERE id = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT {$userColumns} FROM users WHERE id = ? LIMIT 1");
     $stmt->execute([(int)$_SESSION['user_id']]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -1293,20 +1397,38 @@ function enforceSession(?PDO $pdo = null): void
         $fail('role_changed', $isAjax);
     }
 
-    // 6. School-scoped roles must have a live, non-suspended school
+    if (array_key_exists('session_version', $user)) {
+        $liveVersion = (int)$user['session_version'];
+        if (!isset($_SESSION['session_version']) || (int)$_SESSION['session_version'] !== $liveVersion) {
+            $fail('session_revoked', $isAjax);
+        }
+    }
+
+    // School-scoped roles must have a live, non-suspended, non-expired school.
     $schoolScoped = in_array((string)$user['role'], ['school_admin', 'admin', 'teacher', 'student', 'parent'], true);
     if ($schoolScoped) {
         if (empty($user['school_id'])) {
             $fail('school_id_missing', $isAjax);
         }
-        $sStmt = $pdo->prepare("SELECT id, status, is_active FROM schools WHERE id = ? LIMIT 1");
+        $schoolColumns = 'id, status, is_active';
+        if (dbTableHasColumn($pdo, 'schools', 'trial_ends_at')) {
+            $schoolColumns .= ', trial_ends_at';
+        }
+        $sStmt = $pdo->prepare("SELECT {$schoolColumns} FROM schools WHERE id = ? LIMIT 1");
         $sStmt->execute([(int)$user['school_id']]);
         $school = $sStmt->fetch(PDO::FETCH_ASSOC);
         if (!$school || (int)$school['is_active'] !== 1) {
             $fail('school_inactive', $isAjax);
         }
-        if (in_array(strtolower((string)$school['status']), ['suspended', 'disabled'], true)) {
+        $schoolStatus = strtolower((string)($school['status'] ?? 'active'));
+        if (in_array($schoolStatus, ['suspended', 'disabled'], true)) {
             $fail('school_suspended', $isAjax);
+        }
+        if ($schoolStatus === 'trial' && !empty($school['trial_ends_at'])) {
+            $trialEnds = strtotime((string)$school['trial_ends_at']);
+            if ($trialEnds !== false && $trialEnds < time()) {
+                $fail('trial_expired', $isAjax);
+            }
         }
         $_SESSION['school_id'] = (int)$user['school_id'];
     } else {
@@ -1324,14 +1446,6 @@ function enforceSession(?PDO $pdo = null): void
         }
         $_SESSION['student_id'] = (int)$studentId;
     }
-
-    // 8. Cache the successful validation for up to 60 seconds
-    $_SESSION['_validated_at'] = $now;
-    $_SESSION['_validated_fp'] = hash('sha256',
-        (string)$_SESSION['user_id'] . '|' .
-        (string)$_SESSION['user_role'] . '|' .
-        (string)($_SESSION['school_id'] ?? '')
-    );
 }
 
 // Force a first-login password change when users.must_change_password is set.

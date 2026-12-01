@@ -38,13 +38,15 @@ jobs:
       DB_NAME_TEST: edusphere_test
     steps:
       - name: Checkout latest code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           extensions: mbstring, pdo, pdo_mysql, openssl, json, curl
           coverage: none
+      - name: Invite and session regression (no database)
+        run: php tests/security_invite_regression.php
       - name: Wait for MySQL
         run: |
           until mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent; do
@@ -95,6 +97,8 @@ jobs:
         run: find . -type f -name '*.php' -not -path './storage/cache/*' -exec php -l {} \;
       - name: Run automated tests
         run: php tests/run_tests.php
+      - name: Payment concurrency across two processes
+        run: php tests/concurrency_payment_test.php
       - name: Start PHP web server for portal smoke tests
         run: |
           php -S 127.0.0.1:8090 > /tmp/academics-php-server.log 2>&1 &
@@ -116,6 +120,13 @@ jobs:
         env:
           ACADEMICS_BASE: http://127.0.0.1:8090
         run: php tests/browser_smoke.php
+      - name: Browser workflows for all six roles (Playwright)
+        env:
+          ACADEMICS_BASE: http://127.0.0.1:8090
+        run: |
+          npm install --no-save @playwright/test@1.49.1
+          npx playwright install --with-deps chromium
+          npx playwright test --config=tests/e2e/playwright.config.js
       - name: Show PHP server diagnostics on failure
         if: failure()
         run: cat /tmp/academics-php-server.log
@@ -127,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 🚚 Checkout latest code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 2
 
@@ -145,6 +156,7 @@ jobs:
             **/.github*
             **/.github*/**
             **/tests/**
+            **/.env*
             **/storage/*.php
             **/storage/cache/**
             **/storage/logs/**

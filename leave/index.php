@@ -11,21 +11,26 @@ $schoolId = currentSchoolId();
 $userId = (int)$_SESSION['user_id'];
 $role = getUserRole();
 
-// ---- Scope ----
+// ---- Scope: one school, and parents only see leave filed by a linked child ----
 $where = [];
 $params = [];
-if (!isSuperAdmin()) {
+if ($schoolId) {
     $where[] = 'lr.school_id = ?';
     $params[] = $schoolId;
+} else {
+    $where[] = '1=0';
 }
-// Parent: only see leave requests for linked children via parent_student table.
-// parent_student.student_id references students.id (not users.id), so join through
-// students to map the child's user account to the leave request's user_id.
+// Parent: only see leave requests filed by a linked child. parent_student.student_id
+// references students.id (not users.id), so join through students to map the child's
+// user account to the leave request's user_id. The school is already scoped above, so
+// ps.school_id is matched column-to-column (no extra placeholder -> no HY093).
 if ($role === 'parent') {
-    $where[] = ' EXISTS (SELECT 1 FROM parent_student ps JOIN students s ON s.id = ps.student_id
-                        WHERE s.user_id = lr.user_id AND ps.parent_id = ? AND ps.school_id = ?)';
+    $where[] = 'EXISTS (
+        SELECT 1 FROM parent_student ps
+        JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+        WHERE st.user_id = lr.user_id AND ps.parent_id = ? AND ps.school_id = lr.school_id
+    )';
     $params[] = $userId;
-    $params[] = $schoolId;
 }
 if ($role === 'student') {
     $where[] = 'lr.user_id = ?';
