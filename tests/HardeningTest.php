@@ -27,12 +27,13 @@ class HardeningTest
         return (int)$stmt->fetchColumn() > 0;
     }
 
-    private function runFixtureProbe(string $appEnv, string $dbName): string
+    private function runFixtureProbe(string $appEnv, string $dbName, string $dbHost = '127.0.0.1', int $dbPort = 3306, string $allowlistDbName = 'edusphere_test'): string
     {
         $root = dirname(__DIR__);
-        $code = 'define("APP_ENV", "test"); define("DB_NAME", "edusphere_test"); define("DB_HOST", "127.0.0.1");';
-        $cmd = escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 -d display_errors=0 -r '
-            . escapeshellarg($code) . " APP_ENV=test 2>&1";
+        $code = sprintf(
+            "define(\"APP_ENV\", \"$appEnv\"); define(\"DB_NAME\", \"$dbName\"); define(\"DB_HOST\", \"$dbHost\"); define(\"DB_PORT\", \"$dbPort\"); define(\"DB_NAME_TEST\", \"$allowlistDbName\"); try { require \"$root/tests/fixtures.php\"; echo 'LOADED'; } catch (Throwable $e) { echo 'REFUSED: ' . $e->getMessage(); }"
+        );
+        $cmd = escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 -d display_errors=0 -r ' . escapeshellarg($code) . ' 2>&1';
         $output = (string)shell_exec('cd ' . escapeshellarg($root) . ' && ' . $cmd);
         return trim($output);
     }
@@ -140,13 +141,21 @@ class HardeningTest
             ])['allowed'] === true);
 
         /* ------------------------------------------------- fixture guards */
-        $productionProbe = $this->runFixtureProbe('production', 'edusphere');
+        $productionProbe = $this->runFixtureProbe('production', 'edusphere', '127.0.0.1', 3306, 'edusphere');
         $add('Fixtures refuse to load when APP_ENV is not test',
             str_starts_with($productionProbe, 'REFUSED:') && str_contains($productionProbe, 'APP_ENV'));
 
-        $foreignDbProbe = $this->runFixtureProbe('test', 'edusphere_production_copy');
+        $foreignDbProbe = $this->runFixtureProbe('test', 'edusphere_production_copy', '127.0.0.1', 3306, 'edusphere_test');
         $add('Fixtures refuse a test run against a non-allowlisted database',
             str_starts_with($foreignDbProbe, 'REFUSED:') && str_contains($foreignDbProbe, 'allowlist'));
+
+        $nonLoopbackProbe = $this->runFixtureProbe('test', 'edusphere_test', '192.168.1.50', 3306, 'edusphere_test');
+        $add('Fixtures refuse a non-loopback test database host',
+            str_starts_with($nonLoopbackProbe, 'REFUSED:') && str_contains($nonLoopbackProbe, 'not loopback'));
+
+        $positiveProbe = $this->runFixtureProbe('test', 'edusphere_test', '127.0.0.1', 3306, 'edusphere_test');
+        $add('Fixtures load from the explicitly allowlisted loopback test database',
+            str_starts_with($positiveProbe, 'LOADED'));
 
         return $results;
     }
