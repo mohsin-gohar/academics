@@ -19,6 +19,7 @@ require_once __DIR__ . '/fixtures.php';
 require_once __DIR__ . '/AuthTest.php';
 require_once __DIR__ . '/TasksTest.php';
 require_once __DIR__ . '/StudentsCoursesTest.php';
+require_once __DIR__ . '/LeaveTest.php';
 require_once __DIR__ . '/SecurityTest.php';
 require_once __DIR__ . '/EventsAlertsTest.php';
 require_once __DIR__ . '/SaasTest.php';
@@ -43,6 +44,7 @@ $suites = [
     'Auth Deep-Dive Suite (test_auth)' => new TestAuthSuite($pdo),
     'Mandatory Tasks Module & Lifecycle' => new TasksTest($pdo),
     'Students, Courses & Enrollments'   => new StudentsCoursesTest($pdo),
+    'Leave Requests & Parent Scope'     => new LeaveTest($pdo),
     'Database Models & Constraints (test_models)' => new TestModelsSuite($pdo),
     'Security, SQLi, XSS & Injection'   => new SecurityTest($pdo),
     'Security Hardening & RBAC (test_security)' => new TestSecuritySuite($pdo),

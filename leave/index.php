@@ -18,11 +18,13 @@ if (!isSuperAdmin()) {
     $where[] = 'lr.school_id = ?';
     $params[] = $schoolId;
 }
-// Parent: only see leave requests for linked children via parent_student table
+// Parent: only see leave requests for linked children via parent_student table.
+// parent_student.student_id references students.id (not users.id), so join through
+// students to map the child's user account to the leave request's user_id.
 if ($role === 'parent') {
-    $where[] = ' EXISTS (SELECT 1 FROM parent_student ps WHERE ps.student_id = lr.user_id AND ps.parent_id = ? AND ps.school_id = ?)';
+    $where[] = ' EXISTS (SELECT 1 FROM parent_student ps JOIN students s ON s.id = ps.student_id
+                        WHERE s.user_id = lr.user_id AND ps.parent_id = ? AND ps.school_id = ?)';
     $params[] = $userId;
-    $where[] = 'lr.school_id = ?';
     $params[] = $schoolId;
 }
 if ($role === 'student') {

@@ -278,7 +278,7 @@ try {
 
     if (!$exists) {
         $serverPdo->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        error_log("Database '$DB_NAME' created. Run 'php database/migrate.php' to apply schema.");
+        error_log("Database '" . DB_NAME . "' created. Run 'php database/migrate.php' to apply schema.");
     } else {
         // Check if schema_migrations table exists (canonical migrations applied)
         $tblExists = $serverPdo->query(

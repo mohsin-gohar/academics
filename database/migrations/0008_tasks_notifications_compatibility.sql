@@ -116,7 +116,7 @@ SET @academics_sql = IF(
         LEFT(@academics_status_type, CHAR_LENGTH(@academics_status_type) - 1),
         ',''Cancelled'')',
         IF(@academics_status_nullable = 'YES', ' NULL', ' NOT NULL'),
-        IF(@academics_status_default IS NULL, '', CONCAT(' DEFAULT ', QUOTE(@academics_status_default)))
+        IF(@academics_status_default IS NULL, '', CONCAT(' DEFAULT ', QUOTE(TRIM(BOTH '''' FROM @academics_status_default))))
     ),
     'SELECT 1'
 );

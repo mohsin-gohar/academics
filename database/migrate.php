@@ -91,9 +91,14 @@ function prepare_legacy_users_schema(PDO $pdo): void
     }
     $enumType .= ')';
     $nullSql = ($role['IS_NULLABLE'] === 'YES') ? ' NULL' : ' NOT NULL';
-    $defaultSql = $role['COLUMN_DEFAULT'] === null
+    // MariaDB returns COLUMN_DEFAULT with surrounding quotes for enum/string
+    // columns (e.g. 'student'), while MySQL 8 returns it bare. Strip any
+    // surrounding single quotes before re-quoting so the generated DDL is valid
+    // on both engines.
+    $defaultRaw = $role['COLUMN_DEFAULT'] === null ? null : trim((string)$role['COLUMN_DEFAULT'], "'");
+    $defaultSql = $defaultRaw === null || $defaultRaw === ''
         ? ''
-        : ' DEFAULT ' . $pdo->quote((string)$role['COLUMN_DEFAULT']);
+        : ' DEFAULT ' . $pdo->quote($defaultRaw);
     $charsetSql = '';
     if (preg_match('/^[A-Za-z0-9_]+$/', (string)$role['CHARACTER_SET_NAME'])
         && preg_match('/^[A-Za-z0-9_]+$/', (string)$role['COLLATION_NAME'])) {
