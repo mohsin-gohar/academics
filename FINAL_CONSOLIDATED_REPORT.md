@@ -15,7 +15,7 @@ The smoke-test and CI wiring have now been corrected in follow-up commits. Those
 - Repository default branch: `main`.
 - This repair branch is 304 commits ahead of `main` and 0 behind at the time of comparison.
 - The separate `repair/enterprise-hardening-20261127` branch is not identical: it is 40 commits ahead and 5 commits behind this branch (the histories have diverged).
-- The hardening branch is the head of PR #4. PR #4 is open and unmerged; its head is a different SHA.
+- The hardening branch is the head of PR #4. PR #4 is open and unmerged; its head is a different SHA. The two repair branches have diverged, so their changes must be reconciled deliberately rather than assuming either branch contains the other's complete work.
 - No production merge, FTP deployment, or production database migration is evidenced by this report.
 
 ## Changes made during this verification
@@ -54,7 +54,7 @@ The smoke-test and CI wiring have now been corrected in follow-up commits. Those
 
 An HTTP status-code smoke test is not a full browser UI test. A 200 response does not prove that the correct user's data was rendered, that all controls work, or that layouts are responsive. Likewise, a passing test suite on a local machine is not equivalent to a successful CI run against the exact branch head.
 
-The previous report also described the test as using cURL cookie jars, but the checked-in implementation uses manually extracted session cookies. That wording has been corrected here.
+The previous report also described the test as using cURL cookie jars, but the checked-in implementation uses manually extracted session cookies. That wording has been corrected here. The new sitemap hardcodes `https://www.academics.app`; the production canonical hostname and DNS/HTTPS ownership have not been independently verified.
 
 ## Deployment gate
 
@@ -66,7 +66,7 @@ Do not label this branch production-ready until all of the following are evidenc
 4. Production environment variables and secrets are configured without committing credentials.
 5. SMTP delivery is tested with a real mailbox.
 6. A production database backup and restore procedure is proven before migrations.
-7. FTP deployment and post-deploy health checks are verified on the actual host.
+7. Confirm that `https://www.academics.app` is the real canonical domain or replace it in `sitemap.xml`; then verify DNS, TLS, sitemap access, FTP deployment, and post-deploy health checks on the actual host.
 8. A provisioned super-admin account is tested through a secure, documented bootstrap flow; no default password is exposed.
 
 **Current status: code changes and test corrections are committed; final CI, branch reconciliation, and live production checks remain outstanding.**
