@@ -11,7 +11,7 @@
  * Selenium. This test verifies HTTP status codes only.
  */
 
-$baseUrl = 'http://127.0.0.1:8080';
+$baseUrl = rtrim((string)(getenv('ACADEMICS_BASE') ?: 'http://127.0.0.1:8080'), '/');
 
 $allPassed = true;
 $failedRoutes = [];
@@ -22,10 +22,11 @@ $failedRoutes = [];
 // ============================================================
 
 $loginCredentials = [
-    'school_admin' => ['admin@edusphere.com', 'Admin@123'],
-    'teacher' => ['teacher@edusphere.com', 'Teacher@123'],
-    'student' => ['student@edusphere.com', 'Student@123'],
-    'parent' => ['parent@edusphere.com', 'Parent@123'],
+    'super_admin' => ['admin@edusphere.com', 'Admin@123'],
+    'school_admin' => ['schooladmin@sch001.com', 'School@123'],
+    'teacher' => ['teacher@sch001.com', 'Teacher@123'],
+    'student' => ['student@sch001.com', 'Student@123'],
+    'parent' => ['parent@sch001.com', 'Parent@123'],
 ];
 
 // ============================================================
@@ -76,7 +77,7 @@ foreach ($loginCredentials as $role => $creds) {
     curl_setopt($ch2, CURLOPT_HEADER, true);
     curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, false);
     curl_setopt($ch2, CURLOPT_POST, true);
-    curl_setopt($ch2, CURLOPT_POSTFIELDS, "email={$email}&password={$password}&csrf_token={$csrfToken}");
+    curl_setopt($ch2, CURLOPT_POSTFIELDS, http_build_query(['email' => $email, 'password' => $password, 'csrf_token' => $csrfToken]));
     if ($cookieString !== '') {
         curl_setopt($ch2, CURLOPT_COOKIE, $cookieString);
     }
@@ -104,8 +105,13 @@ foreach ($loginCredentials as $role => $creds) {
     $cookieString = $newCookieString;
 
     // Determine if login succeeded
-    $loginSucceeded = ($loginHttpCode === 302 && strpos($redirectUrl, 'dashboard') !== false)
-        || ($loginHttpCode === 200 && !empty($cookieString));
+    $loginSucceeded = ($loginHttpCode === 302)
+        && (stripos($redirectUrl, 'dashboard') !== false)
+        && ($cookieString !== '')
+        && ($csrfToken !== '')
+        && ($headerCode === 200)
+        && ($headerResponse !== false)
+        && ($loginResponse !== false);
 
     $roleResults[$role] = [
         'succeeded' => $loginSucceeded,
@@ -116,7 +122,8 @@ foreach ($loginCredentials as $role => $creds) {
     ];
 
     echo "Role {$role}: login HTTP={$loginHttpCode}" . ($loginSucceeded ? " [LOGIN OK]" : " [LOGIN FAILED]") . "\n";
-    if (!$loginSucceeded && !empty($cookieString)) {
+    if (!$loginSucceeded) {
+        $allPassed = false;
         echo "  Cookie: {$cookieString}\n  Redirect: {$redirectUrl}\n";
     }
 }
@@ -145,7 +152,7 @@ $roleRoutes = [
     'student' => [
         '/dashboard.php' => 200,
         '/index.php' => 200,
-        '/students/show.php?id=1' => 200,
+        '/students/show.php?id=2' => 200,
         '/leave/index.php' => 200,
     ],
     'parent' => [
