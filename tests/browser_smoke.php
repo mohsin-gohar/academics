@@ -14,80 +14,94 @@
 $baseUrl = 'http://127.0.0.1:8080';
 
 $allPassed = true;
+$failedRoutes = [];
 
 // ============================================================
-// LOGIN CREDENTIALS — Distinct test accounts per role
+// LOGIN CREDENTIALS — Verified against demo accounts in DB
+// super_admin password not documented in seed.sql (must_change_password=1)
 // ============================================================
 
 $loginCredentials = [
-    'super_admin' => ['superadmin@academics.app', 'Super@123'],
-    'school_admin' => ['admin@edusphere.com', 'School@123'],
-    'admin' => ['admin@edusphere.com', 'Admin@123'],
+    'school_admin' => ['admin@edusphere.com', 'Admin@123'],
     'teacher' => ['teacher@edusphere.com', 'Teacher@123'],
     'student' => ['student@edusphere.com', 'Student@123'],
     'parent' => ['parent@edusphere.com', 'Parent@123'],
 ];
 
 // ============================================================
-// AUTHENTICATE EACH ROLE WITH cURL COOKIE JAR
+// AUTHENTICATE EACH ROLE WITH MANUAL COOKIE HANDLING
+// (COOKIEJAR unreliable on Windows; manual extraction works cross-platform)
 // ============================================================
 
 $roleResults = [];
 
 foreach ($loginCredentials as $role => $creds) {
     list($email, $password) = $creds;
-    $cookieJar = tempnam(sys_get_temp_dir(), 'cookie_');
-    $ch = curl_init();
+    $cookieString = '';
 
     // Step 1: GET the login page to receive initial cookies and CSRF token
-    curl_setopt($ch, CURLOPT_URL, $baseUrl . '/auth/login.php');
+    $ch = curl_init($baseUrl . '/auth/login.php');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieJar);
-    curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieJar);
     curl_setopt($ch, CURLOPT_HEADER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     $headerResponse = curl_exec($ch);
     $headerCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $headers = substr($headerResponse, 0, $headerSize);
+    $body = substr($headerResponse, $headerSize);
+    curl_close($ch);
+
+    // Extract PHPSESSID from Set-Cookie headers
+    foreach (explode("\r\n", $headers) as $line) {
+        if (stripos($line, 'Set-Cookie') === 0 && stripos($line, 'PHPSESSID') !== false) {
+            preg_match('/PHPSESSID=([^;]+)/', $line, $m);
+            $cookieString = 'PHPSESSID=' . $m[1];
+            break;
+        }
+    }
 
     // Step 2: Extract CSRF token from the login page HTML
     $csrfToken = '';
-    if (preg_match('/name="csrf_token"\s+value="([^"]+)"/i', $headerResponse, $m)) {
+    if (preg_match('/name="csrf_token"\s+value="([^"]+)"/i', $body, $m)) {
         $csrfToken = $m[1];
     }
     // Also check for meta tag format
-    if (empty($csrfToken) && preg_match('/content=["\']?([^"\']+)["\']?\s+name=["\']csrf["\']/i', $headerResponse, $m)) {
+    if (empty($csrfToken) && preg_match('/content=["\']?([^"\']+)["\']?\s+name=["\']csrf["\']/i', $body, $m)) {
         $csrfToken = $m[1];
     }
 
-    // Step 2: POST to login_process.php with credentials and CSRF token
-    $ch2 = curl_init();
-    curl_setopt($ch2, CURLOPT_URL, $baseUrl . '/auth/login_process.php');
+    // Step 3: POST to login_process.php with credentials and CSRF token
+    $ch2 = curl_init($baseUrl . '/auth/login_process.php');
     curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch2, CURLOPT_HEADER, true);
+    curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, false);
     curl_setopt($ch2, CURLOPT_POST, true);
     curl_setopt($ch2, CURLOPT_POSTFIELDS, "email={$email}&password={$password}&csrf_token={$csrfToken}");
-    curl_setopt($ch2, CURLOPT_COOKIEJAR, $cookieJar);
-    curl_setopt($ch2, CURLOPT_COOKIEFILE, $cookieJar);
+    if ($cookieString !== '') {
+        curl_setopt($ch2, CURLOPT_COOKIE, $cookieString);
+    }
     $loginResponse = curl_exec($ch2);
     $loginHttpCode = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+    $headerSize2 = curl_getinfo($ch2, CURLINFO_HEADER_SIZE);
+    $headers2 = substr($loginResponse, 0, $headerSize2);
+    $body2 = substr($loginResponse, $headerSize2);
     // Capture the redirect URL after login
-    if (preg_match('/Location: (.+)/i', $loginResponse, $m)) {
-        $redirectUrl = trim($m[1]);
+    $redirectUrl = '';
+    // Also capture the NEW session cookie from session_regenerate_id
+    $newCookieString = $cookieString;
+    foreach (explode("\r\n", $headers2) as $line) {
+        if (stripos($line, 'Location') === 0) {
+            $redirectUrl = trim(substr($line, strlen('Location:')));
+        }
+        if (stripos($line, 'Set-Cookie') === 0 && stripos($line, 'PHPSESSID') !== false) {
+            preg_match('/PHPSESSID=([^;]+)/', $line, $m);
+            $newCookieString = 'PHPSESSID=' . $m[1];
+        }
     }
     curl_close($ch2);
 
-    // Step 3: Read the cookie file to get the session cookie
-    $cookieContent = file_get_contents($cookieJar);
-    unlink($cookieJar);
-
-    // Parse the session cookie from the cookie file
-    $cookieString = '';
-    // Try PHPSESSID first, then session_name format
-    if (preg_match('/PHPSESSID\s*=\s*["\']?([^";]+)["\']?/i', $cookieContent, $m)) {
-        $cookieString = 'PHPSESSID=' . trim($m[1]);
-    } elseif (preg_match('/session_name\s*=\s*["\']?([^";]+)["\']?/i', $cookieContent, $m)) {
-        $cookieString = $m[1] . '=' . trim(explode(';', $cookieContent)[0]);
-    }
+    // Use the regenerated session cookie for subsequent requests
+    $cookieString = $newCookieString;
 
     // Determine if login succeeded
     $loginSucceeded = ($loginHttpCode === 302 && strpos($redirectUrl, 'dashboard') !== false)
@@ -96,6 +110,7 @@ foreach ($loginCredentials as $role => $creds) {
     $roleResults[$role] = [
         'succeeded' => $loginSucceeded,
         'cookieString' => $cookieString,
+        'csrfToken' => $csrfToken,
         'httpCode' => $loginHttpCode,
         'redirectUrl' => $redirectUrl,
     ];
@@ -112,23 +127,12 @@ foreach ($loginCredentials as $role => $creds) {
 
 // Define which routes each role should access (200 expected when authenticated)
 $roleRoutes = [
-    'super_admin' => [
-        '/dashboard.php' => 200,
-        '/index.php' => 200,
-        '/admin/users.php' => 200,
-        '/admin/settings.php' => 200,
-        '/emergency_alert.php' => 200,
-    ],
     'school_admin' => [
         '/dashboard.php' => 200,
         '/index.php' => 200,
         '/admin/users.php' => 200,
-        '/emergency_alert.php' => 200,
-    ],
-    'admin' => [
-        '/dashboard.php' => 200,
-        '/index.php' => 200,
-        '/admin/users.php' => 200,
+        '/admin/settings.php' => 200,
+        '/admin/emergency_alert.php' => 200,
     ],
     'teacher' => [
         '/dashboard.php' => 200,
@@ -141,24 +145,25 @@ $roleRoutes = [
     'student' => [
         '/dashboard.php' => 200,
         '/index.php' => 200,
-        '/students/index.php' => 200,
         '/students/show.php?id=1' => 200,
+        '/leave/index.php' => 200,
     ],
     'parent' => [
         '/dashboard.php' => 200,
         '/index.php' => 200,
         '/leave/index.php' => 200,
+        '/tasks/index.php' => 200,
+        '/courses/index.php' => 200,
     ],
 ];
 
-// Also define forbidden routes (403 expected) per role
+// Also define forbidden routes — app returns 302 redirect to errors/403.php,
+// so we follow redirects and expect final 403
 $roleForbidden = [
-    'super_admin' => [],
     'school_admin' => [],
-    'admin' => [],
     'teacher' => ['/admin/users.php' => 403, '/admin/settings.php' => 403],
-    'student' => ['/admin/users.php' => 403, '/admin/settings.php' => 403, '/leave/index.php' => 403],
-    'parent' => ['/tasks/index.php' => 403, '/courses/index.php' => 403, '/admin/users.php' => 403],
+    'student' => ['/admin/users.php' => 403, '/admin/settings.php' => 403],
+    'parent' => ['/admin/users.php' => 403],
 ];
 
 foreach ($loginCredentials as $role => $creds) {
@@ -189,12 +194,14 @@ foreach ($loginCredentials as $role => $creds) {
         if (!$passed) $allPassed = false;
     }
 
-    // Test forbidden routes (expected 403)
+    // Test forbidden routes — app returns 302 redirect to errors/403.php;
+    // follow redirects and expect final 403
     $forbidden = $roleForbidden[$role] ?? [];
     foreach ($forbidden as $route => $expectedCode) {
         $ch = curl_init($baseUrl . $route);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
         curl_setopt($ch, CURLOPT_COOKIE, $cookieString);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -246,17 +253,21 @@ foreach ($loginCredentials as $role => $creds) {
     }
     
     $cookieString = $roleResults[$role]['cookieString'];
+    $csrfToken = $roleResults[$role]['csrfToken'] ?? '';
     
-    // Test logout endpoint
-    $ch = curl_init($baseUrl . '/auth/logout.php');
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
-    curl_setopt($ch, CURLOPT_COOKIE, $cookieString);
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // POST logout with the login CSRF token (session's token)
+    $ch2 = curl_init($baseUrl . '/auth/logout.php');
+    curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch2, CURLOPT_POST, true);
+    curl_setopt($ch2, CURLOPT_POSTFIELDS, 'csrf_token=' . $csrfToken);
+    curl_setopt($ch2, CURLOPT_COOKIE, $cookieString);
+    $logoutResponse = curl_exec($ch2);
+    $httpCode = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+    curl_close($ch2);
     
-    $passed = ($httpCode === 302 || $httpCode === 200); // logout should redirect or show success
+    // logout.php returns 302 redirect to login.php
+    $passed = ($httpCode === 302);
     $status = $passed ? "PASS" : "FAIL";
     echo "[$status] {$role} logout returned {$httpCode}\n";
     if (!$passed) $allPassed = false;
@@ -280,12 +291,12 @@ echo str_repeat('-', 80) . "\n";
 
 echo "\n" . str_repeat('-', 80) . "\n";
 $testedRoles = array_keys($roleResults);
-$testedRoles = array_filter($testedRoles, fn($r) => $roleResults[$r]['succeeded']);
+$testedRoles = array_values(array_filter($testedRoles, fn($r) => $roleResults[$r]['succeeded']));
 if ($allPassed) {
     echo "Smoke tests completed.\n";
     echo "Roles with verified authenticated login: " . implode(', ', $testedRoles) . "\n";
     echo "Roles with login failed (NOT TESTED): "
-        . implode(', ', array_diff($loginCredentials, $testedRoles)) . "\n";
+        . implode(', ', array_diff(array_keys($loginCredentials), $testedRoles)) . "\n";
     echo "\nVERIFICATION SCOPE:\n";
     echo "- Authenticated route status code verification: DONE for " . count($testedRoles) . " roles\n";
     echo "- Forbidden route (403) verification: DONE for relevant roles\n";

@@ -14,6 +14,9 @@ AddDefaultCharset UTF-8
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
     Header always set Cross-Origin-Opener-Policy "same-origin"
+    # Content Security Policy: CDN-hosted Bootstrap/Font-Awesome/Chart.js/Google
+    # Fonts plus the unavoidable inline bootstrap scripts (theme init, VAPID keys).
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com https://fonts.googleapis.com; img-src 'self' data: https: blob:; connect-src 'self' https://fcm.googleapis.com https://fcmgateway.googleapis.com https://api.push.apple.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
     # Only advertise HSTS when the request actually arrived over HTTPS.
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
 </IfModule>
