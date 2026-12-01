@@ -112,6 +112,10 @@ jobs:
         env:
           ACADEMICS_BASE: http://127.0.0.1:8090
         run: php storage/smoke_pages.php
+      - name: Verify authenticated browser smoke flows (five roles)
+        env:
+          ACADEMICS_BASE: http://127.0.0.1:8090
+        run: php tests/browser_smoke.php
       - name: Show PHP server diagnostics on failure
         if: failure()
         run: cat /tmp/academics-php-server.log
