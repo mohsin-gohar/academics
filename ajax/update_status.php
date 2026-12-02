@@ -19,6 +19,12 @@ if (!isLoggedIn()) {
 // C4: re-validate the live session (account active, role, school active)
 enforceSession($pdo);
 
+if (isParent()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Parent accounts have read-only task access.']);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed. Use POST.']);

@@ -264,12 +264,18 @@ if (isStaff()) {
                                 </span>
                             </td>
                             <td>
+                                <?php if (!isParent()): ?>
                                 <select class="form-select form-select-sm task-status-select" data-task-id="<?php echo $t['id']; ?>" style="width: auto; min-width: 120px;">
                                     <option value="Pending" <?php echo $t['status'] === 'Pending' ? 'selected' : ''; ?>>Pending</option>
                                     <option value="In Progress" <?php echo $t['status'] === 'In Progress' ? 'selected' : ''; ?>>In Progress</option>
                                     <option value="Completed" <?php echo $t['status'] === 'Completed' ? 'selected' : ''; ?>>Completed</option>
                                     <option value="Cancelled" <?php echo $t['status'] === 'Cancelled' ? 'selected' : ''; ?>>Cancelled</option>
                                 </select>
+                                <?php else: ?>
+                                <span class="badge bg-<?php echo $t['status'] === 'Completed' ? 'success' : ($t['status'] === 'In Progress' ? 'warning' : 'secondary'); ?>">
+                                    <?php echo e($t['status']); ?>
+                                </span>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($t['due_date']): ?>

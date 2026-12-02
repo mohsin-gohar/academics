@@ -46,6 +46,20 @@ for (const account of roles) {
         await expectTenantSafe(page, path);
       }
       if (account.role === 'parent') {
+        await page.goto('/tasks/index.php');
+        await expect(page.locator('.task-status-select')).toHaveCount(0);
+
+        const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content');
+        expect(csrfToken).toBeTruthy();
+        const updateResponse = await page.request.post('/ajax/update_status.php', {
+          headers: { 'X-CSRF-Token': csrfToken },
+          data: { task_id: 1, status: 'Completed' },
+        });
+        expect(updateResponse.status(), 'parent task status API').toBe(403);
+
+        await page.goto('/tasks/show.php?id=1');
+        await expect(page.locator('form[action="update_status.php"]')).toHaveCount(0);
+
         const unlinkedTask = await page.goto('/tasks/show.php?id=3');
         expect(unlinkedTask, 'unlinked same-school child task').not.toBeNull();
         expect(unlinkedTask.status(), 'unlinked same-school child task').toBe(403);
