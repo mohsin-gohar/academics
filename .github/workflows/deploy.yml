@@ -103,7 +103,7 @@ jobs:
           migrated_rows=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names -e "SELECT (SELECT COUNT(*) FROM edusphere.users u JOIN edusphere.schools s ON s.id=u.school_id WHERE u.email='legacy.teacher@example.test') + (SELECT COUNT(*) FROM edusphere.students st JOIN edusphere.schools s ON s.id=st.school_id WHERE st.email='legacy.student@example.test') + (SELECT COUNT(*) FROM edusphere.courses c JOIN edusphere.schools s ON s.id=c.school_id WHERE c.course_code='LEGACY-101') + (SELECT COUNT(*) FROM edusphere.tasks t JOIN edusphere.schools s ON s.id=t.school_id WHERE t.title='Legacy Task') + (SELECT COUNT(*) FROM edusphere.enrollments e JOIN edusphere.schools s ON s.id=e.school_id)")
           test "$migrated_rows" -ge 5
       - name: PHP syntax check
-        run: find . -type f -name '*.php' -not -path './storage/cache/*' -exec php -l {} \;
+        run: find . -type f -name '*.php' -not -path './storage/cache/*' -print0 | xargs -0 -r -n1 php -l
       - name: Run automated tests
         run: php tests/run_tests.php
       - name: Payment concurrency across two processes
