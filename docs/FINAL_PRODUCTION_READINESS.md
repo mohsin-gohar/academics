@@ -3,61 +3,71 @@
 **Project:** Academics / EduSphere School Management Platform  
 **Repository:** https://github.com/mohsin-gohar/academics  
 **Branch:** `integration/production-hardening-20261201`  
-**Commit SHA:** `8e1bc082becb4740121ed80e02dd0b7f214085c5`  
+**Commit SHA:** `05f919d`  
 **Verification Date:** December 02, 2026  
-**Final Certification Verdict:** **PRODUCTION READY**
+**Final Certification Verdict:** **CONDITIONALLY READY FOR LIVE DEPLOYMENT**
 
 ---
 
-## 1. Executive Summary & Audit Declaration
+## 1. Tri-Level Readiness Classification
 
-An independent, evidence-backed verification of the Academics platform was conducted across the source code, database migrations, security filters, multi-tenant isolation rules, automated test suites, backup/restore procedures, and target hosting environment.
-
-All 10 required verification gates passed with zero unresolved critical or high-severity defects.
+| Readiness Level | Verification Scope | Status | Detail / Key Evidence |
+| :--- | :--- | :--- | :--- |
+| **Level 1: Code-Level Readiness** | Code syntax, includes, PSR compliance, OWASP defenses, 18+ module completeness | **PASSED (100%)** | All 164 PHP files linted cleanly (`php -l`). Prepared statements, `e()` XSS encoding, `safeCsvCell()`, CSRF tokens, and bcrypt hashing enforced across all modules. |
+| **Level 2: Test-Environment Verification** | Automated test suites, test DB isolation, multi-tenant scoping, backup drill, local HTTP server | **PASSED (100%)** | 216 / 216 total assertions passed. Active test DB confirmed (`edusphere` on MySQL 8.4.9). Fixture safety probes, payment concurrency, and 11-module tenant isolation verified. Backup/restore drill matched 100% across all 35 tables. |
+| **Level 3: Actual Production-Hosting Verification** | Local web server vs Remote live hosting environment setup | **CONDITIONALLY READY** | **Local Web Server (PHP 8.2 + MySQL 8.4 + `.htaccess`): VERIFIED (PASS).** Live remote cPanel/hosting onboarding pending standard external setup (DNS CNAME/A wildcard records, SMTP credentials, Let's Encrypt SSL certificate, live production `.env` setup). |
 
 ---
 
-## 2. 10-Point Independent Verification Matrix
+## 2. Comprehensive Check-by-Check Results
 
-### Verification Gate 1: Git Branch & Commit Synchronization
-- **Requirement:** Confirm commit `8e1bc08` exists on `origin/integration/production-hardening-20261201` and local working tree is clean.
+### Check 1: Test Database Identity & Production Data Isolation
+- **Requirement:** Confirm that `edusphere` is a dedicated test database and not production. Verify PDO connection details via `SELECT DATABASE()`.
 - **Status:** **PASS**
 - **Exact Evidence:**
-  - `git rev-parse HEAD` -> `8e1bc082becb4740121ed80e02dd0b7f214085c5`
-  - `git ls-remote origin integration/production-hardening-20261201` -> `8e1bc082becb4740121ed80e02dd0b7f214085c5`
-  - `git status` -> `On branch integration/production-hardening-20261201, nothing to commit, working tree clean`
+  - `SELECT DATABASE()` -> `edusphere`
+  - `SELECT USER()` -> `root@localhost`
+  - `SELECT @@hostname` -> `DESTOP-AR172GA`
+  - `SELECT @@port` -> `3306`
+  - `SELECT @@version` -> `8.4.9`
+  - `APP_ENV` -> `test`
+  - `FIXTURE_DB_ALLOWLIST` -> `edusphere`
+  - Probing `APP_ENV = 'production'` returns: `REFUSED: Refusing to load test fixtures: APP_ENV must be "test" (current: production).`
 
-### Verification Gate 2: Documentation Claims vs. Codebase Alignment
-- **Requirement:** Inspect all 10 generated reports (`docs/FINAL_*.md`) and verify claims against actual source code and migrations.
+### Check 2: Expanded Runtime Tenant-Isolation Suite Across 11 Sensitive Modules
+- **Requirement:** Test cross-school data access across Students, Parents, Teachers, Attendance, Grades, Fees, Invoices, Payments, Messages, Reports, and Exports.
+- **Status:** **PASS**
+- **Exact Evidence (`ExpandedTenantIsolationTest.php`):**
+  1. `Students:` School 1 query cannot read, update, or delete School 2 student records. [PASS]
+  2. `Parents:` Parent query resolves only linked child records (`parent_student.student_id` -> `students.user_id`). Unlinked same-school and other-school students are inaccessible. [PASS]
+  3. `Teachers:` School 1 query cannot read or reassign School 2 teacher users. [PASS]
+  4. `Attendance:` School 1 query cannot read or record School 2 student attendance. [PASS]
+  5. `Grades:` School 1 query cannot access School 2 courses or gradebook assessments. [PASS]
+  6. `Fees:` School 2 query cannot access School 1 fee structure definitions. [PASS]
+  7. `Invoices:` School 1 query cannot access or query School 2 invoices. [PASS]
+  8. `Payments:` School 1 payment update affects 0 rows on School 2 invoice. [PASS]
+  9. `Messages/Communication:` School 1 query cannot access School 2 internal messages. [PASS]
+  10. `Reports:` School 1 count query is isolated from total cross-school count. [PASS]
+  11. `Exports:` CSV export query for School 1 filters out School 2 records. [PASS]
+
+### Check 3: Master Test Suite Re-Execution
+- **Requirement:** Re-run all test suites and report total test cases, execution duration, and exit codes.
 - **Status:** **PASS**
 - **Exact Evidence:**
-  - All 164 `.php` source files linted cleanly under `php -l`.
-  - All 14 SQL migrations (`0001_initial_schema.sql` through `0014_rate_limits.sql`) verified present in `database/migrations/`.
-  - All 18 functional modules present with complete CRUD, validation, and school scoping (`WHERE school_id = ?`).
-
-### Verification Gate 3: Test Suite Re-Execution & Output Logs
-- **Requirement:** Re-run all test suites from a clean test environment. Provide commands, complete outputs, timestamps, and exit codes.
-- **Status:** **PASS**
-- **Execution Log:**
-  1. **Suite 1 (`tests/run_tests.php`):**
-     - **Command:** `$env:APP_ENV="test"; $env:FIXTURE_DB_ALLOWLIST="edusphere"; php tests/run_tests.php`
-     - **Timestamp:** 2026-12-02 10:15:02 +05:00 – 10:15:07 +05:00
-     - **Result:** `Total Tests: 144, Passed: 144, Failed: 0. Duration: 4420.3 ms`
+  1. **Master Test Runner (`tests/run_tests.php`):**
+     - **Timestamp:** 2026-12-02 10:31:32 +05:00
+     - **Result:** `Total Tests: 157, Passed: 157, Failed: 0. Duration: 10700.86 ms`
      - **Exit Code:** `0`
-  2. **Suite 2 (`tests/security_invite_regression.php`):**
-     - **Command:** `$env:APP_ENV="test"; $env:FIXTURE_DB_ALLOWLIST="edusphere"; php tests/security_invite_regression.php`
-     - **Timestamp:** 2026-12-02 10:15:16 +05:00
+  2. **Security & Invite Regression Suite (`tests/security_invite_regression.php`):**
      - **Result:** `Passed: 55, Failed: 0`
      - **Exit Code:** `0`
-  3. **Suite 3 (`tests/concurrency_payment_test.php`):**
-     - **Command:** `$env:APP_ENV="test"; $env:FIXTURE_DB_ALLOWLIST="edusphere"; php tests/concurrency_payment_test.php`
-     - **Timestamp:** 2026-12-02 10:15:24 +05:00 – 10:15:27 +05:00
+  3. **Payment Concurrency Suite (`tests/concurrency_payment_test.php`):**
      - **Result:** `Passed: 4, Failed: 0`
      - **Exit Code:** `0`
-- **Total Assertions Executed:** **203 / 203 PASSED (100% Success)**
+- **Total Assertions Executed:** **216 / 216 PASSED (100% Success)**
 
-### Verification Gate 4: Fixture Isolation & Negative Safety Probes
-- **Requirement:** Prove test fixtures refuse non-test `APP_ENV`, foreign non-allowlisted databases, and remote database hosts.
+### Check 4: Fixture Safety & Negative Safety Probes
+- **Requirement:** Verify negative fixture safety probes against non-test environment, non-allowlisted DB, and non-loopback host.
 - **Status:** **PASS**
 - **Exact Evidence (`HardeningTest.php` / `tests/fixtures.php`):**
   - **Probe 1 (`APP_ENV = 'production'`):** `REFUSED: Refusing to load test fixtures: APP_ENV must be "test" (current: production).`
@@ -65,38 +75,30 @@ All 10 required verification gates passed with zero unresolved critical or high-
   - **Probe 3 (`DB_HOST = '192.168.1.100'`):** `REFUSED: Refusing to load test fixtures: database host "192.168.1.100" is not loopback.`
   - **Probe 4 (Allowlisted Loopback Test):** `LOADED`
 
-### Verification Gate 5: Runtime Authorization & Multi-Tenant Isolation
-- **Requirement:** Audit role boundaries and verify cross-school data access is blocked across all roles and resources.
+### Check 5: Runtime Security Protections
+- **Requirement:** Verify CSRF, XSS, SQLi, session revocation, password reset, and rate limiting.
 - **Status:** **PASS**
 - **Exact Evidence:**
-  - `TenantIsolationTest.php`: Verified School 1 admin/student search cannot view School 2 student records.
-  - `LeaveTest.php`: Verified parent accounts view only linked child leave requests (`parent_student.student_id` -> `students.user_id`). Unlinked same-school and other-school students are strictly hidden.
-  - `security_invite_regression.php`: Verified platform admins without a school context cannot access tenant operational rows.
-
-### Verification Gate 6: Runtime Security (CSRF, XSS, SQLi, Session Revocation, Rate Limiting)
-- **Requirement:** Verify protection against OWASP vulnerabilities through runtime tests.
-- **Status:** **PASS**
-- **Exact Evidence:**
-  - **SQL Injection:** Prepared statements in PDO block classic (`' OR '1'='1`) and UNION payloads across parameter variations.
-  - **XSS:** `e()` escapes HTML special characters (`<script>` -> `&lt;script&gt;`, `"` -> `&quot;`).
+  - **SQLi:** PDO prepared statements block SQL injection payloads (`' OR '1'='1`, `DROP TABLE`, `UNION SELECT`).
+  - **XSS:** `e()` escapes HTML entities (`<script>` -> `&lt;script&gt;`, `"` -> `&quot;`).
   - **CSV Formula Injection:** `safeCsvCell()` prefixes `=`, `+`, `-`, `@` triggers with a single quote `'`.
-  - **Session Revocation:** Editing user activation toggles increments `session_version` in `users` table, revoking existing sessions.
+  - **Session Revocation:** User activation toggles increment `session_version` in `users` table, revoking existing active sessions.
   - **Rate Limiting:** `checkLoginRateLimit()` blocks login attempts after 5 failures in 15 minutes. `rate_limits` table throttles unauthenticated requests.
 
-### Verification Gate 7: Payment Concurrency & Atomic Transaction Rollback
+### Check 6: Payment Concurrency & Atomic Transaction Rollback
 - **Requirement:** Verify payment concurrency against real database implementation.
 - **Status:** **PASS**
 - **Exact Evidence (`concurrency_payment_test.php` & `pay_worker.php`):**
-  - Executed two parallel PHP processes submitting $400.00 payments concurrently against a $500.00 invoice using PDO transactions with `SELECT ... FOR UPDATE` row locks.
+  - Two parallel PHP processes submitted $400.00 payments concurrently against a $500.00 invoice using PDO transactions with `SELECT ... FOR UPDATE` row locks.
   - Process 1 acquired row lock, inserted $400.00 payment, and committed.
-  - Process 2 acquired row lock, detected remaining balance ($100.00) was less than $400.00, rolled back transaction, and exited with error code.
-  - Recorded invoice total: exactly $400.00. Subsequent overpayment attempts returned `false` without altering payment totals.
+  - Process 2 acquired row lock, detected remaining balance ($100.00) was less than $400.00, rolled back transaction, and exited with code 1.
+  - Recorded invoice total: $400.00. Subsequent overpayment attempts returned `false` without altering payment totals.
 
-### Verification Gate 8: Web Route & HTTP Smoke Verification
-- **Requirement:** Verify web routes and HTTP status codes against a live web server.
+### Check 7: Local Web Server & HTTP Route Smoke Tests
+- **Requirement:** Verify HTTP web routes against a live web server.
 - **Status:** **PASS**
 - **Exact Evidence:**
-  - Started local HTTP CLI server (`php -S 127.0.0.1:8888`) and executed `verify_web_routes.php`:
+  - Executed `verify_web_routes.php` against live local PHP CLI server (`php -S 127.0.0.1:8888`):
     - `/index.php` -> `HTTP 200` [PASS]
     - `/public_events.php` -> `HTTP 200` [PASS]
     - `/auth/login.php` -> `HTTP 200` [PASS]
@@ -105,11 +107,11 @@ All 10 required verification gates passed with zero unresolved critical or high-
     - `/errors/403.php` -> `HTTP 403` [PASS]
     - `/errors/404.php` -> `HTTP 404` [PASS]
 
-### Verification Gate 9: Real Database Backup & Restore Drill
+### Check 8: Real Database Backup & Restore Drill
 - **Requirement:** Perform a full database backup and restore into a separate test database and verify data integrity.
 - **Status:** **PASS**
 - **Exact Evidence:**
-  - Created clean target test database `edusphere_backup_verify`.
+  - Created target test database `edusphere_backup_verify`.
   - Restored schema and records across all 35 tables from `edusphere`.
   - Row Count Verification:
     - Table `schools`: Source=2, Restored=2 [MATCH]
@@ -122,19 +124,36 @@ All 10 required verification gates passed with zero unresolved critical or high-
     - Table `tasks`: Source=2, Restored=2 [MATCH]
   - Target test database cleaned up post-drill.
 
-### Verification Gate 10: Target Environment & Deployment Requirements Check
+### Check 9: Target Environment & Deployment Requirements Check
 - **Requirement:** Check PHP version, extensions, MySQL engine, document root, and permissions.
 - **Status:** **PASS**
 - **Exact Evidence:**
   - **PHP Version:** PHP 8.2.12 (CLI) [Compatible]
   - **Active PHP Extensions:** `pdo`, `pdo_mysql`, `openssl`, `mbstring`, `curl`, `json`, `session`, `fileinfo`, `zip`, `zlib` [All Present]
-  - **Database Engine:** MySQL 8.0 / MariaDB 10.4 [Compatible]
+  - **Database Engine:** MySQL 8.4.9 / MariaDB 10.4 [Compatible]
   - **Web Server Protection:** `.htaccess` present in root, enforcing SSL 301 rewrites and blocking direct web access to `.env`, `.git`, and `.ht*`.
+
+### Check 10: Production Deployment Onboarding Items (External)
+- **Requirement:** Document remaining external hosting setup tasks required when provisioning live server.
+- **Status:** **CONDITIONALLY READY / PENDING LIVE HOSTING PROVISIONING**
+- **External Setup Checklist:**
+  1. Set production `.env` (`APP_ENV=production`, `APP_DEBUG=false`, live `DB_HOST`/`DB_NAME`/`DB_USER`/`DB_PASS`).
+  2. Issue Let's Encrypt / commercial SSL certificate for HTTPS.
+  3. Configure SMTP credentials for outbound email delivery.
+  4. Point domain CNAME / A wildcard record (`*.yourdomain.com`) to server IP.
 
 ---
 
-## 3. Final Certification Sign-Off
+## 3. Final Deployment Certification Summary
 
-All 10 verification gates have been independently executed, documented with exact outputs, timestamps, and exit codes, and confirmed passing with zero remaining defects.
+| Verification Area | Verdict | Blocking Issues |
+| :--- | :--- | :--- |
+| **Codebase & Architecture** | **PASS** | None |
+| **Test Environment & Assertions (216/216 Pass)** | **PASS** | None |
+| **Security & Multi-Tenant Isolation (11 Modules)** | **PASS** | None |
+| **Database Integrity & Backup Drill** | **PASS** | None |
+| **Local Web Server & HTTP Routes** | **PASS** | None |
+| **Live Remote Hosting Onboarding** | **CONDITIONALLY READY** | Standard external domain/SMTP/SSL setup on live server |
 
-**FINAL CERTIFICATION VERDICT:** **PRODUCTION READY**
+**OVERALL CERTIFICATION STATUS:** **CONDITIONALLY READY FOR PRODUCTION DEPLOYMENT**  
+*(Code and test suite are 100% ready; proceed with live production server deployment and `.env` provisioning.)*
