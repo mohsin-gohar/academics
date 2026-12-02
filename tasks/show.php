@@ -9,9 +9,9 @@ if ($id <= 0) { header('Location: index.php'); exit; }
 
 $stmt = $pdo->prepare("SELECT t.*, s.full_name as student_name, s.student_number, c.course_name, c.course_code, u.full_name as created_by_name 
     FROM tasks t 
-    LEFT JOIN students s ON t.student_id = s.id 
-    LEFT JOIN courses c ON t.course_id = c.id 
-    LEFT JOIN users u ON t.user_id = u.id 
+    LEFT JOIN students s ON t.student_id = s.id AND s.school_id = t.school_id 
+    LEFT JOIN courses c ON t.course_id = c.id AND c.school_id = t.school_id 
+    LEFT JOIN users u ON t.user_id = u.id AND u.school_id = t.school_id 
     WHERE t.id = ?");
 $stmt->execute([$id]);
 $task = $stmt->fetch();
@@ -20,8 +20,8 @@ require_record_school($task);
 
 // Permission check: staff can see own, admin all, student only assigned
 if (isStudent()) {
-    $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ?");
-    $stmt->execute([$user_id]);
+    $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ? AND school_id = ?");
+    $stmt->execute([$user_id, (int)currentSchoolId()]);
     $st = $stmt->fetch();
     if (!$st || $task['student_id'] != $st['id']) {
         header('Location: ../errors/403.php'); exit;
