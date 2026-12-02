@@ -282,8 +282,10 @@ function run_migrations(bool $dryRun = false): void
 
     if (!$dryRun) {
         prepare_legacy_users_schema($pdo);
+        ensure_schema_table($pdo);
     }
-    ensure_schema_table($pdo);
+    // A dry run may inspect an existing schema_migrations table, but it must
+    // not create that table or perform legacy schema preflight changes.
     $appliedChecksums = get_applied_migration_checksums($pdo);
     $applied = array_keys($appliedChecksums);
     $files = get_migration_files();
