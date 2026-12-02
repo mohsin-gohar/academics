@@ -41,6 +41,7 @@ cleanup_test.php
 config/db_test.php
 scratch/
 tmp/
+test-results/
 
 # Legacy backups & one-off debug scripts
 assets/css/style.css.new
