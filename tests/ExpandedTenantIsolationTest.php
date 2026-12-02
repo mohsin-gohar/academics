@@ -69,9 +69,9 @@ class ExpandedTenantIsolationTest {
         $unlinkedLeaveId = $this->createTestLeaveRequest($this->school1, $unlinkedUser);
         $otherSchoolLeaveId = $this->createTestLeaveRequest($this->school2, $s2User);
 
-        $linkedChildTaskId = $this->createTestTask($this->school1, $t1User, $s1Stu);
-        $unlinkedChildTaskId = $this->createTestTask($this->school1, $t1User, $unlinkedStu);
-        $foreignChildTaskId = $this->createTestTask($this->school2, $t2User, $s2Stu);
+        $linkedChildTaskId = $this->createTestTask($this->school1, $s1User, $s1Stu);
+        $unlinkedChildTaskId = $this->createTestTask($this->school1, $s1User, $unlinkedStu);
+        $foreignChildTaskId = $this->createTestTask($this->school2, $s2User, $s2Stu);
 
         $parentTasksQuery = $this->pdo->prepare(
             "SELECT t.id FROM tasks t
