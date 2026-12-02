@@ -45,6 +45,20 @@ class ExpandedTenantIsolationTest {
         // 2. Parents Scoping (Linked Child vs Unlinked / Other School)
         $parentUser = $this->createTestUser($this->school1, 'parent', "parent_$marker@test.com");
         $this->linkParentStudent($this->school1, $parentUser, $s1Stu);
+        // Simulate a stale/corrupt relationship whose link says school 1 while
+        // the linked student belongs to school 2. Parent pages must reject it.
+        $this->linkParentStudent($this->school1, $parentUser, $s2Stu);
+
+        $parentChildrenQuery = $this->pdo->prepare(
+            "SELECT st.id FROM parent_student ps
+             JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+             WHERE ps.parent_id = ? AND ps.school_id = ?
+             ORDER BY st.id"
+        );
+        $parentChildrenQuery->execute([$parentUser, $this->school1]);
+        $visibleChildIds = array_map('intval', $parentChildrenQuery->fetchAll(PDO::FETCH_COLUMN));
+        $add('Parents: child roster excludes a linked student whose school differs from relationship school',
+            $visibleChildIds === [$s1Stu] && !in_array($s2Stu, $visibleChildIds, true));
 
         // Add an unrelated child in the same school so the parent check proves
         // relationship-based access, not merely school-level filtering.
@@ -158,7 +172,7 @@ class ExpandedTenantIsolationTest {
             [$msg2Id],
             [$att1Id],
             [$linkedLeaveId, $unlinkedLeaveId, $otherSchoolLeaveId],
-            [[$parentUser, $s1Stu]]
+            [[$parentUser, $s1Stu], [$parentUser, $s2Stu]]
         );
 
         return $results;
