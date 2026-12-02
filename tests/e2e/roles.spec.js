@@ -12,7 +12,7 @@ const roles = [
   { role: 'admin', email: 'admin@sch001.com', password: 'Admin@123', home: '/dashboard.php', pages: ['/students/index.php', '/attendance/index.php', '/admin/users.php'] },
   { role: 'teacher', email: 'teacher@sch001.com', password: 'Teacher@123', home: '/dashboard.php', pages: ['/attendance/mark.php', '/grades/index.php', '/tasks/index.php'] },
   { role: 'student', email: 'student@sch001.com', password: 'Student@123', home: '/dashboard.php', pages: ['/grades/my.php', '/fees/my.php', '/attendance/my.php'] },
-  { role: 'parent', email: 'parent@sch001.com', password: 'Parent@123', home: '/parent/dashboard.php', pages: ['/parent/fees.php', '/parent/grades.php', '/parent/attendance.php'] },
+  { role: 'parent', email: 'parent@sch001.com', password: 'Parent@123', home: '/parent/dashboard.php', pages: ['/parent/fees.php', '/parent/grades.php', '/parent/attendance.php', '/parent/progress.php', '/parent/announcements.php', '/tasks/index.php', '/tasks/show.php?id=1'] },
 ];
 
 async function login(page, email, password) {
@@ -44,6 +44,17 @@ for (const account of roles) {
       await expectTenantSafe(page, account.home);
       for (const path of account.pages) {
         await expectTenantSafe(page, path);
+      }
+      if (account.role === 'parent') {
+        const unlinkedTask = await page.goto('/tasks/show.php?id=3');
+        expect(unlinkedTask, 'unlinked same-school child task').not.toBeNull();
+        expect(unlinkedTask.status(), 'unlinked same-school child task').toBe(403);
+        await expect(page).toHaveURL(/errors\/403\.php/);
+
+        const foreignTask = await page.goto('/tasks/show.php?id=2');
+        expect(foreignTask, 'foreign-school child task').not.toBeNull();
+        expect(foreignTask.status(), 'foreign-school child task').toBe(403);
+        await expect(page).toHaveURL(/errors\/403\.php/);
       }
     }
   });
