@@ -49,7 +49,8 @@ class StudentsCoursesTest {
             $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
             $insDup->execute([$this->schoolId, $dupUserId, $testEmail]);
         } catch (PDOException $e) {
-            $dupCaught = true;
+            $dupCaught = $this->isDuplicateKeyViolation($e);
+            if (!$dupCaught) throw $e;
         }
         $results[] = [
             'name' => 'Database enforces UNIQUE constraint on student email (school-scoped)',
@@ -72,7 +73,8 @@ class StudentsCoursesTest {
             $insCourseDup = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Duplicate Course', 3, 'Active', 1)");
             $insCourseDup->execute([$this->schoolId, $testCode]);
         } catch (PDOException $e) {
-            $dupCourseCodeCaught = true;
+            $dupCourseCodeCaught = $this->isDuplicateKeyViolation($e);
+            if (!$dupCourseCodeCaught) throw $e;
         }
         $results[] = [
             'name' => 'Database enforces UNIQUE constraint on course code (school-scoped)',
@@ -95,7 +97,8 @@ class StudentsCoursesTest {
             $insEnrDup = $this->pdo->prepare("INSERT INTO enrollments (school_id, student_id, course_id, enrollment_date, status) VALUES (?, ?, ?, CURDATE(), 'Enrolled')");
             $insEnrDup->execute([$this->schoolId, $stuId, $courseId]);
         } catch (PDOException $e) {
-            $dupEnrollCaught = true;
+            $dupEnrollCaught = $this->isDuplicateKeyViolation($e);
+            if (!$dupEnrollCaught) throw $e;
         }
         $results[] = [
             'name' => 'Database prevents duplicate enrollment of same student in same course',
@@ -109,6 +112,16 @@ class StudentsCoursesTest {
         $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?)")->execute([$testUserId, $dupUserId]);
 
         return $results;
+    }
+
+    private function isDuplicateKeyViolation(PDOException $exception): bool {
+        $errorInfo = $exception->errorInfo ?? [];
+        $sqlState = (string)($errorInfo[0] ?? $exception->getCode());
+        $driverCode = (int)($errorInfo[1] ?? 0);
+
+        // MySQL/MariaDB duplicate-entry error. Other integrity, connection,
+        // syntax, and schema failures must fail the test instead of passing.
+        return $sqlState === '23000' && $driverCode === 1062;
     }
 
     private function ensureTestSchool(): void {
