@@ -13,7 +13,7 @@ if ($schoolId <= 0) {
     exit('A school context is required.');
 }
 
-$stmt = $pdo->prepare("SELECT s.id, s.full_name, s.student_number FROM parent_student ps JOIN students s ON s.id = ps.student_id AND s.school_id = ps.school_id WHERE ps.parent_id = ? AND ps.school_id = ?);
+$stmt = $pdo->prepare("SELECT s.id, s.full_name, s.student_number FROM parent_student ps JOIN students s ON s.id = ps.student_id AND s.school_id = ps.school_id WHERE ps.parent_id = ? AND ps.school_id = ?");
 $stmt->execute([$parentId, $schoolId]);
 $children = $stmt->fetchAll();
 ?>
