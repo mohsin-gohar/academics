@@ -128,6 +128,21 @@ class ExpandedTenantIsolationTest {
         $attQuery->execute([$this->school1, $s2Stu]);
         $add('Attendance: School 1 query cannot read School 2 student attendance', $attQuery->fetch() === false);
 
+        // Corrupt attendance data must not expose a foreign-school student's name.
+        $foreignAttendanceDate = $this->pdo->query("SELECT DATE_ADD(CURDATE(), INTERVAL 365 DAY)")->fetchColumn();
+        $foreignAttendance = $this->pdo->prepare(
+            "INSERT INTO attendance (school_id, student_id, attendance_date, status)
+             VALUES (?, ?, ?, 'Present')"
+        );
+        $foreignAttendance->execute([$this->school1, $s2Stu, $foreignAttendanceDate]);
+        $foreignAttendanceId = (int)$this->pdo->lastInsertId();
+        $attendanceRecords = getAttendanceRecords(
+            $this->pdo, $this->school1, (string)$foreignAttendanceDate, (string)$foreignAttendanceDate
+        );
+        $attendanceRecordIds = array_map('intval', array_column($attendanceRecords, 'id'));
+        $add('Attendance: attendance listing excludes a student from another school',
+            !in_array($foreignAttendanceId, $attendanceRecordIds, true));
+
         // 5. Grades & Assessments Scoping
         $insCourse1 = $this->createTestCourse($this->school1, "C1-$marker");
         $insCourse2 = $this->createTestCourse($this->school2, "C2-$marker");
@@ -166,6 +181,18 @@ class ExpandedTenantIsolationTest {
         // 7. Invoices Scoping
         $inv1 = $this->createTestInvoice($this->school1, $s1Stu, "INV1-$marker", 300.00);
         $inv2 = $this->createTestInvoice($this->school2, $s2Stu, "INV2-$marker", 300.00);
+
+        // A mismatched local invoice must not render another school's student details.
+        $mismatchedInvoice = $this->pdo->prepare(
+            "INSERT INTO invoices (school_id, student_id, fee_structure_id, invoice_number, title, amount, due_date, status, created_by)
+             VALUES (?, ?, NULL, ?, 'Tenant mismatch fixture', 125.00, CURDATE(), 'unpaid', ?)"
+        );
+        $mismatchedInvoice->execute([$this->school1, $s2Stu, "INV-MISMATCH-$marker", $s1User]);
+        $mismatchedInvoiceId = (int)$this->pdo->lastInsertId();
+        $schoolOneInvoices = getInvoices($this->pdo, $this->school1);
+        $schoolOneInvoiceIds = array_map('intval', array_column($schoolOneInvoices, 'id'));
+        $add('Invoices: invoice list excludes a foreign-school student with a mismatched local invoice',
+            !in_array($mismatchedInvoiceId, $schoolOneInvoiceIds, true));
 
         $invQuery = $this->pdo->prepare("SELECT id FROM invoices WHERE school_id = ? AND id = ?");
         $invQuery->execute([$this->school1, $inv2]);
@@ -206,10 +233,10 @@ class ExpandedTenantIsolationTest {
             [$s1Stu, $s2Stu, $unlinkedStu],
             [$s1User, $s2User, $parentUser, $unlinkedUser, $t1User, $t2User],
             [$insCourse1, $insCourse2],
-            [$inv1, $inv2],
+            [$inv1, $inv2, $mismatchedInvoiceId],
             [$feeStruct1],
             [$msg2Id],
-            [$att1Id],
+            [$att1Id, $foreignAttendanceId],
             [$linkedLeaveId, $unlinkedLeaveId, $otherSchoolLeaveId],
             [$linkedChildTaskId, $unlinkedChildTaskId, $foreignChildTaskId],
             [[$parentUser, $s1Stu], [$parentUser, $s2Stu]]

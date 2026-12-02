@@ -351,7 +351,7 @@ function getAttendanceRecords(PDO $pdo, int $schoolId, string $from, string $to,
     if ($studentId) { $where .= " AND a.student_id = ?"; $params[] = $studentId; }
     $sql = "SELECT a.*, st.full_name, st.student_number
             FROM attendance a
-            JOIN students st ON st.id = a.student_id
+            JOIN students st ON st.id = a.student_id AND st.school_id = a.school_id
             WHERE $where
             ORDER BY a.attendance_date DESC, st.full_name ASC";
     $stmt = $pdo->prepare($sql);
@@ -855,7 +855,7 @@ function getInvoices(PDO $pdo, int $schoolId, ?int $studentId = null, ?string $s
     $params = [$schoolId];
     if ($studentId) { $where .= " AND i.student_id = ?"; $params[] = $studentId; }
     if ($status) { $where .= " AND i.status = ?"; $params[] = $status; }
-    $sql = "SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id WHERE $where ORDER BY i.issued_at DESC";
+    $sql = "SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id AND st.school_id = i.school_id WHERE $where ORDER BY i.issued_at DESC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll();
