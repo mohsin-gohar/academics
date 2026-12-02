@@ -53,6 +53,14 @@ jobs:
           until mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent; do
             sleep 1
           done
+      - name: Verify migration dry-run is read-only
+        run: |
+          php database/migrate.php up --dry-run
+          existing_schema_table=$(mysql --host=127.0.0.1 --user=root --password=root --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='edusphere_test' AND TABLE_NAME='schema_migrations'")
+          test "$existing_schema_table" -eq 0
+          APP_ENV=test DB_NAME_TEST=edusphere_dryrun_missing DB_NAME=edusphere_dryrun_missing DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASS=root php database/migrate.php up --dry-run
+          missing_database=$(mysql --host=127.0.0.1 --user=root --password=root --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='edusphere_dryrun_missing'")
+          test "$missing_database" -eq 0
       - name: Run migrations
         run: php database/migrate.php up
       - name: Verify upgrade from the legacy single-school schema
