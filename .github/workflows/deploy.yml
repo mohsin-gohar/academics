@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - repair/test-integrity-20261202
   pull_request:
     branches:
       - main
