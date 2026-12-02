@@ -136,6 +136,24 @@ class ExpandedTenantIsolationTest {
         $gradeQuery->execute([$this->school1, $insCourse2]);
         $add('Grades: School 1 query cannot read School 2 course or gradebook', $gradeQuery->fetch() === false);
 
+        $foreignAssessmentTitle = "Foreign assessment $marker";
+        $foreignAssessment = $this->pdo->prepare(
+            "INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, created_by)
+             VALUES (?, ?, ?, 'exam', 100, 1, ?)"
+        );
+        $foreignAssessment->execute([$this->school2, $insCourse2, $foreignAssessmentTitle, $t2User]);
+        $foreignAssessmentId = (int)$this->pdo->lastInsertId();
+        // Simulate corrupt cross-tenant data: a school-1 marks row references a
+        // school-2 assessment. The student grade summary must not surface it.
+        $this->pdo->prepare(
+            "INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, graded_by)
+             VALUES (?, ?, ?, 91, ?)"
+        )->execute([$this->school1, $foreignAssessmentId, $s1Stu, $t1User]);
+        $gradeSummary = getStudentGradeSummary($this->pdo, $this->school1, $s1Stu);
+        $summaryTitles = array_column($gradeSummary['rows'], 'title');
+        $add('Grades: student summary excludes a foreign-school assessment referenced by a local mark',
+            !in_array($foreignAssessmentTitle, $summaryTitles, true));
+
         // 6. Fees Scoping
         $insFeeStruct = $this->pdo->prepare("INSERT INTO fee_structures (school_id, title, amount, frequency) VALUES (?, 'Tuition', 500.00, 'one-time')");
         $insFeeStruct->execute([$this->school1]);

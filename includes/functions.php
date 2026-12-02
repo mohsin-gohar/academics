@@ -647,7 +647,7 @@ function createAssessment(PDO $pdo, int $schoolId, int $courseId, string $title,
 
 function getAssessmentsByCourse(PDO $pdo, int $schoolId, int $courseId): array
 {
-    $stmt = $pdo->prepare("SELECT a.*, u.full_name AS creator_name FROM assessments a LEFT JOIN users u ON u.id = a.created_by WHERE a.school_id = ? AND a.course_id = ? ORDER BY a.due_date IS NULL, a.due_date ASC, a.id ASC");
+    $stmt = $pdo->prepare("SELECT a.*, u.full_name AS creator_name FROM assessments a LEFT JOIN users u ON u.id = a.created_by AND u.school_id = a.school_id WHERE a.school_id = ? AND a.course_id = ? ORDER BY a.due_date IS NULL, a.due_date ASC, a.id ASC");
     $stmt->execute([$schoolId, $courseId]);
     return $stmt->fetchAll();
 }
@@ -690,7 +690,7 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
 function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId): array
 {
     $assessments = getAssessmentsByCourse($pdo, $schoolId, $courseId);
-    $stmt = $pdo->prepare("SELECT st.id, st.full_name, st.student_number FROM students st JOIN enrollments e ON e.student_id = st.id WHERE e.course_id = ? AND e.status = 'Enrolled' AND st.school_id = ? AND e.school_id = ? ORDER BY st.full_name ASC");
+    $stmt = $pdo->prepare("SELECT st.id, st.full_name, st.student_number FROM students st JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id WHERE e.course_id = ? AND e.status = 'Enrolled' AND st.school_id = ? AND e.school_id = ? ORDER BY st.full_name ASC");
     $stmt->execute([$courseId, $schoolId, $schoolId]);
     $students = $stmt->fetchAll();
     $marks = [];
@@ -709,8 +709,8 @@ function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId): array
 {
     $stmt = $pdo->prepare("SELECT a.title, a.assessment_type, a.max_marks, a.weight, a.due_date, c.course_name, c.course_code, sm.marks_obtained, sm.remarks
         FROM student_marks sm
-        JOIN assessments a ON a.id = sm.assessment_id
-        JOIN courses c ON c.id = a.course_id
+        JOIN assessments a ON a.id = sm.assessment_id AND a.school_id = sm.school_id
+        JOIN courses c ON c.id = a.course_id AND c.school_id = a.school_id
         WHERE sm.student_id = ? AND sm.school_id = ?
         ORDER BY c.course_name, a.due_date");
     $stmt->execute([$studentId, $schoolId]);

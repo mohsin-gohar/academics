@@ -24,8 +24,8 @@ $students = $stmt->fetchAll();
 
 // existing marks
 $marks = [];
-$mStmt = $pdo->prepare("SELECT * FROM student_marks WHERE assessment_id = ?");
-$mStmt->execute([$assessmentId]);
+$mStmt = $pdo->prepare("SELECT * FROM student_marks WHERE assessment_id = ? AND school_id = ?");
+$mStmt->execute([$assessmentId, $schoolId]);
 foreach ($mStmt->fetchAll() as $m) $marks[(int)$m['student_id']] = $m;
 
 $errors = [];
