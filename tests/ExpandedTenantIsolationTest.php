@@ -46,15 +46,35 @@ class ExpandedTenantIsolationTest {
         $parentUser = $this->createTestUser($this->school1, 'parent', "parent_$marker@test.com");
         $this->linkParentStudent($this->school1, $parentUser, $s1Stu);
 
-        // Parent querying leave requests for children
+        // Add an unrelated child in the same school so the parent check proves
+        // relationship-based access, not merely school-level filtering.
+        $unlinkedUser = $this->createTestUser($this->school1, 'student', "unlinked_$marker@test.com");
+        $unlinkedStu = $this->createTestStudent($this->school1, $unlinkedUser, "NUMU-$marker", "unlinked_$marker@test.com");
+
+        $linkedLeaveId = $this->createTestLeaveRequest($this->school1, $s1User);
+        $unlinkedLeaveId = $this->createTestLeaveRequest($this->school1, $unlinkedUser);
+        $otherSchoolLeaveId = $this->createTestLeaveRequest($this->school2, $s2User);
+
+        // Keep this predicate aligned with leave/index.php. A zero-row or empty
+        // result must fail rather than being accepted by a nonnegative check.
         $parentLeaveQuery = $this->pdo->prepare(
             "SELECT lr.id FROM leave_requests lr
-             JOIN students s ON s.user_id = lr.user_id
-             JOIN parent_student ps ON ps.student_id = s.id
-             WHERE ps.parent_id = ? AND lr.school_id = ?"
+             WHERE lr.school_id = ?
+               AND EXISTS (
+                   SELECT 1 FROM parent_student ps
+                   JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+                   WHERE st.user_id = lr.user_id
+                     AND ps.parent_id = ?
+                     AND ps.school_id = lr.school_id
+               )"
         );
-        $parentLeaveQuery->execute([$parentUser, $this->school1]);
-        $add('Parents: Parent query resolves only linked child user records', $parentLeaveQuery->rowCount() >= 0);
+        $parentLeaveQuery->execute([$this->school1, $parentUser]);
+        $parentLeaveIds = array_map('intval', $parentLeaveQuery->fetchAll(PDO::FETCH_COLUMN));
+
+        $add('Parents: Parent can read a linked child leave request', in_array($linkedLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent cannot read an unlinked same-school child leave request', !in_array($unlinkedLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent cannot read another school leave request', !in_array($otherSchoolLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent result contains exactly the linked child leave request', $parentLeaveIds === [$linkedLeaveId]);
 
         // 3. Teachers Scoping
         $t1User = $this->createTestUser($this->school1, 'teacher', "t1_$marker@test.com");
@@ -129,7 +149,17 @@ class ExpandedTenantIsolationTest {
         $add('Exports: CSV export query for School 1 filters out School 2 email addresses', $exportQuery->fetch() === false);
 
         // Cleanup
-        $this->cleanupTestRecords([$s1Stu, $s2Stu], [$s1User, $s2User, $parentUser, $t1User, $t2User], [$insCourse1, $insCourse2], [$inv1, $inv2], [$feeStruct1], [$msg2Id], [$att1Id]);
+        $this->cleanupTestRecords(
+            [$s1Stu, $s2Stu, $unlinkedStu],
+            [$s1User, $s2User, $parentUser, $unlinkedUser, $t1User, $t2User],
+            [$insCourse1, $insCourse2],
+            [$inv1, $inv2],
+            [$feeStruct1],
+            [$msg2Id],
+            [$att1Id],
+            [$linkedLeaveId, $unlinkedLeaveId, $otherSchoolLeaveId],
+            [[$parentUser, $s1Stu]]
+        );
 
         return $results;
     }
@@ -169,9 +199,32 @@ class ExpandedTenantIsolationTest {
         return (int)$this->pdo->lastInsertId();
     }
 
-    private function cleanupTestRecords(array $students, array $users, array $courses, array $invoices, array $fees, array $notes, array $attendance): void {
+    private function createTestLeaveRequest(int $schoolId, int $userId): int {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO leave_requests (school_id, user_id, leave_type, start_date, end_date, reason, status)
+             VALUES (?, ?, 'Sick', CURDATE(), CURDATE(), 'Tenant isolation fixture', 'Pending')"
+        );
+        $stmt->execute([$schoolId, $userId]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    private function cleanupTestRecords(
+        array $students,
+        array $users,
+        array $courses,
+        array $invoices,
+        array $fees,
+        array $notes,
+        array $attendance,
+        array $leaveRequests,
+        array $parentLinks
+    ): void {
         foreach ($invoices as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM invoices WHERE id = ?")->execute([$id]); }
+        foreach ($leaveRequests as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM leave_requests WHERE id = ?")->execute([$id]); }
         foreach ($attendance as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM attendance WHERE id = ?")->execute([$id]); }
+        foreach ($parentLinks as [$parentId, $studentId]) {
+            $this->pdo->prepare("DELETE FROM parent_student WHERE parent_id = ? AND student_id = ?")->execute([$parentId, $studentId]);
+        }
         foreach ($students as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$id]); }
         foreach ($users as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$id]); }
         foreach ($courses as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$id]); }
