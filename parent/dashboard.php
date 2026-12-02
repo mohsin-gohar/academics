@@ -34,8 +34,8 @@ $announcements = getActiveAnnouncements($pdo, 5);
 
 $recentTasksStmt = $pdo->prepare("
     SELECT t.*, st.full_name AS student_name
-    FROM tasks t JOIN students st ON st.id = t.student_id
-    WHERE t.school_id = ? AND t.student_id IN (SELECT student_id FROM parent_student WHERE parent_id = ? AND school_id = ?)
+    FROM tasks t JOIN students st ON st.id = t.student_id AND st.school_id = t.school_id
+    WHERE t.school_id = ? AND t.student_id IN (SELECT ps.student_id FROM parent_student ps JOIN students linked_student ON linked_student.id = ps.student_id AND linked_student.school_id = ps.school_id WHERE ps.parent_id = ? AND ps.school_id = ?)
     ORDER BY t.created_at DESC LIMIT 6
 ");
 $recentTasksStmt->execute([$schoolId, $parentId, $schoolId]);
