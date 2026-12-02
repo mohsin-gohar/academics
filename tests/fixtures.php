@@ -193,4 +193,7 @@ function ensureTestFixture(PDO $pdo): void
     }
 }
 
+if (!isset($pdo) || !($pdo instanceof PDO)) {
+    require_once __DIR__ . '/../config/db.php';
+}
 ensureTestFixture($pdo);

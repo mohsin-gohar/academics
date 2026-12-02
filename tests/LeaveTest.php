@@ -120,7 +120,7 @@ class LeaveTest {
     private function seedLeaveRequests(int $linkedUserId, int $otherUserId, int $otherSchoolUserId): array {
         $ins = $this->pdo->prepare(
             "INSERT INTO leave_requests (school_id, user_id, leave_type, start_date, end_date, reason, status)
-             VALUES (?, ?, 'Medical', CURDATE(), CURDATE(), 'Regression fixture', 'Pending')"
+             VALUES (?, ?, 'Sick', CURDATE(), CURDATE(), 'Regression fixture', 'Pending')"
         );
         $ins->execute([1, $linkedUserId]);
         $linked = (int)$this->pdo->lastInsertId();

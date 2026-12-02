@@ -23,11 +23,19 @@ class StudentsCoursesTest {
             'pass' => (bool)preg_match('/^STU-\d{4}-\d{4}$/', $num1)
         ];
 
+        // Create temporary users for student testing
+        $insUser = $this->pdo->prepare("INSERT INTO users (school_id, full_name, email, password, role) VALUES (?, 'Test Student User', ?, 'hash', 'student')");
+        $insUser->execute([$this->schoolId, 'testuser_' . uniqid() . '@edusphere.com']);
+        $testUserId = (int)$this->pdo->lastInsertId();
+
+        $insUser->execute([$this->schoolId, 'testdupuser_' . uniqid() . '@edusphere.com']);
+        $dupUserId = (int)$this->pdo->lastInsertId();
+
         // 2. Student CRUD & Unique Constraints
         $testEmail = 'student_test_' . uniqid() . '@edusphere.com';
         $testNum = 'STU-TEST-' . rand(10000, 99999);
-        $ins = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, 2, ?, 'Test Student', ?, CURDATE(), 'Active')");
-        $ins->execute([$this->schoolId, $testNum, $testEmail]);
+        $ins = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, ?, 'Test Student', ?, CURDATE(), 'Active')");
+        $ins->execute([$this->schoolId, $testUserId, $testNum, $testEmail]);
         $stuId = (int)$this->pdo->lastInsertId();
 
         $results[] = [
@@ -38,8 +46,8 @@ class StudentsCoursesTest {
         // Unique student email constraint check (school-scoped)
         $dupCaught = false;
         try {
-            $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, 3, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
-            $insDup->execute([$this->schoolId, $testEmail]);
+            $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
+            $insDup->execute([$this->schoolId, $dupUserId, $testEmail]);
         } catch (PDOException $e) {
             $dupCaught = true;
         }
@@ -49,7 +57,7 @@ class StudentsCoursesTest {
         ];
 
         // 3. Course CRUD & Unique Code Constraint (school-scoped)
-        $testCode = 'TEST' . rand(100, 999);
+        $testCode = 'TC' . strtoupper(bin2hex(random_bytes(3)));
         $insCourse = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Test Course Engineering', 3, 'Active', 1)");
         $insCourse->execute([$this->schoolId, $testCode]);
         $courseId = (int)$this->pdo->lastInsertId();
@@ -94,10 +102,11 @@ class StudentsCoursesTest {
             'pass' => $dupEnrollCaught
         ];
 
-        // Cleanup test student and course
+        // Cleanup test student, users, and course
         $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$enrId]);
         $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$stuId]);
         $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
+        $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?)")->execute([$testUserId, $dupUserId]);
 
         return $results;
     }
