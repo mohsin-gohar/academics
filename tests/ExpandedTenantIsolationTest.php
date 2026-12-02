@@ -69,6 +69,27 @@ class ExpandedTenantIsolationTest {
         $unlinkedLeaveId = $this->createTestLeaveRequest($this->school1, $unlinkedUser);
         $otherSchoolLeaveId = $this->createTestLeaveRequest($this->school2, $s2User);
 
+        $linkedChildTaskId = $this->createTestTask($this->school1, $t1User, $s1Stu);
+        $unlinkedChildTaskId = $this->createTestTask($this->school1, $t1User, $unlinkedStu);
+        $foreignChildTaskId = $this->createTestTask($this->school2, $t2User, $s2Stu);
+
+        $parentTasksQuery = $this->pdo->prepare(
+            "SELECT t.id FROM tasks t
+             WHERE t.school_id = ?
+               AND t.student_id IN (
+                   SELECT ps.student_id FROM parent_student ps
+                   JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+                   WHERE ps.parent_id = ? AND ps.school_id = ?
+               )
+             ORDER BY t.id"
+        );
+        $parentTasksQuery->execute([$this->school1, $parentUser, $this->school1]);
+        $parentTaskIds = array_map('intval', $parentTasksQuery->fetchAll(PDO::FETCH_COLUMN));
+        $add('Parents: task list exposes a linked child task', in_array($linkedChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list hides an unlinked same-school child task', !in_array($unlinkedChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list hides a different-school task', !in_array($foreignChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list returns exactly the linked child task', $parentTaskIds === [$linkedChildTaskId]);
+
         // Keep this predicate aligned with leave/index.php. A zero-row or empty
         // result must fail rather than being accepted by a nonnegative check.
         $parentLeaveQuery = $this->pdo->prepare(
@@ -172,6 +193,7 @@ class ExpandedTenantIsolationTest {
             [$msg2Id],
             [$att1Id],
             [$linkedLeaveId, $unlinkedLeaveId, $otherSchoolLeaveId],
+            [$linkedChildTaskId, $unlinkedChildTaskId, $foreignChildTaskId],
             [[$parentUser, $s1Stu], [$parentUser, $s2Stu]]
         );
 
@@ -213,6 +235,15 @@ class ExpandedTenantIsolationTest {
         return (int)$this->pdo->lastInsertId();
     }
 
+    private function createTestTask(int $schoolId, int $userId, int $studentId): int {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO tasks (school_id, user_id, student_id, title, description, priority, status)
+             VALUES (?, ?, ?, 'Tenant isolation task fixture', 'Parent access regression fixture', 'Medium', 'Pending')"
+        );
+        $stmt->execute([$schoolId, $userId, $studentId]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
     private function createTestLeaveRequest(int $schoolId, int $userId): int {
         $stmt = $this->pdo->prepare(
             "INSERT INTO leave_requests (school_id, user_id, leave_type, start_date, end_date, reason, status)
@@ -231,10 +262,12 @@ class ExpandedTenantIsolationTest {
         array $notes,
         array $attendance,
         array $leaveRequests,
+        array $tasks,
         array $parentLinks
     ): void {
         foreach ($invoices as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM invoices WHERE id = ?")->execute([$id]); }
         foreach ($leaveRequests as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM leave_requests WHERE id = ?")->execute([$id]); }
+        foreach ($tasks as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM tasks WHERE id = ?")->execute([$id]); }
         foreach ($attendance as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM attendance WHERE id = ?")->execute([$id]); }
         foreach ($parentLinks as [$parentId, $studentId]) {
             $this->pdo->prepare("DELETE FROM parent_student WHERE parent_id = ? AND student_id = ?")->execute([$parentId, $studentId]);

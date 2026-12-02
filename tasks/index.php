@@ -28,9 +28,25 @@ if (isAdmin()) {
 } elseif (isStaff()) {
     $baseWhere = 't.school_id = ? AND t.user_id = ?';
     $baseParams = [currentSchoolId(), $user_id];
+} elseif (isParent()) {
+    $schoolId = (int)(currentSchoolId() ?? 0);
+    if ($schoolId <= 0) {
+        $baseWhere = '1=0';
+        $baseParams = [];
+    } else {
+        $baseWhere = 't.school_id = ? AND t.student_id IN (
+            SELECT ps.student_id
+            FROM parent_student ps
+            JOIN students linked_student
+              ON linked_student.id = ps.student_id
+             AND linked_student.school_id = ps.school_id
+            WHERE ps.parent_id = ? AND ps.school_id = ?
+        )';
+        $baseParams = [$schoolId, (int)$user_id, $schoolId];
+    }
 } else {
-    $stStmt = $pdo->prepare("SELECT id, school_id FROM students WHERE user_id = ?");
-    $stStmt->execute([$user_id]);
+    $stStmt = $pdo->prepare("SELECT id, school_id FROM students WHERE user_id = ? AND school_id = ?");
+    $stStmt->execute([$user_id, (int)(currentSchoolId() ?? 0)]);
     $stRow = $stStmt->fetch();
     $stId = $stRow ? (int)$stRow['id'] : 0;
     $stSchool = $stRow ? (int)$stRow['school_id'] : 0;
@@ -76,8 +92,8 @@ $pagination = getPagination($total, $perPage, $page);
 // Fetch tasks
 $stmt = $pdo->prepare("SELECT t.*, s.full_name as student_name, c.course_name 
     FROM tasks t 
-    LEFT JOIN students s ON t.student_id = s.id 
-    LEFT JOIN courses c ON t.course_id = c.id 
+    LEFT JOIN students s ON t.student_id = s.id AND s.school_id = t.school_id 
+    LEFT JOIN courses c ON t.course_id = c.id AND c.school_id = t.school_id 
     WHERE $whereClause 
     ORDER BY t.created_at DESC LIMIT $perPage OFFSET $offset");
 $stmt->execute($params);

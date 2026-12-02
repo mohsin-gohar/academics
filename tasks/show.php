@@ -27,6 +27,30 @@ if (isStudent()) {
         header('Location: ../errors/403.php'); exit;
     }
 }
+if (isParent()) {
+    // Parents may only view tasks assigned to a child linked in this same school.
+    $parentAccess = $pdo->prepare(
+        "SELECT 1
+         FROM parent_student ps
+         JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+         WHERE ps.parent_id = ?
+           AND ps.student_id = ?
+           AND ps.school_id = ?
+           AND st.school_id = ?
+         LIMIT 1"
+    );
+    $parentAccess->execute([
+        (int)$user_id,
+        (int)($task['student_id'] ?? 0),
+        (int)currentSchoolId(),
+        (int)$task['school_id']
+    ]);
+    if (!$parentAccess->fetchColumn()) {
+        http_response_code(403);
+        header('Location: ../errors/403.php');
+        exit;
+    }
+}
 ?>
 
 <div class="row mb-3">
@@ -73,6 +97,7 @@ if (isStudent()) {
             </div>
         </div>
     </div>
+    <?php if (!isParent()): ?>
     <div class="col-lg-4">
         <div class="card">
             <div class="card-header"><i class="fas fa-cog me-2"></i>Quick Status Update</div>
@@ -91,6 +116,7 @@ if (isStudent()) {
             </div>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once '../includes/footer.php'; ?>
