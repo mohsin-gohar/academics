@@ -2,7 +2,7 @@
 
 **Report date:** 2026-12-03
 **Branch:** `repair/test-integrity-20261202`
-**Final commit (at time of writing): `ab90d61ebeba883267b892e162139ed71b694029`** (`fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards`)
+**Final commit (at time of writing): `9f786860cd87ad3d8ddecea8832159c8df65b82c`** (`docs(qa): sync final commit SHA in audit report`)
 **Worktree:** `F:\Xampp\htdocs\student-task-manager`
 **Audit run window:** 2026-12-02 (started ~19:50) → 2026-12-03 (final post-fix run ~21:50)
 
@@ -135,7 +135,8 @@ The local runtime was prepared without touching production settings:
 ## 20. Git / report status
 
 - Branch: `repair/test-integrity-20261202`
-- Fix batch is **staged in working tree but not yet committed/pushed** at time of writing.
+- Final fix batch commit: `ab90d61ebeba883267b892e162139ed71b694029` — `fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards` (9 files changed, +345/−43, includes new `BROWSER_VISUAL_AUDIT_REPORT.md` and `tests/e2e/regressions.spec.js`).
+- Final branch tip (incl. docs sync): `9f786860cd87ad3d8ddecea8832159c8df65b82c` — `docs(qa): sync final commit SHA in audit report`.
 
 ---
 
@@ -201,8 +202,8 @@ The local runtime was prepared without touching production settings:
 ## 20. Git commit SHA and push status
 
 - Branch: `repair/test-integrity-20261202`
-- Final commit: `ab90d61ebeba883267b892e162139ed71b694029` — `fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards` (9 files changed, +345/−43, includes new `BROWSER_VISUAL_AUDIT_REPORT.md` and `tests/e2e/regressions.spec.js`).
-- Push to origin: **COMPLETED SUCCESSFULLY** — first push `Everything up-to-date` at `b6ac11a...`; after amending the fix batch (new SHA `baa8bfd...`, then amended again to `4075022...`, now `ab90d61...`), force push completed: `b6ac11a...baa8bfd repair/test-integrity-20261202 -> repair/test-integrity-20261202 (forced update)`; verified via `git ls-remote` that the remote branch ref now points at `ab90d61ebeba883267b892e162139ed71b694029`, and local branch is clean/up-to-date.
+- Final commit: `9f786860cd87ad3d8ddecea8832159c8df65b82c` — `docs(qa): sync final commit SHA in audit report` (docs sync atop fix commit `ab90d61ebeba883267b892e162139ed71b694029` — `fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards`).
+- Push to origin: **COMPLETED SUCCESSFULLY** — first push `Everything up-to-date` at `b6ac11a...`; after amending the fix batch (new SHA `baa8bfd...`, then amended again to `4075022...`, then again to `ab90d61...`, finally tipping at `9f78686...`), force push completed: `b6ac11a...baa8bfd repair/test-integrity-20261202 -> repair/test-integrity-20261202 (forced update)`; verified via `git ls-remote` that the remote branch ref now points at `9f786860cd87ad3d8ddecea8832159c8df65b82c`, and local branch is clean/up-to-date.
 - PR #5 merge / production deploy: **not performed** (no authorization).
 
 ---
