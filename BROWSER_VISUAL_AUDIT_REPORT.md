@@ -2,7 +2,7 @@
 
 **Report date:** 2026-12-03
 **Branch:** `repair/test-integrity-20261202`
-**Final commit (at time of writing): `baa8bfd36835b2612ffb2cd5e00fb9153f3dd8ba`** (`fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards`)
+**Final commit (at time of writing): `4075022f53cc3f5eca1bed05bf9a4edf33109980`** (`fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards`)
 **Worktree:** `F:\Xampp\htdocs\student-task-manager`
 **Audit run window:** 2026-12-02 (started ~19:50) → 2026-12-03 (final post-fix run ~21:50)
 
@@ -201,8 +201,8 @@ The local runtime was prepared without touching production settings:
 ## 20. Git commit SHA and push status
 
 - Branch: `repair/test-integrity-20261202`
-- Final commit: `baa8bfd36835b2612ffb2cd5e00fb9153f3dd8ba` — `fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards` (9 files changed, +345/−43, includes new `BROWSER_VISUAL_AUDIT_REPORT.md` and `tests/e2e/regressions.spec.js`).
-- Push to origin: **COMPLETED SUCCESSFULLY** — first push `Everything up-to-date` at `b6ac11a...`; after amending the fix batch (new SHA `baa8bfd...`), force push completed: `b6ac11a...baa8bfd repair/test-integrity-20261202 -> repair/test-integrity-20261202 (forced update)`; verified via `git ls-remote` that the remote branch ref now points at `baa8bfd36835b2612ffb2cd5e00fb9153f3dd8ba`, and local branch is clean/up-to-date.
+- Final commit: `4075022f53cc3f5eca1bed05bf9a4edf33109980` — `fix(qa): resolve browser audit findings - logout POST, task delete POST, public directory link, landing overflow, diagnostic guards` (9 files changed, +345/−43, includes new `BROWSER_VISUAL_AUDIT_REPORT.md` and `tests/e2e/regressions.spec.js`).
+- Push to origin: **COMPLETED SUCCESSFULLY** — first push `Everything up-to-date` at `b6ac11a...`; after amending the fix batch (new SHA `baa8bfd...`, then amended again to `4075022...`), force push completed: `b6ac11a...baa8bfd repair/test-integrity-20261202 -> repair/test-integrity-20261202 (forced update)`; verified via `git ls-remote` that the remote branch ref now points at `4075022f53cc3f5eca1bed05bf9a4edf33109980`, and local branch is clean/up-to-date.
 - PR #5 merge / production deploy: **not performed** (no authorization).
 
 ---
