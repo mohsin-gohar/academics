@@ -16,9 +16,9 @@
 
 | Feature | Status | Evidence / Notes |
 |---|---|---|
-| Academic years and terms/semesters | Missing | No dedicated academic-year module found in migrations/pages |
-| Classes, grade levels, sections | Partial | Courses exist; sections/grade-level linkage incomplete |
-| Subjects and curriculum mgmt | Partial | Courses cover subjects at course level; curriculum workflow thin |
+| Academic years and terms/semesters | Implemented | Phase 3: migration 0015 + academic/years + academic/terms modules (create/activate/archive years; create terms). Single-active-year policy enforced. |
+| Classes, grade levels, sections | Implemented | Phase 3: migration 0015 + academic/classes module (create/list class, grade, section, capacity; teacher assignment). |
+| Subjects and curriculum mgmt | Partial | Courses cover subjects at course level; curriculum workflow thin. |
 | Subject-teacher assignment | Partial | Teacher-course linkage exists partially; workflow not end-to-end verified |
 | Class and student promotion | Missing | Not found |
 | Student transfer/withdrawal workflows | Missing | Not found |

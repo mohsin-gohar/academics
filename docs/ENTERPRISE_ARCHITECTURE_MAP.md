@@ -69,3 +69,10 @@ student-task-manager/
 - Migrations: 14 canonical migrations with reconcile migrations (0004-0007, 0010) for drift.
 - Prior QA fixes applied: logout POST/CSRF, task delete POST/CSRF, public dir link, landing overflow, diagnostics CLI, login a11y.
 - Full browser audit: 1425 checks -> 1316 PASS / 109 FAIL (remaining = expected design/harness).
+
+## 8. Phase 3 academic foundation (2026-12-04)
+
+- Migration 0015_academic_foundation.sql added: academic_years, academic_terms, classes, enrollments, teacher_assignments.
+- Includes academic helpers: includes/academic.php.
+- Module pages under academic/: years, terms, classes, enrollments, promotions (+ save endpoints).
+- Migration 0015 applied to isolated test DB (15/15 migrations OK; FK type fix applied).
