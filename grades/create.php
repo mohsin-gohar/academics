@@ -29,14 +29,40 @@ if (isTeacher()) {
 }
 $courses = $stmt->fetchAll();
 
+$invigilators = [];
+if (isSchoolManagement()) {
+    $invigilatorStmt = $pdo->prepare(
+        "SELECT id, full_name FROM users
+         WHERE school_id = ? AND role = 'teacher' AND is_active = 1
+         ORDER BY full_name ASC"
+    );
+    $invigilatorStmt->execute([$schoolId]);
+    $invigilators = $invigilatorStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 $errors = [];
-$old = ['course_id' => (int)($_GET['course_id'] ?? 0), 'title' => '', 'assessment_type' => 'exam', 'max_marks' => '100', 'weight' => '1', 'due_date' => '', 'exam_date' => '', 'exam_time' => '', 'room' => '', 'description' => ''];
+$old = [
+    'course_id' => (int)($_GET['course_id'] ?? 0),
+    'title' => '',
+    'assessment_type' => 'exam',
+    'max_marks' => '100',
+    'weight' => '1',
+    'due_date' => '',
+    'exam_date' => '',
+    'exam_time' => '',
+    'exam_end_time' => '',
+    'room' => '',
+    'invigilator_user_id' => '',
+    'description' => '',
+];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $errors[] = 'Invalid form token.';
     } else {
-        foreach (array_keys($old) as $k) { if (isset($_POST[$k])) $old[$k] = trim((string)$_POST[$k]); }
+        foreach (array_keys($old) as $k) {
+            if (isset($_POST[$k])) $old[$k] = trim((string)$_POST[$k]);
+        }
         if ((int)$old['course_id'] <= 0) $errors[] = 'Course is required.';
         elseif (isTeacher() && !teacherCanAccessCourse($pdo, $schoolId, $currentUserId, (int)$old['course_id'])) $errors[] = 'You are not assigned to this course.';
         if ($old['title'] === '') $errors[] = 'Title is required.';
@@ -50,25 +76,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Exam date must be a real calendar date in YYYY-MM-DD format.';
             }
         }
-        if ($old['exam_time'] !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $old['exam_time'])) {
-            $errors[] = 'Exam time must be a valid 24-hour time (HH:MM).';
+        foreach (['exam_time', 'exam_end_time'] as $timeField) {
+            if ($old[$timeField] !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $old[$timeField])) {
+                $errors[] = ($timeField === 'exam_time' ? 'Start time' : 'End time') . ' must be a valid 24-hour time.';
+            }
         }
+
+        $hasScheduleDetails = $old['exam_date'] !== '' || $old['exam_time'] !== ''
+            || $old['exam_end_time'] !== '' || $old['room'] !== '' || $old['invigilator_user_id'] !== '';
+        if ($hasScheduleDetails) {
+            if ($old['exam_date'] === '' || $old['exam_time'] === '' || $old['exam_end_time'] === '' || $old['room'] === '') {
+                $errors[] = 'A scheduled exam requires date, start time, end time and room.';
+            }
+            if ($old['exam_time'] !== '' && $old['exam_end_time'] !== ''
+                && preg_match('/^\d{2}:\d{2}/', $old['exam_time'])
+                && preg_match('/^\d{2}:\d{2}/', $old['exam_end_time'])
+                && substr($old['exam_end_time'], 0, 5) <= substr($old['exam_time'], 0, 5)) {
+                $errors[] = 'Exam end time must be later than start time on the same day.';
+            }
+        }
+
         if (mb_strlen($old['room']) > 100) $errors[] = 'Room must not exceed 100 characters.';
-        if (empty($errors) && $old['exam_date'] !== '' && $old['exam_time'] !== '' && $old['room'] !== ''
-            && hasExamRoomConflict($pdo, $schoolId, $old['exam_date'], $old['exam_time'], $old['room'])) {
-            $errors[] = 'This room already has an exam scheduled at the selected date and time.';
+        $invigilatorId = ctype_digit($old['invigilator_user_id']) ? (int)$old['invigilator_user_id'] : 0;
+        if ($old['invigilator_user_id'] !== '' && $invigilatorId <= 0) {
+            $errors[] = 'Invalid invigilator selection.';
+        }
+        if (isTeacher() && $invigilatorId > 0) {
+            $errors[] = 'Only school management can assign exam invigilators.';
+        }
+        if ($invigilatorId > 0 && !isValidExamInvigilator($pdo, $schoolId, $invigilatorId)) {
+            $errors[] = 'Selected invigilator must be an active teacher in this school.';
+        }
+        $examLocks = [];
+        if (empty($errors) && $hasScheduleDetails) {
+            $locks = acquireExamScheduleLocks(
+                $pdo,
+                $schoolId,
+                $old['exam_date'],
+                $old['room'],
+                $invigilatorId > 0 ? $invigilatorId : null,
+                5
+            );
+            if ($locks === false) {
+                $errors[] = 'This exam slot is currently being booked. Please retry in a few seconds.';
+            } else {
+                $examLocks = $locks;
+            }
+        }
+
+        // Advisory locks serialize simultaneous bookings for the same room or
+        // invigilator. Recheck conflicts only after both locks are held.
+        if (empty($errors) && $hasScheduleDetails
+            && hasExamRoomConflict($pdo, $schoolId, $old['exam_date'], $old['exam_time'], $old['room'], $old['exam_end_time'])) {
+            $errors[] = 'The selected room overlaps another scheduled exam.';
+        }
+        if (empty($errors) && $invigilatorId > 0
+            && hasExamInvigilatorConflict($pdo, $schoolId, $invigilatorId, $old['exam_date'], $old['exam_time'], $old['exam_end_time'])) {
+            $errors[] = 'The selected invigilator is already assigned to an overlapping exam.';
         }
 
         if (empty($errors)) {
-            $id = createAssessment($pdo, $schoolId, (int)$old['course_id'], $old['title'], $old['assessment_type'], (float)$old['max_marks'], (float)$old['weight'], $old['due_date'] !== '' ? $old['due_date'] : null, $old['description'] !== '' ? $old['description'] : null, (int)($_SESSION['user_id'] ?? 0));
-            if ($id > 0) {
-                $up = $pdo->prepare("UPDATE assessments SET exam_date = ?, exam_time = ?, room = ? WHERE id = ? AND school_id = ?");
-                $up->execute([$old['exam_date'] !== '' ? $old['exam_date'] : null, $old['exam_time'] !== '' ? $old['exam_time'] : null, $old['room'] !== '' ? mb_substr($old['room'], 0, 100) : null, $id, $schoolId]);
+            try {
+                $pdo->beginTransaction();
+                $id = createAssessment($pdo, $schoolId, (int)$old['course_id'], $old['title'], $old['assessment_type'], (float)$old['max_marks'], (float)$old['weight'], $old['due_date'] !== '' ? $old['due_date'] : null, $old['description'] !== '' ? $old['description'] : null, (int)($_SESSION['user_id'] ?? 0));
+                if ($id <= 0) {
+                    throw new RuntimeException('Selected course does not belong to this school.');
+                }
+
+                $up = $pdo->prepare(
+                    "UPDATE assessments
+                     SET exam_date = ?, exam_time = ?, exam_end_time = ?, room = ?, invigilator_user_id = ?
+                     WHERE id = ? AND school_id = ?"
+                );
+                $up->execute([
+                    $old['exam_date'] !== '' ? $old['exam_date'] : null,
+                    $old['exam_time'] !== '' ? $old['exam_time'] : null,
+                    $old['exam_end_time'] !== '' ? $old['exam_end_time'] : null,
+                    $old['room'] !== '' ? mb_substr($old['room'], 0, 100) : null,
+                    $invigilatorId > 0 ? $invigilatorId : null,
+                    $id,
+                    $schoolId,
+                ]);
+                $pdo->commit();
+
+                releaseExamScheduleLocks($pdo, $examLocks);
                 setFlashMessage('success', 'Assessment created.');
                 header('Location: index.php?course_id=' . (int)$old['course_id']);
                 exit;
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                error_log('Assessment creation failed: ' . $e->getMessage());
+                $errors[] = $e instanceof RuntimeException
+                    ? $e->getMessage()
+                    : 'Assessment could not be saved. Please retry.';
             }
-            $errors[] = 'Selected course does not belong to this school.';
+        }
+
+        if ($examLocks) {
+            releaseExamScheduleLocks($pdo, $examLocks);
         }
     }
 }
@@ -127,14 +232,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label class="form-label fw-semibold">Exam Date</label>
                     <input type="date" name="exam_date" class="form-control" value="<?php echo e($old['exam_date']); ?>">
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Exam Time</label>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Start Time</label>
                     <input type="time" name="exam_time" class="form-control" value="<?php echo e($old['exam_time']); ?>">
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Room</label>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">End Time</label>
+                    <input type="time" name="exam_end_time" class="form-control" value="<?php echo e($old['exam_end_time']); ?>">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Room / Hall</label>
                     <input type="text" name="room" class="form-control" maxlength="100" value="<?php echo e($old['room']); ?>" placeholder="Room / Hall">
                 </div>
+                <?php if (isSchoolManagement()): ?>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Invigilator</label>
+                    <select name="invigilator_user_id" class="form-select">
+                        <option value="">Not assigned</option>
+                        <?php foreach ($invigilators as $teacher): ?>
+                            <option value="<?php echo (int)$teacher['id']; ?>" <?php echo (int)$old['invigilator_user_id'] === (int)$teacher['id'] ? 'selected' : ''; ?>><?php echo e($teacher['full_name']); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
                 <div class="col-12">
                     <label class="form-label fw-semibold">Description</label>
                     <textarea name="description" class="form-control" rows="3"><?php echo e($old['description']); ?></textarea>

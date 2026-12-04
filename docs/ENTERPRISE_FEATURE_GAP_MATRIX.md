@@ -45,7 +45,7 @@
 | Daily attendance + alerts | Partial | Teacher rosters and writes are now restricted to currently assigned classes; school-wide management flow remains, while alerts/absence escalation are still partial |
 | Class/section attendance | Implemented (teacher scope) | Teacher attendance roster, mark endpoint and reporting are scoped to active class assignments; broader attendance timetable and operational alerts remain partial |
 | Attendance summaries/absence reports | Partial | Existing summaries/CSV reporting remain; teacher reports now include only assigned classes for the selected date range |
-| Exam scheduling | Partial | Assessment date/time/room fields now have a school-scoped schedule page and same-room/same-start-time conflict prevention; invigilators, duration, full timetable rules and broader E2E coverage remain missing |
+| Exam scheduling | Partial (expanded) | School-scoped schedule now supports start/end times, room assignment and a same-school teacher invigilator; interval overlap checks prevent room and invigilator double-bookings. Full timetable generation, multi-invigilator rosters, seating plans, accommodations and exam-day operations remain incomplete |
 | Exam types/grading scales/assessment rules | Partial | assessments table exists; workflow thin |
 | Marks entry and moderation | Partial | Class-based NULL-course enrollments are included when class/subject mapping exists; mark entry is teacher-assignment scoped. Moderation, corrections and approval/republication workflow remain missing |
 | Report cards and transcripts | Partial (Phase 5 slice) | `grades/report_card.php` provides per-student course-wise report card, overall weighted average, letter grade, grading scale, print view; RBAC/tenant checks enforced; transcript history/generation workflow still missing. |
@@ -59,8 +59,8 @@
 | Invoices, instalments, partial payments | Partial | Invoice and transactional partial-payment foundation exists; scheduled installment plans and due-date collection workflow remain incomplete |
 | Discounts/scholarships/concessions | Missing | Not found |
 | Receipts and outstanding balances | Partial | Partial |
-| Refund/cancellation controls | Missing | Not found |
-| Finance summaries and audit trails | Partial | Basic fee summaries/CSV exist and finance detail/receipt access is restricted; full ledger, adjustments, refunds and reconciliation remain incomplete |
+| Refund/cancellation controls | Implemented (Phase 6 slice) | `fees/refund.php`, migration `0022_payment_refunds.sql` and `recordRefund()` provide partial/full refunds, transaction + invoice/payment locks, 64-hex idempotency key, reason/date/method validation, same-school management authorization, tenant-scoped refund history and invoice-status recalculation; dedicated regression coverage verifies valid/duplicate/mismatched/over-refund/tenant/cancelled cases |
+| Finance summaries and audit trails | Partial | Invoice detail and printable receipts show payment/refund history; refund actions are logged and net invoice balance is recalculated. A general ledger, adjustments/reconciliation and complete financial reporting remain incomplete |
 | Payment integrations | N/A | Only when credentials available |
 
 ## HR and Staff
@@ -105,5 +105,16 @@
 ## Overall feature readiness
 
 - Auth, school management core, student/course/task/event modules: substantial, partially verified in browser audit.
-- Enterprise-grade gaps remaining after Phase 4.1: exam/gradebook/transcript engine depth, finance engine (fees plans, instalments, refunds), HR/payroll, library/transport/inventory, full document verification workflow, alumni, API, MFA, richer exports/imports.
-- Existing QA status: full browser audit 1425 checks -> 1316 PASS / 109 FAIL (remaining = expected design/harness); security audit 55 checks, 47 PASS, 8 flagged-as-harness-expectations.
+- Current verified slices include academic years/classes/enrollments/promotions, admissions/student lifecycle, scoped attendance/Gradebook, assessment publishing and basic exam room scheduling, fee invoicing/payments, and auditable payment refunds.
+- Remaining enterprise gaps include full exam timetable generation and multi-invigilator operations, moderation/correction/republication, transcript history, instalment plans, discounts/scholarships, general ledger/reconciliation, HR/payroll, library, transport, inventory/procurement, document verification, CSV/XLSX bulk imports, certificates/IDs, discipline/alumni, MFA, public API, stronger notification delivery logs and verified backup/restore operations.
+- The 1425-check browser audit / 55-check security audit figures above are historical audit figures from an earlier snapshot, not current-run test totals. See the dated verification snapshot below for latest executable test evidence.
+
+## Verification snapshot — 2026-12-04 (latest local QA run)
+
+- Branch/commit under repair: `repair/test-integrity-20261202` / `3900db1` before the local P0, refund-hardening and exam-scheduling expansion changes in this working copy.
+- Fresh isolated database: `academics_qa_20261204` on local MariaDB 10.4.32; 23/23 forward migrations applied and `php database/migrate.php verify` passed with no checksum drift.
+- PHP suite after refund, audit-log and exam-duration/invigilator coverage: **245 passed, 0 failed**.
+- Payment concurrency regression: **4 passed, 0 failed** (two concurrent 400 payments against a 500 invoice; total never exceeds invoice; later overpayment rejected). Refund concurrency regression: **5 passed, 0 failed** (distinct concurrent refunds cannot over-refund, same-key concurrent retries create one refund row, and exhausted balances reject further refunds).
+- Latest whole-tree PHP lint after all current edits: **197 PHP files, 0 syntax errors**.
+- GitHub Actions at upstream commit `3900db1` passed the MySQL 8 legacy upgrade, PHP lint, automated suite, payment concurrency, portal smoke and 25 Playwright tests. That CI run predates the additional refund/audit-log test changes in this local working copy; a new CI run is required after push.
+- No production deployment is claimed. The repair branch's deploy workflow is intentionally skipped because deployment is gated to `main`.

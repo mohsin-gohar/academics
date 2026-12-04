@@ -39,6 +39,29 @@ class GradebookPhase5Test
             ->execute([$schoolId, $courseId, 'Draft Exam ' . $suffix]);
         $assessmentId = (int)$this->pdo->lastInsertId();
 
+        $draftAssessmentId = createAssessment(
+            $this->pdo,
+            $schoolId,
+            $courseId,
+            'Draft Helper Assessment ' . $suffix,
+            'quiz',
+            20.0,
+            1.0,
+            null,
+            'Created through the shared helper',
+            4
+        );
+        $draftStmt = $this->pdo->prepare('SELECT is_published FROM assessments WHERE id = ? AND school_id = ?');
+        $draftStmt->execute([$draftAssessmentId, $schoolId]);
+        $results[] = [
+            'name' => 'New assessments created through the shared helper default to Draft',
+            'pass' => $draftAssessmentId > 0 && (int)$draftStmt->fetchColumn() === 0,
+        ];
+        if ($draftAssessmentId > 0) {
+            $this->pdo->prepare('DELETE FROM assessments WHERE id = ? AND school_id = ?')
+                ->execute([$draftAssessmentId, $schoolId]);
+        }
+
         $ok = recordMark($this->pdo, $schoolId, $assessmentId, $studentId, 88.0, 'Good', 4);
         $results[] = ['name' => 'recordMark saves mark for enrolled student', 'pass' => $ok === true];
 
@@ -52,31 +75,78 @@ class GradebookPhase5Test
         $visible = getStudentGradeSummary($this->pdo, $schoolId, $studentId, true);
         $results[] = ['name' => 'Publishing assessment makes result visible to student/parent summary', 'pass' => $published && count($visible['rows']) === 1 && (float)$visible['average'] === 88.0 && ($visible['grade']['letter_grade'] ?? '') === 'A'];
 
-        // Exam room/time scheduling must reject duplicate room bookings.
+        // Exam room/time scheduling must reject overlapping bookings and
+        // prevent one invigilator from being double-booked.
         $scheduledDate = date('Y-m-d', strtotime('+7 days'));
         $scheduledTime = '09:15:00';
+        $scheduledEndTime = '10:15:00';
         $scheduledRoom = 'Exam Hall ' . $suffix;
-        $this->pdo->prepare(
-            "UPDATE assessments SET exam_date = ?, exam_time = ?, room = ? WHERE id = ? AND school_id = ?"
-        )->execute([$scheduledDate, $scheduledTime, $scheduledRoom, $assessmentId, $schoolId]);
-        $results[] = [
-            'name' => 'Exam schedule detects a duplicate room and start-time booking case-insensitively',
-            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', strtolower($scheduledRoom)) === true,
-        ];
-        $results[] = [
-            'name' => 'Exam schedule allows the same time in a different room',
-            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', 'Different Hall') === false,
-        ];
-        $results[] = [
-            'name' => 'Exam schedule allows a different date in the same room',
-            'pass' => hasExamRoomConflict($this->pdo, $schoolId, date('Y-m-d', strtotime('+8 days')), '09:15', $scheduledRoom) === false,
-        ];
-
-        // Class-based admissions have course_id=NULL. A class/subject teacher
-        // assignment is the explicit mapping used to include those students.
         $teacherStmt = $this->pdo->prepare("SELECT id FROM users WHERE school_id = ? AND role = 'teacher' AND is_active = 1 ORDER BY id ASC LIMIT 1");
         $teacherStmt->execute([$schoolId]);
         $teacherId = (int)$teacherStmt->fetchColumn();
+        $this->pdo->prepare(
+            "UPDATE assessments
+             SET exam_date = ?, exam_time = ?, exam_end_time = ?, room = ?, invigilator_user_id = ?
+             WHERE id = ? AND school_id = ?"
+        )->execute([$scheduledDate, $scheduledTime, $scheduledEndTime, $scheduledRoom, $teacherId > 0 ? $teacherId : null, $assessmentId, $schoolId]);
+
+        $results[] = [
+            'name' => 'Exam schedule detects a duplicate room and start-time booking case-insensitively',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', strtolower($scheduledRoom), '10:00') === true,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule detects overlapping room intervals even when start times differ',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:50', $scheduledRoom, '10:30') === true,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule allows an adjacent room booking when the previous exam ends',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '10:15', $scheduledRoom, '10:45') === false,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule allows the same time in a different room',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', 'Different Hall', '10:15') === false,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule allows a different date in the same room',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, date('Y-m-d', strtotime('+8 days')), '09:15', $scheduledRoom, '10:15') === false,
+        ];
+        $results[] = [
+            'name' => 'An invigilator cannot be double-booked during an overlapping exam',
+            'pass' => $teacherId > 0 && hasExamInvigilatorConflict($this->pdo, $schoolId, $teacherId, $scheduledDate, '09:45', '10:30') === true,
+        ];
+        $results[] = [
+            'name' => 'An invigilator can be assigned to an immediately following exam',
+            'pass' => $teacherId > 0 && hasExamInvigilatorConflict($this->pdo, $schoolId, $teacherId, $scheduledDate, '10:15', '11:00') === false,
+        ];
+        $results[] = [
+            'name' => 'Only an active teacher in the same school can be an invigilator',
+            'pass' => $teacherId > 0
+                && isValidExamInvigilator($this->pdo, $schoolId, $teacherId)
+                && !isValidExamInvigilator($this->pdo, $schoolId, $teacherId + 1000000),
+        ];
+        $scheduleLocks = $teacherId > 0
+            ? acquireExamScheduleLocks($this->pdo, $schoolId, $scheduledDate, $scheduledRoom, $teacherId)
+            : false;
+        $results[] = [
+            'name' => 'Exam booking obtains room and invigilator advisory locks before saving',
+            'pass' => is_array($scheduleLocks) && count($scheduleLocks) === 2,
+        ];
+        if (is_array($scheduleLocks)) {
+            releaseExamScheduleLocks($this->pdo, $scheduleLocks);
+        }
+        $locksAfterRelease = $teacherId > 0
+            ? acquireExamScheduleLocks($this->pdo, $schoolId, $scheduledDate, $scheduledRoom, $teacherId)
+            : false;
+        $results[] = [
+            'name' => 'Exam booking locks are released cleanly for the next booking request',
+            'pass' => is_array($locksAfterRelease) && count($locksAfterRelease) === 2,
+        ];
+        if (is_array($locksAfterRelease)) {
+            releaseExamScheduleLocks($this->pdo, $locksAfterRelease);
+        }
+
+        // Class-based admissions have course_id=NULL. A class/subject teacher
+        // assignment is the explicit mapping used to include those students.
         if ($teacherId > 0) {
             $yearLabel = 'P5-' . $suffix;
             $this->pdo->prepare(

@@ -22,10 +22,13 @@ foreach (['from' => &$from, 'to' => &$to] as $key => &$value) {
 }
 unset($value);
 
-$sql = "SELECT a.id, a.title, a.assessment_type, a.exam_date, a.exam_time, a.room,
-               c.course_code, c.course_name
+$sql = "SELECT a.id, a.title, a.assessment_type, a.exam_date, a.exam_time,
+               a.exam_end_time, a.room, a.invigilator_user_id,
+               inv.full_name AS invigilator_name,
+               c.id AS course_id, c.course_code, c.course_name
         FROM assessments a
         JOIN courses c ON c.id = a.course_id AND c.school_id = a.school_id
+        LEFT JOIN users inv ON inv.id = a.invigilator_user_id AND inv.school_id = a.school_id
         WHERE a.school_id = ? AND a.exam_date IS NOT NULL
           AND a.exam_date BETWEEN ? AND ?";
 $params = [$schoolId, $from, $to];
@@ -42,8 +45,10 @@ if (isTeacher()) {
               AND ta.valid_from <= a.exam_date
               AND (ta.valid_to IS NULL OR ta.valid_to >= a.exam_date)
         )
+        OR a.invigilator_user_id = ?
     )";
     $userId = (int)($_SESSION['user_id'] ?? 0);
+    $params[] = $userId;
     $params[] = $userId;
     $params[] = $userId;
 }
@@ -88,22 +93,33 @@ $exams = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Date</th><th>Time</th><th>Course</th><th>Assessment</th><th>Type</th><th>Room</th><th></th>
+                        <th>Date</th><th>Time</th><th>Course</th><th>Assessment</th><th>Type</th><th>Room</th><th>Invigilator</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (!$exams): ?>
-                        <tr><td colspan="7" class="text-center text-muted py-4">No scheduled exams in this date range.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-4">No scheduled exams in this date range.</td></tr>
                     <?php else: ?>
                         <?php foreach ($exams as $exam): ?>
                             <tr>
                                 <td class="fw-semibold"><?php echo e($exam['exam_date']); ?></td>
-                                <td><?php echo $exam['exam_time'] ? e(substr((string)$exam['exam_time'], 0, 5)) : '—'; ?></td>
+                                <td><?php
+                                    $startTime = $exam['exam_time'] ? substr((string)$exam['exam_time'], 0, 5) : '';
+                                    $endTime = $exam['exam_end_time'] ? substr((string)$exam['exam_end_time'], 0, 5) : '';
+                                    echo $startTime !== '' ? e($startTime . ($endTime !== '' ? ' – ' . $endTime : '')) : '—';
+                                ?></td>
                                 <td><span class="fw-semibold"><?php echo e($exam['course_code']); ?></span><div class="small text-muted"><?php echo e($exam['course_name']); ?></div></td>
                                 <td><?php echo e($exam['title']); ?></td>
                                 <td><span class="badge bg-secondary"><?php echo e(getAssessmentTypes()[$exam['assessment_type']] ?? $exam['assessment_type']); ?></span></td>
                                 <td><?php echo e($exam['room'] ?: '—'); ?></td>
-                                <td><a class="btn btn-sm btn-outline-primary" href="enter.php?assessment_id=<?php echo (int)$exam['id']; ?>">Marks</a></td>
+                                <td><?php echo e($exam['invigilator_name'] ?: '—'); ?></td>
+                                <td>
+                                    <?php if (isSchoolManagement() || teacherCanAccessCourse($pdo, $schoolId, (int)($_SESSION['user_id'] ?? 0), (int)$exam['course_id'])): ?>
+                                        <a class="btn btn-sm btn-outline-primary" href="enter.php?assessment_id=<?php echo (int)$exam['id']; ?>">Marks</a>
+                                    <?php else: ?>
+                                        <span class="text-muted small">Invigilator duty</span>
+                                    <?php endif; ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

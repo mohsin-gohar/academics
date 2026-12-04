@@ -30,6 +30,7 @@ require_once __DIR__ . '/HardeningTest.php';
 require_once __DIR__ . '/AcademicTest.php';
 require_once __DIR__ . '/AdmissionsTest.php';
 require_once __DIR__ . '/GradebookPhase5Test.php';
+require_once __DIR__ . '/PaymentRefundTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -64,6 +65,7 @@ $suites = [
     'Academic Foundation (years, terms, classes, enrollments, promotions)' => new AcademicTest($pdo),
     'Admissions & Student Lifecycle (Phase 4)' => new AdmissionsTest($pdo),
     'Exams & Gradebook (Phase 5)' => new GradebookPhase5Test($pdo),
+    'Payment Refunds (Phase 6)' => new PaymentRefundTest($pdo),
 ];
 
 $totalTests = 0;

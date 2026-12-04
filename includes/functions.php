@@ -701,12 +701,18 @@ function createAssessment(PDO $pdo, int $schoolId, int $courseId, string $title,
 }
 
 /**
- * Detect a room booking collision for an assessment at the same date/time.
- * The current schema stores a start time only (no duration), so this check
- * deliberately prevents identical start-time bookings in the same room.
+ * Detect room overlap. Existing schedule rows without an end time retain a
+ * conservative one-hour duration until an administrator updates them.
  */
-function hasExamRoomConflict(PDO $pdo, int $schoolId, string $examDate, string $examTime, string $room, ?int $excludeAssessmentId = null): bool
-{
+function hasExamRoomConflict(
+    PDO $pdo,
+    int $schoolId,
+    string $examDate,
+    string $examTime,
+    string $room,
+    ?string $examEndTime = null,
+    ?int $excludeAssessmentId = null
+): bool {
     $room = trim($room);
     if ($schoolId <= 0 || $room === '') {
         return false;
@@ -717,25 +723,157 @@ function hasExamRoomConflict(PDO $pdo, int $schoolId, string $examDate, string $
         return false;
     }
 
+    $start = substr($examTime, 0, 8);
+    if (strlen($start) === 5) $start .= ':00';
+    $params = [$schoolId, $examDate, $room];
+
+    if ($examEndTime !== null && $examEndTime !== '') {
+        if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examEndTime)) {
+            return false;
+        }
+        $end = substr($examEndTime, 0, 8);
+        if (strlen($end) === 5) $end .= ':00';
+        if ($end <= $start) return false;
+
+        $sql = "SELECT id FROM assessments
+                WHERE school_id = ? AND exam_date = ?
+                  AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+                  AND exam_time < ?
+                  AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?";
+        array_push($params, $end, $start);
+    } else {
+        // Existing rows without an explicit end time use a one-hour
+        // interval for conservative conflict detection.
+        $sql = "SELECT id FROM assessments
+                WHERE school_id = ? AND exam_date = ?
+                  AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+                  AND (
+                    TIME_FORMAT(exam_time, '%H:%i') = ?
+                    OR (exam_time < ? AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?)
+                  )";
+        array_push($params, substr($start, 0, 5), $start, $start);
+    }
+
+    $sql .= " AND (? IS NULL OR id <> ?) LIMIT 1";
+    $params[] = $excludeAssessmentId;
+    $params[] = $excludeAssessmentId;
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return (bool)$stmt->fetchColumn();
+}
+
+function hasExamInvigilatorConflict(
+    PDO $pdo,
+    int $schoolId,
+    int $invigilatorUserId,
+    string $examDate,
+    string $examTime,
+    string $examEndTime,
+    ?int $excludeAssessmentId = null
+): bool {
+    if ($schoolId <= 0 || $invigilatorUserId <= 0
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $examDate)
+        || !checkdate((int)substr($examDate, 5, 2), (int)substr($examDate, 8, 2), (int)substr($examDate, 0, 4))
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examTime)
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examEndTime)) {
+        return false;
+    }
+
+    $start = substr($examTime, 0, 8);
+    $end = substr($examEndTime, 0, 8);
+    if (strlen($start) === 5) $start .= ':00';
+    if (strlen($end) === 5) $end .= ':00';
+    if ($end <= $start) return false;
+
     $stmt = $pdo->prepare(
-        "SELECT id
-         FROM assessments
-         WHERE school_id = ?
-           AND exam_date = ?
-           AND TIME_FORMAT(exam_time, '%H:%i') = ?
-           AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+        "SELECT id FROM assessments
+         WHERE school_id = ? AND exam_date = ? AND invigilator_user_id = ?
+           AND exam_time < ?
+           AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?
            AND (? IS NULL OR id <> ?)
          LIMIT 1"
     );
     $stmt->execute([
-        $schoolId,
-        $examDate,
-        substr($examTime, 0, 5),
-        $room,
-        $excludeAssessmentId,
-        $excludeAssessmentId,
+        $schoolId, $examDate, $invigilatorUserId,
+        $end, $start,
+        $excludeAssessmentId, $excludeAssessmentId,
     ]);
     return (bool)$stmt->fetchColumn();
+}
+
+function isValidExamInvigilator(PDO $pdo, int $schoolId, int $userId): bool
+{
+    if ($schoolId <= 0 || $userId <= 0) return false;
+    $stmt = $pdo->prepare(
+        "SELECT 1 FROM users
+         WHERE id = ? AND school_id = ? AND role = 'teacher' AND is_active = 1
+         LIMIT 1"
+    );
+    $stmt->execute([$userId, $schoolId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Serialize concurrent exam bookings for the same room and/or invigilator.
+ * All lock names are globally sorted so requests cannot deadlock by taking
+ * room and teacher locks in opposite order.
+ *
+ * @return array|false Acquired MySQL advisory-lock names, or false on timeout.
+ */
+function acquireExamScheduleLocks(
+    PDO $pdo,
+    int $schoolId,
+    string $examDate,
+    string $room,
+    ?int $invigilatorUserId = null,
+    int $timeoutSeconds = 5
+) {
+    if ($schoolId <= 0 || $examDate === '') return false;
+
+    $lockNames = [];
+    if (trim($room) !== '') {
+        $lockNames[] = 'academics_exam_room_' . substr(
+            hash('sha256', $schoolId . '|' . $examDate . '|' . mb_strtolower(trim($room))),
+            0,
+            40
+        );
+    }
+    if (($invigilatorUserId ?? 0) > 0) {
+        $lockNames[] = 'academics_exam_inv_' . substr(
+            hash('sha256', $schoolId . '|' . $examDate . '|' . (int)$invigilatorUserId),
+            0,
+            40
+        );
+    }
+    if (!$lockNames) return false;
+
+    sort($lockNames, SORT_STRING);
+    $acquired = [];
+    $stmt = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    foreach ($lockNames as $name) {
+        $stmt->execute([$name, max(0, min(30, $timeoutSeconds))]);
+        if ((int)$stmt->fetchColumn() !== 1) {
+            releaseExamScheduleLocks($pdo, $acquired);
+            return false;
+        }
+        $acquired[] = $name;
+    }
+    return $acquired;
+}
+
+/** Release the advisory locks returned by acquireExamScheduleLocks(). */
+function releaseExamScheduleLocks(PDO $pdo, array $lockNames): void
+{
+    if (!$lockNames) return;
+    $stmt = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+    foreach (array_reverse($lockNames) as $name) {
+        try {
+            $stmt->execute([$name]);
+            $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('Exam schedule lock release failed: ' . $e->getMessage());
+        }
+    }
 }
 
 function getAssessmentsByCourse(PDO $pdo, int $schoolId, int $courseId): array
@@ -1193,6 +1331,26 @@ function recordRefund(
         return false;
     }
 
+    // Enforce the caller boundary in the shared helper too: a request must not
+    // be attributed to a teacher, inactive account, or administrator from
+    // another tenant. Platform super-admins may act on a tenant explicitly.
+    if ($processedBy !== null) {
+        if ($processedBy <= 0) {
+            return false;
+        }
+        $actorStmt = $pdo->prepare(
+            "SELECT 1 FROM users
+             WHERE id = ? AND is_active = 1
+               AND role IN ('super_admin', 'school_admin', 'admin')
+               AND (school_id = ? OR role = 'super_admin')
+             LIMIT 1"
+        );
+        $actorStmt->execute([$processedBy, $schoolId]);
+        if (!$actorStmt->fetchColumn()) {
+            return false;
+        }
+    }
+
     $matchesExisting = static function (array $row) use ($paymentId, $amount, $refundDate, $method, $reason): bool {
         return (int)$row['payment_id'] === $paymentId
             && abs((float)$row['amount'] - $amount) < 0.005
@@ -1235,6 +1393,25 @@ function recordRefund(
         $invoice = $invoiceStmt->fetch(PDO::FETCH_ASSOC);
         if (!$invoice || (string)$invoice['status'] === 'cancelled') {
             throw new RuntimeException('Invoice not refundable.');
+        }
+
+        // Recheck the idempotency key after obtaining the invoice lock. This
+        // closes the race where a duplicate browser retry began before the
+        // first request committed and would otherwise see an exhausted balance.
+        $lockedExistingStmt = $pdo->prepare(
+            "SELECT payment_id, amount, refund_date, method, reason
+             FROM payment_refunds WHERE school_id = ? AND request_key = ? LIMIT 1 FOR UPDATE"
+        );
+        $lockedExistingStmt->execute([$schoolId, $requestKey]);
+        $lockedExisting = $lockedExistingStmt->fetch(PDO::FETCH_ASSOC);
+        if ($lockedExisting) {
+            $sameRequest = $matchesExisting($lockedExisting);
+            if ($ownsTransaction) {
+                $pdo->commit();
+            } else {
+                $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+            }
+            return $sameRequest;
         }
 
         $paymentStmt = $pdo->prepare(
@@ -1326,6 +1503,16 @@ function recordRefund(
         }
         error_log('recordRefund failed: ' . $e->getMessage());
         return false;
+    } catch (RuntimeException $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+        // Expected business-rule rejections (cancelled invoice, exhausted
+        // balance, missing payment) are normal user outcomes, not app errors.
+        return false;
     } catch (Throwable $e) {
         if ($ownsTransaction && $pdo->inTransaction()) {
             $pdo->rollBack();
@@ -1333,7 +1520,7 @@ function recordRefund(
             $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
             $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
         }
-        error_log('recordRefund rejected: ' . $e->getMessage());
+        error_log('recordRefund failed unexpectedly: ' . $e->getMessage());
         return false;
     }
 }
@@ -1502,10 +1689,28 @@ function setFlashMessage($type, $message) {
 function logActivity($pdo, $userId, $action, $entityType = null, $entityId = null, $description = null) {
     try {
         $schoolId = isset($_SESSION['school_id']) ? (int)$_SESSION['school_id'] : null;
+        $actorId = is_numeric($userId) && (int)$userId > 0 ? (int)$userId : null;
+
+        // Audit events must never fail because a stale/deleted actor ID violates
+        // the users FK. Preserve the event and school scope, but use a NULL actor
+        // when the supplied user is missing or belongs to another tenant.
+        if ($actorId !== null) {
+            $actorStmt = $pdo->prepare("SELECT id, school_id, role FROM users WHERE id = ? LIMIT 1");
+            $actorStmt->execute([$actorId]);
+            $actor = $actorStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$actor) {
+                $actorId = null;
+            } elseif ($schoolId !== null
+                && (int)($actor['school_id'] ?? 0) !== $schoolId
+                && (string)($actor['role'] ?? '') !== 'super_admin') {
+                $actorId = null;
+            }
+        }
+
         $stmt = $pdo->prepare("INSERT INTO activity_logs (school_id, user_id, action, entity_type, entity_id, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([
             $schoolId,
-            $userId,
+            $actorId,
             $action,
             $entityType,
             $entityId,
