@@ -949,6 +949,27 @@ function getStudentFeeSummary(PDO $pdo, int $schoolId, int $studentId): array
     }
     return $out;
 }
+function getInvoicePayments(PDO $pdo, int $schoolId, int $invoiceId): array
+{
+    $stmt = $pdo->prepare("SELECT p.*, u.full_name AS received_by_name FROM payments p LEFT JOIN users u ON u.id = p.received_by WHERE p.school_id = ? AND p.invoice_id = ? ORDER BY p.payment_date DESC, p.id DESC");
+    $stmt->execute([$schoolId, $invoiceId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getPaymentReceipt(PDO $pdo, int $schoolId, int $paymentId): ?array
+{
+    $stmt = $pdo->prepare("SELECT p.*, i.invoice_number, i.title AS invoice_title, i.amount AS invoice_amount, i.status AS invoice_status, i.student_id, s.full_name AS student_name, s.student_number, u.full_name AS received_by_name
+        FROM payments p
+        JOIN invoices i ON i.id = p.invoice_id AND i.school_id = p.school_id
+        JOIN students s ON s.id = i.student_id AND s.school_id = i.school_id
+        LEFT JOIN users u ON u.id = p.received_by
+        WHERE p.id = ? AND p.school_id = ?
+        LIMIT 1");
+    $stmt->execute([$paymentId, $schoolId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
+}
+
 function getBasePath() {
     $scriptDir = dirname($_SERVER['SCRIPT_FILENAME']);
     $projectRoot = dirname(__DIR__);
