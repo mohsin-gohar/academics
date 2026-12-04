@@ -47,7 +47,7 @@
 | Exam scheduling | Missing | Not found |
 | Exam types/grading scales/assessment rules | Partial | assessments table exists; workflow thin |
 | Marks entry and moderation | Partial | Partial |
-| Report cards and transcripts | Missing | Not found |
+| Report cards and transcripts | Partial (Phase 5 slice) | `grades/report_card.php` provides per-student course-wise report card, overall weighted average, letter grade, grading scale, print view; RBAC/tenant checks enforced; transcript history/generation workflow still missing. |
 | Promotion and result publishing | Missing | Not found |
 
 ## Fees and Finance

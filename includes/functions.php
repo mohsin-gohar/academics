@@ -705,13 +705,71 @@ function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId): array
     return ['assessments' => $assessments, 'students' => $students, 'marks' => $marks];
 }
 
-function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId): array
+function getDefaultGradeScale(): array
 {
-    $stmt = $pdo->prepare("SELECT a.title, a.assessment_type, a.max_marks, a.weight, a.due_date, c.course_name, c.course_code, sm.marks_obtained, sm.remarks
+    return [
+        ['min_percent' => 80, 'max_percent' => 100, 'letter_grade' => 'A', 'grade_point' => 4.0, 'remark' => 'Excellent'],
+        ['min_percent' => 70, 'max_percent' => 79.99, 'letter_grade' => 'B', 'grade_point' => 3.0, 'remark' => 'Good'],
+        ['min_percent' => 60, 'max_percent' => 69.99, 'letter_grade' => 'C', 'grade_point' => 2.0, 'remark' => 'Satisfactory'],
+        ['min_percent' => 50, 'max_percent' => 59.99, 'letter_grade' => 'D', 'grade_point' => 1.0, 'remark' => 'Pass'],
+        ['min_percent' => 0,  'max_percent' => 49.99, 'letter_grade' => 'F', 'grade_point' => 0.0, 'remark' => 'Fail'],
+    ];
+}
+
+function getGradeScale(PDO $pdo, int $schoolId): array
+{
+    try {
+        $stmt = $pdo->prepare("SELECT min_percent, max_percent, letter_grade, grade_point, remark FROM grade_scales WHERE school_id = ? ORDER BY min_percent DESC, sort_order ASC, id ASC");
+        $stmt->execute([$schoolId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        $rows = [];
+    }
+    if (empty($rows)) {
+        return getDefaultGradeScale();
+    }
+    return array_map(static function ($r) {
+        return [
+            'min_percent' => (float)$r['min_percent'],
+            'max_percent' => (float)$r['max_percent'],
+            'letter_grade' => (string)$r['letter_grade'],
+            'grade_point' => $r['grade_point'] !== null ? (float)$r['grade_point'] : null,
+            'remark' => (string)($r['remark'] ?? ''),
+        ];
+    }, $rows);
+}
+
+function calculateLetterGrade(float $percent, array $scale): array
+{
+    foreach ($scale as $row) {
+        if ($percent >= (float)$row['min_percent'] && $percent <= (float)$row['max_percent']) {
+            return $row;
+        }
+    }
+    // fallback
+    $last = end($scale);
+    return is_array($last) ? $last : ['letter_grade' => 'F', 'grade_point' => 0.0, 'remark' => 'Fail', 'min_percent' => 0, 'max_percent' => 0];
+}
+
+function setAssessmentPublished(PDO $pdo, int $schoolId, int $assessmentId, bool $published, ?int $actorId = null): bool
+{
+    $stmt = $pdo->prepare("UPDATE assessments SET is_published = ?, published_at = " . ($published ? "NOW()" : "NULL") . ", updated_at = NOW() WHERE id = ? AND school_id = ?");
+    $stmt->execute([$published ? 1 : 0, $assessmentId, $schoolId]);
+    $ok = $stmt->rowCount() >= 0;
+    if ($ok) {
+        logActivity($pdo, (int)($actorId ?? ($_SESSION['user_id'] ?? 0)), $published ? 'publish_result' : 'unpublish_result', 'assessment', $assessmentId, ($published ? 'Published' : 'Unpublished') . " assessment #$assessmentId");
+    }
+    return $ok;
+}
+
+function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId, bool $publishedOnly = false): array
+{
+    $publishedSql = $publishedOnly ? " AND a.is_published = 1" : "";
+    $stmt = $pdo->prepare("SELECT a.title, a.assessment_type, a.max_marks, a.weight, a.due_date, a.is_published, c.course_name, c.course_code, sm.marks_obtained, sm.remarks
         FROM student_marks sm
         JOIN assessments a ON a.id = sm.assessment_id AND a.school_id = sm.school_id
         JOIN courses c ON c.id = a.course_id AND c.school_id = a.school_id
-        WHERE sm.student_id = ? AND sm.school_id = ?
+        WHERE sm.student_id = ? AND sm.school_id = ?{$publishedSql}
         ORDER BY c.course_name, a.due_date");
     $stmt->execute([$studentId, $schoolId]);
     $rows = $stmt->fetchAll();
@@ -724,7 +782,9 @@ function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId): array
         $totalWeight += $w;
     }
     $avg = $totalWeight > 0 ? round($totalWeighted / $totalWeight, 1) : 0;
-    return ['rows' => $rows, 'average' => $avg];
+    $scale = getGradeScale($pdo, $schoolId);
+    $grade = calculateLetterGrade((float)$avg, $scale);
+    return ['rows' => $rows, 'average' => $avg, 'grade' => $grade, 'scale' => $scale];
 }
 
 /* =========================================================================

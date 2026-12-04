@@ -30,12 +30,17 @@ $children = $stmt->fetchAll();
     <?php foreach ($children as $child): ?>
         <?php
         $cid = (int)$child['id'];
-        $summary = getStudentGradeSummary($pdo, $schoolId, $cid);
+        $summary = getStudentGradeSummary($pdo, $schoolId, $cid, true);
+        $grade = $summary['grade'] ?? ['letter_grade' => 'N/A'];
         ?>
         <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="fw-bold"><i class="fas fa-user-graduate me-2 text-primary"></i><?php echo e($child['full_name']); ?></div>
-                <span class="badge bg-primary">Avg: <?php echo (float)$summary['average']; ?>%</span>
+                <div class="d-flex gap-2 align-items-center">
+                    <span class="badge bg-primary">Avg: <?php echo (float)$summary['average']; ?>%</span>
+                    <span class="badge bg-secondary"><?php echo e($grade['letter_grade']); ?></span>
+                    <a class="btn btn-sm btn-outline-primary" href="../grades/report_card.php?student_id=<?php echo $cid; ?>"><i class="fas fa-file-lines me-1"></i>Report card</a>
+                </div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">

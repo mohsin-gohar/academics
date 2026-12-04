@@ -9,6 +9,26 @@ requireStaff();
 $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_publish'])) {
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        setFlashMessage('error', 'Invalid request token.');
+    } else {
+        $aid = (int)($_POST['assessment_id'] ?? 0);
+        $publish = (int)($_POST['publish'] ?? 0) === 1;
+        $owns = $pdo->prepare("SELECT id FROM assessments WHERE id = ? AND school_id = ? LIMIT 1");
+        $owns->execute([$aid, $schoolId]);
+        if ($owns->fetchColumn()) {
+            setAssessmentPublished($pdo, $schoolId, $aid, $publish, (int)($_SESSION['user_id'] ?? 0));
+            setFlashMessage('success', $publish ? 'Assessment results published.' : 'Assessment results unpublished.');
+        } else {
+            setFlashMessage('error', 'Assessment not found.');
+        }
+    }
+    $redirCourse = (int)($_POST['course_id'] ?? 0);
+    header('Location: index.php' . ($redirCourse > 0 ? '?course_id=' . $redirCourse : ''));
+    exit;
+}
+
 // courses in this school
 $stmt = $pdo->prepare("SELECT id, course_code, course_name FROM courses WHERE school_id = ? ORDER BY course_name ASC");
 $stmt->execute([$schoolId]);
@@ -58,12 +78,13 @@ $assessments = $selectedCourse > 0 ? getAssessmentsByCourse($pdo, $schoolId, $se
                         <th class="text-center">Max Marks</th>
                         <th class="text-center">Weight</th>
                         <th>Due Date</th>
+                        <th class="text-center">Status</th>
                         <th class="text-center">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($assessments)): ?>
-                        <tr><td colspan="6" class="text-center text-muted py-4">No assessments for this course yet.</td></tr>
+                        <tr><td colspan="7" class="text-center text-muted py-4">No assessments for this course yet.</td></tr>
                     <?php else: ?>
                         <?php foreach ($assessments as $a): ?>
                             <tr>
@@ -73,7 +94,23 @@ $assessments = $selectedCourse > 0 ? getAssessmentsByCourse($pdo, $schoolId, $se
                                 <td class="text-center"><?php echo (float)$a['weight']; ?></td>
                                 <td class="text-muted small"><?php echo $a['due_date'] ? e(formatDate($a['due_date'])) : '—'; ?></td>
                                 <td class="text-center">
-                                    <a href="enter.php?assessment_id=<?php echo (int)$a['id']; ?>" class="btn btn-sm btn-outline-primary" title="Enter marks"><i class="fas fa-pen"></i></a>
+                                    <?php $published = (int)($a['is_published'] ?? 1) === 1; ?>
+                                    <span class="badge bg-<?php echo $published ? 'success' : 'warning'; ?>"><?php echo $published ? 'Published' : 'Draft'; ?></span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="enter.php?assessment_id=<?php echo (int)$a['id']; ?>" class="btn btn-sm btn-outline-primary" title="Enter marks"><i class="fas fa-pen"></i></a>
+                                        <form method="post" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
+                                            <input type="hidden" name="toggle_publish" value="1">
+                                            <input type="hidden" name="assessment_id" value="<?php echo (int)$a['id']; ?>">
+                                            <input type="hidden" name="course_id" value="<?php echo $selectedCourse; ?>">
+                                            <input type="hidden" name="publish" value="<?php echo $published ? '0' : '1'; ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-<?php echo $published ? 'warning' : 'success'; ?>" title="<?php echo $published ? 'Unpublish' : 'Publish'; ?>">
+                                                <i class="fas fa-<?php echo $published ? 'eye-slash' : 'eye'; ?>"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
