@@ -20,20 +20,20 @@
 | Classes, grade levels, sections | Implemented | Phase 3: migration 0015 + academic/classes module (create/list class, grade, section, capacity; teacher assignment). |
 | Subjects and curriculum mgmt | Partial | Courses cover subjects at course level; curriculum workflow thin. |
 | Subject-teacher assignment | Partial | Teacher-course linkage exists partially; workflow not end-to-end verified |
-| Class and student promotion | Missing | Not found |
-| Student transfer/withdrawal workflows | Missing | Not found |
-| Complete academic history | Partial | Student record exists; history workflow thin |
+| Class and student promotion | Partial | Academic promotions workflow exists (`academic/promotions/index.php`); full promotion/reporting rules remain limited |
+| Student transfer/withdrawal workflows | Implemented (Phase 4.1) | `students/lifecycle.php` + `includes/admissions.php`: transfer, withdraw, re-admit with preserved enrollment rows and lifecycle/audit events; tenant-scoped |
+| Complete academic history | Partial | Enrollment history and lifecycle timeline preserved; transcript/report-card history remains future work |
 
 ## Admissions and Student Information
 
 | Feature | Status | Notes |
 |---|---|---|
-| Admission enquiries/applications | Partial | Register flow exists; formal admission pipeline missing |
-| Application review/approval | Missing | Not found |
-| Document upload/verification | Missing | Not found |
-| Student registration and enrolment | Implemented | students/create.php, auth/register.php verified (browser CRUD: student create -> DB verify id 39) |
-| Guardian and emergency contacts | Partial | Guardian links exist; emergency fields partial |
-| Student profiles and lifecycle | Partial | Create/edit/show verified; lifecycle thin |
+| Admission enquiries/applications | Implemented (Phase 4.1) | Staff application create/submit (`admissions/create.php`) and public application form (`admissions/apply_public.php`) with CSRF, validation, school scoping, reference/admission numbers |
+| Application review/approval | Implemented (Phase 4.1) | Review workflow (`admissions/review.php`): submit/under_review/waitlist/reject/withdraw/accept with audit trail, rejection reason, capacity checks, idempotent acceptance |
+| Document upload/verification | Partial (Phase 4.1) | Secure upload + authorized download (`admissions/document.php`) with MIME/extension/size validation and school-scoped storage; per-document verification workflow not yet implemented |
+| Student registration and enrolment | Implemented | students/create.php, auth/register.php verified (browser CRUD: student create -> DB verify id 39); admission acceptance creates/links student + enrollment |
+| Guardian and emergency contacts | Partial | Guardian links created/linked during admission acceptance and manageable from lifecycle page; emergency contact fields remain partial |
+| Student profiles and lifecycle | Implemented (Phase 4.1) | Profile, guardian link/change, transfer, withdraw, re-admit, admission-number display, enrollment/lifecycle history on `students/show.php` and `students/lifecycle.php` |
 | Bulk CSV/XLSX imports | Missing | Not found |
 | Student ID / certificate generation | Missing | Not found |
 
@@ -104,5 +104,5 @@
 ## Overall feature readiness
 
 - Auth, school management core, student/course/task/event modules: substantial, partially verified in browser audit.
-- Enterprise-grade gaps: academic year/term engine, admissions pipeline, exam/gradebook/transcript engine, finance engine (fees plans, instalments, refunds), HR/payroll, library/transport/inventory, document mgmt, alumni, API, MFA, exports/imports.
+- Enterprise-grade gaps remaining after Phase 4.1: exam/gradebook/transcript engine depth, finance engine (fees plans, instalments, refunds), HR/payroll, library/transport/inventory, full document verification workflow, alumni, API, MFA, richer exports/imports.
 - Existing QA status: full browser audit 1425 checks -> 1316 PASS / 109 FAIL (remaining = expected design/harness); security audit 55 checks, 47 PASS, 8 flagged-as-harness-expectations.

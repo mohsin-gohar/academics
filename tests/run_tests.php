@@ -28,6 +28,7 @@ require_once __DIR__ . '/TenantIsolationTest.php';
 require_once __DIR__ . '/ExpandedTenantIsolationTest.php';
 require_once __DIR__ . '/HardeningTest.php';
 require_once __DIR__ . '/AcademicTest.php';
+require_once __DIR__ . '/AdmissionsTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -60,6 +61,7 @@ $suites = [
     'Expanded Tenant Isolation (11 Sensitive Modules)' => new ExpandedTenantIsolationTest($pdo),
     'Production hardening regressions' => new HardeningTest($pdo),
     'Academic Foundation (years, terms, classes, enrollments, promotions)' => new AcademicTest($pdo),
+    'Admissions & Student Lifecycle (Phase 4)' => new AdmissionsTest($pdo),
 ];
 
 $totalTests = 0;

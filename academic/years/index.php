@@ -1,6 +1,7 @@
 <?php
 $page_title = 'Academic Years';
 require_once '../../includes/header.php';
+require_once '../../includes/academic.php';
 requireAuth();
 
 $schoolId = currentSchoolId();
@@ -17,6 +18,7 @@ function academic_year_form(array $y = null): string {
     $end = $y['end_date'] ?? '';
     return '<form method="post" action="save.php" class="row g-3">
         ' . csrfField() . '
+        <input type="hidden" name="action" value="' . ($y ? 'edit' : 'create') . '">
         <input type="hidden" name="id" value="' . (int)($y['id'] ?? 0) . '">
         <div class="col-md-3"><label class="form-label">Year label</label>
             <input type="text" name="year_label" class="form-control" value="' . e($label) . '" placeholder="2025-2026" required></div>
@@ -40,6 +42,16 @@ $flashText = $flash['text'] ?? '';
 <div class="alert alert-<?php echo $flashType === 'error' ? 'danger' : 'success'; ?> alert-dismissible fade show" role="alert">
     <?php echo e($flashText); ?>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+<?php endif; ?>
+
+<?php if ($editing): ?>
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-edit me-2 text-primary"></i>Edit Academic Year</span>
+        <a href="index.php" class="btn btn-outline-secondary btn-sm">Cancel</a>
+    </div>
+    <div class="card-body"><?php echo academic_year_form($editing); ?></div>
 </div>
 <?php endif; ?>
 
@@ -105,4 +117,4 @@ $flashText = $flash['text'] ?? '';
     </div>
 </div>
 
-<?php require_once '../includes/footer.php'; ?>
+<?php require_once '../../includes/footer.php'; ?>

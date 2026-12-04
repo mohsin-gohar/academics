@@ -1,13 +1,34 @@
 <?php
 $page_title = 'Academic Enrollments';
 require_once '../../includes/header.php';
+require_once '../../includes/academic.php';
 requireAuth();
 
 $schoolId = currentSchoolId();
-$classes = [];
-$students = [];
+$years = academic_get_years($pdo, $schoolId);
+$selectedYearId = isset($_GET['year_id']) ? (int)$_GET['year_id'] : (!empty($years[0]) ? (int)$years[0]['id'] : 0);
+$classes = $selectedYearId > 0 ? academic_get_classes_by_year($pdo, $selectedYearId, $schoolId) : [];
 $selectedClassId = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
-$selectedYearId = isset($_GET['year_id']) ? (int)$_GET['year_id'] : (!empty($classes) ? 0 : 0);
+$selectedClass = null;
+foreach ($classes as $classOption) {
+    if ((int)$classOption['id'] === $selectedClassId) {
+        $selectedClass = $classOption;
+        break;
+    }
+}
+if ($selectedClass === null) {
+    $selectedClassId = 0;
+}
+
+$studentStmt = $pdo->prepare(
+    "SELECT s.id, u.full_name, s.student_number
+     FROM students s
+     JOIN users u ON u.id = s.user_id AND u.school_id = s.school_id
+     WHERE s.school_id = ? AND u.role = 'student' AND u.is_active = 1
+     ORDER BY u.full_name ASC LIMIT 500"
+);
+$studentStmt->execute([$schoolId]);
+$students = $studentStmt->fetchAll(PDO::FETCH_ASSOC);
 
 $flash = getFlashMessage();
 $flashType = $flash['type'] ?? '';
@@ -21,32 +42,66 @@ $flashText = $flash['text'] ?? '';
 <?php endif; ?>
 
 <div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Academic Year</label>
+                <select name="year_id" class="form-select">
+                    <?php if (empty($years)): ?>
+                    <option value="">No years</option>
+                    <?php endif; ?>
+                    <?php foreach ($years as $y): ?>
+                    <option value="<?php echo (int)$y['id']; ?>" <?php echo $selectedYearId === (int)$y['id'] ? 'selected' : ''; ?>><?php echo e($y['year_label']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Class</label>
+                <select name="class_id" class="form-select">
+                    <option value="">All classes</option>
+                    <?php foreach ($classes as $classOption): ?>
+                    <option value="<?php echo (int)$classOption['id']; ?>" <?php echo $selectedClassId === (int)$classOption['id'] ? 'selected' : ''; ?>>
+                        Grade <?php echo (int)$classOption['grade_level']; ?>-<?php echo e($classOption['section']); ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill">Load Enrollments</button>
+                <a href="index.php" class="btn btn-outline-secondary"><i class="fas fa-sync-alt"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-4">
     <div class="card-header"><span><i class="fas fa-user-graduate me-2 text-primary"></i>Enroll Student</span></div>
     <div class="card-body">
-        <?php if ($selectedClassId > 0 && isStaff()): ?>
+        <?php if ($selectedClass !== null && isStaff()): ?>
         <form method="post" action="save.php" class="row g-3">
             <?php echo csrfField(); ?>
             <input type="hidden" name="action" value="enroll">
-            <input type="hidden" name="class_id" value="<?php echo $selectedClassId; ?>">
-            <div class="col-md-4">
+            <input type="hidden" name="class_id" value="<?php echo (int)$selectedClass['id']; ?>">
+            <input type="hidden" name="year_id" value="<?php echo (int)$selectedClass['academic_year_id']; ?>">
+            <div class="col-md-8">
                 <label class="form-label">Student</label>
                 <select name="student_id" class="form-select" required>
                     <option value="">Select student...</option>
-                    <?php
-                    $stmt = $pdo->prepare("SELECT u.id, u.full_name FROM users u JOIN students s ON s.user_id = u.id AND s.school_id = u.school_id WHERE u.school_id = ? ORDER BY u.full_name ASC LIMIT 200");
-                    $stmt->execute([$schoolId]);
-                    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $u) {
-                        echo '<option value="' . (int)$u['id'] . '">' . e($u['full_name']) . ' (id ' . (int)$u['id'] . ')</option>';
-                    }
-                    ?>
+                    <?php foreach ($students as $student): ?>
+                    <option value="<?php echo (int)$student['id']; ?>">
+                        <?php echo e($student['full_name']); ?> (<?php echo e($student['student_number']); ?>)
+                    </option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-4 d-flex align-items-end">
                 <button type="submit" class="btn btn-primary w-100"><i class="fas fa-user-plus me-1"></i> Enroll</button>
             </div>
         </form>
+        <?php elseif ($selectedClassId > 0): ?>
+        <div class="alert alert-warning mb-0">Select a class to enroll a student.</div>
         <?php else: ?>
-        <div class="alert alert-warning">Select a class to enroll a student.</div>
+        <div class="alert alert-warning mb-0">Select an academic year and class to enroll a student.</div>
         <?php endif; ?>
     </div>
 </div>
@@ -61,20 +116,37 @@ $flashText = $flash['text'] ?? '';
                 </tr></thead>
                 <tbody>
                     <?php
-                    $stmt = $pdo->prepare("SELECT e.*, c.section AS class_section, c.grade_level AS class_grade FROM enrollments e
-                        JOIN classes c ON c.id = e.class_id AND c.school_id = e.school_id
-                        WHERE e.school_id = ? ORDER BY e.id DESC LIMIT 100");
+                    $stmt = $pdo->prepare(
+                        "SELECT e.*, c.section AS class_section, c.grade_level AS class_grade,
+                                y.year_label, s.full_name, s.student_number
+                         FROM enrollments e
+                         LEFT JOIN classes c ON c.id = e.class_id AND c.school_id = e.school_id
+                         LEFT JOIN academic_years y ON y.id = e.academic_year_id AND y.school_id = e.school_id
+                         LEFT JOIN students s ON s.id = e.student_id AND s.school_id = e.school_id
+                         WHERE e.school_id = ?
+                         ORDER BY e.id DESC LIMIT 100"
+                    );
                     $stmt->execute([$schoolId]);
                     $enrollments = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     foreach ($enrollments as $e): ?>
                     <tr>
                         <td><?php echo (int)$e['id']; ?></td>
-                        <td><?php echo (int)$e['student_id']; ?></td>
-                        <td><?php echo (int)$e['class_id']; ?></td>
-                        <td><?php echo (int)$e['academic_year_id']; ?></td>
-                        <td><span class="badge bg-<?php echo $e['status'] === 'enrolled' ? 'success' : 'secondary'; ?>"><?php echo e($e['status']); ?></span></td>
+                        <td>
+                            <?php echo e($e['full_name'] ?: 'Student #' . (int)$e['student_id']); ?>
+                            <?php if (!empty($e['student_number'])): ?><br><small class="text-muted"><?php echo e($e['student_number']); ?></small><?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if ($e['class_id']): ?>
+                            Grade <?php echo (int)$e['class_grade']; ?>-<?php echo e($e['class_section']); ?>
+                            <?php else: ?>
+                            <span class="text-muted">Legacy / course-based</span>
+                            <?php endif; ?>
+                        </td>
+                        <td><?php echo e($e['year_label'] ?: '—'); ?></td>
+                        <td><span class="badge bg-<?php echo strcasecmp((string)$e['status'], 'Enrolled') === 0 ? 'success' : 'secondary'; ?>"><?php echo e($e['status']); ?></span></td>
                         <td class="text-end">
-                            <form method="post" action="../academic/enrollments/save.php" class="d-inline" onsubmit="return confirm('Transfer this enrollment?');">
+                            <?php if ($e['class_id'] && strcasecmp((string)$e['status'], 'Enrolled') === 0): ?>
+                            <form method="post" action="save.php" class="d-inline" onsubmit="return confirm('Transfer this enrollment?');">
                                 <?php echo csrfField(); ?>
                                 <input type="hidden" name="action" value="transfer">
                                 <input type="hidden" name="enrollment_id" value="<?php echo (int)$e['id']; ?>">
@@ -82,6 +154,7 @@ $flashText = $flash['text'] ?? '';
                                 <input type="hidden" name="new_year_id" value="<?php echo (int)$e['academic_year_id']; ?>">
                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Transfer to this class"><i class="fas fa-exchange-alt"></i></button>
                             </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -94,4 +167,4 @@ $flashText = $flash['text'] ?? '';
     </div>
 </div>
 
-<?php require_once '../includes/footer.php'; ?>
+<?php require_once '../../includes/footer.php'; ?>

@@ -99,13 +99,13 @@ function academic_archive_year(PDO $pdo, int $yearId, int $schoolId): void
 
 function academic_get_terms(PDO $pdo, int $academicYearId, ?int $schoolId = null): array
 {
-    $sql = 'SELECT * FROM academic_terms WHERE academic_year_id = ? ORDER BY sort_order ASC, id ASC';
+    $sql = 'SELECT * FROM academic_terms WHERE academic_year_id = ?';
     $params = [(int)$academicYearId];
     if ($schoolId !== null) {
-        $sql .= ' AND academic_year_id IN (SELECT id FROM academic_years WHERE id = ? AND school_id = ?)';
-        $params[] = (int)$academicYearId;
+        $sql .= ' AND EXISTS (SELECT 1 FROM academic_years y WHERE y.id = academic_terms.academic_year_id AND y.school_id = ?)';
         $params[] = (int)$schoolId;
     }
+    $sql .= ' ORDER BY sort_order ASC, id ASC';
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -222,7 +222,7 @@ function academic_assign_teacher(PDO $pdo, int $schoolId, int $teacherUserId, in
 
 function academic_enroll_student(PDO $pdo, int $schoolId, int $studentId, int $classId, int $academicYearId, int $courseId, string $status = 'Enrolled'): int
 {
-    if ($studentId <= 0 || $classId <= 0 || $academicYearId <= 0 || $courseId <= 0) {
+    if ($studentId <= 0 || $classId <= 0 || $academicYearId <= 0) {
         throw new RuntimeException('Invalid enrollment data.');
     }
     if (!in_array($status, ['Enrolled', 'transferred', 'Withdrawn', 'graduated', 'Completed', 'Dropped'], true)) {
@@ -248,9 +248,11 @@ function academic_enroll_student(PDO $pdo, int $schoolId, int $studentId, int $c
         throw new RuntimeException('Academic year not found in this school.');
     }
     $coStmt = $pdo->prepare("SELECT id FROM courses WHERE id = ? AND school_id = ? LIMIT 1");
-    $coStmt->execute([$courseId, $schoolId]);
-    if (!$coStmt->fetchColumn()) {
-        throw new RuntimeException('Course not found in this school.');
+    if ($courseId > 0) {
+        $coStmt->execute([$courseId, $schoolId]);
+        if (!$coStmt->fetchColumn()) {
+            throw new RuntimeException('Course not found in this school.');
+        }
     }
     // Duplicate prevention: one class-based enrollment per school/student/class/year.
     $dup = $pdo->prepare("SELECT id FROM enrollments WHERE school_id = ? AND student_id = ? AND class_id = ? AND academic_year_id = ? LIMIT 1");
@@ -262,7 +264,7 @@ function academic_enroll_student(PDO $pdo, int $schoolId, int $studentId, int $c
         "INSERT INTO enrollments (school_id, student_id, course_id, class_id, academic_year_id, enrollment_date, status)
          VALUES (?, ?, ?, ?, ?, ?, ?)"
     );
-    $stmt->execute([$schoolId, $studentId, $courseId, $classId, $academicYearId, date('Y-m-d'), $status]);
+    $stmt->execute([$schoolId, $studentId, $courseId > 0 ? $courseId : null, $classId, $academicYearId, date('Y-m-d'), $status]);
     $id = (int)$pdo->lastInsertId();
     logActivity($pdo, (int)($_SESSION['user_id'] ?? 0), 'create', 'enrollment', $id, 'Enrolled student in class');
     return $id;

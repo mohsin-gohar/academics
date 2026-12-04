@@ -1,6 +1,7 @@
 <?php
 $page_title = 'Academic Classes';
 require_once '../../includes/header.php';
+require_once '../../includes/academic.php';
 requireAuth();
 
 $schoolId = currentSchoolId();
@@ -117,4 +118,4 @@ $flashText = $flash['text'] ?? '';
     </div>
 </div>
 
-<?php require_once '../includes/footer.php'; ?>
+<?php require_once '../../includes/footer.php'; ?>
