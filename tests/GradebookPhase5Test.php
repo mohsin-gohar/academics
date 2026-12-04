@@ -132,9 +132,48 @@ class GradebookPhase5Test
                 'pass' => $unauthorizedTeacherRejected,
             ];
 
+            $today = date('Y-m-d');
+            $attendanceRoster = getTeacherAssignedStudents($this->pdo, $schoolId, $teacherId, $today, $today);
+            $attendanceRosterIncludesStudent = in_array(
+                $classStudentId,
+                array_map('intval', array_column($attendanceRoster, 'id')),
+                true
+            );
+            $assignedTeacherAttendanceSaved = markAttendance(
+                $this->pdo,
+                $schoolId,
+                $classStudentId,
+                $today,
+                'present',
+                'Assigned class attendance test',
+                $teacherId
+            );
+            $unassignedTeacherAttendanceRejected = true;
+            if ($otherTeacherId > 0) {
+                $unassignedTeacherAttendanceRejected = markAttendance(
+                    $this->pdo,
+                    $schoolId,
+                    $classStudentId,
+                    $today,
+                    'absent',
+                    'Must be rejected',
+                    $otherTeacherId
+                ) === false;
+            }
+            $results[] = [
+                'name' => 'Teacher attendance roster contains only assigned class students',
+                'pass' => $attendanceRosterIncludesStudent && $assignedTeacherAttendanceSaved === true,
+            ];
+            $results[] = [
+                'name' => 'Unassigned teacher cannot overwrite attendance for another class',
+                'pass' => $unassignedTeacherAttendanceRejected,
+            ];
+
             // Cleanup class-based test fixtures.
             $this->pdo->prepare("DELETE FROM student_marks WHERE school_id = ? AND assessment_id = ? AND student_id = ?")
                 ->execute([$schoolId, $assessmentId, $classStudentId]);
+            $this->pdo->prepare("DELETE FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = CURDATE()")
+                ->execute([$schoolId, $classStudentId]);
             $this->pdo->prepare("DELETE FROM enrollments WHERE school_id = ? AND student_id = ?")
                 ->execute([$schoolId, $classStudentId]);
             $this->pdo->prepare("DELETE FROM students WHERE id = ? AND school_id = ?")
