@@ -1,4 +1,4 @@
-# ACADEMICS - ENTERPRISE PROGRESS TRACKER (Phase 2 deliverable)
+# ACADEMICS - ENTERPRISE PROGRESS TRACKER (Phase 2 + Phase 3.1 deliverable)
 
 **Project:** Academics / EduSphere School Management Platform
 **Branch:** repair/test-integrity-20261202
@@ -11,7 +11,7 @@
 | 1 | Repository audit + architecture map | DONE | docs/ENTERPRISE_ARCHITECTURE_MAP.md |
 | 1 | Feature gap matrix | DONE | docs/ENTERPRISE_FEATURE_GAP_MATRIX.md |
 | 2 | Security + database integrity critical fixes | DONE (2026-12-03) | Phase 2 report |
-| 3 | Academic foundation | DONE (2026-12-04) | Phase 3 report |
+| 3 | Academic foundation | DONE (2026-12-04) | Phase 3.1 sign-off report |
 | 4 | Admissions and complete student lifecycle | NOT STARTED | Deferred after Phase 3 completion report |
 
 ## Phase 2 - Security and database integrity (2026-12-03)
@@ -29,6 +29,8 @@ Test evidence after Phase 2 work:
 - Smoke: 76 / 76 PASSED.
 - Playwright full suite: 18 / 18 PASSED (incl. 4 regressions).
 
+---
+
 ## Phase 3 - Academic foundation (2026-12-04)
 
 Implemented:
@@ -36,7 +38,7 @@ Implemented:
 - Migration `database/migrations/0017_academic_drop_legacy_course_unique.sql`: retired legacy course-level `uq_enrollment` unique key
 - `includes/academic.php`: year/term/class/enrollment/teacher/promotion helpers (transactions, validation, audit)
 - Module pages under `academic/`: years, terms, classes, enrollments, promotions + save endpoints
-- Auth gates updated: `requireStaff()` → `requireSchoolManagement()` for school_admin role access
+- Auth gates updated: `requireStaff()` -> `requireSchoolManagement()` for school_admin role access
 - `requireSchoolManagement()` gate used for academic module pages (school_admin role access)
 - 17 new integrity test cases in `tests/AcademicTest.php` (single-active year enforcement, term date validation, class creation with grade/section/capacity, enrollment duplicate prevention)
 - Double flash-consumption bug fixed in 4 academic index pages (header already consumes flash, pages removed duplicate `getFlashMessage()` calls)

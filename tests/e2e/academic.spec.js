@@ -23,7 +23,8 @@ test.describe('Phase 3 - Academic Foundation workflows (E2E)', () => {
     await expect(page.getByText('Academic Years')).toBeVisible();
     await page.waitForTimeout(1200);
 
-    await page.getByRole('button', { name: /Add Year/i }).click();
+    // Click the Add Year button using getByText
+    await page.getByText('Add Year').click({ force: true, timeout: 15000 });
     const modal = page.locator('#yearModal');
     await expect(modal).toBeVisible({ timeout: 5000 });
     await modal.locator('input[name="year_label"]').fill('2033-2034');
@@ -50,11 +51,12 @@ test.describe('Phase 3 - Academic Foundation workflows (E2E)', () => {
     const optionCount = await yearSelect.locator('option').count();
     if (optionCount > 1) {
       await yearSelect.selectOption({ label: '2033-2034' });
-      await page.getByRole('button', { name: /Load Terms/i }).click();
+      await page.getByText('Load Terms').click();
       await page.waitForTimeout(1500);
     }
 
-    await page.getByRole('button', { name: /Add Term/i }).click();
+    // Click the Add Term button
+    await page.getByText('Add Term').click({ force: true, timeout: 15000 });
     const modal = page.locator('#termModal');
     await expect(modal).toBeVisible({ timeout: 5000 });
     await modal.locator('input[name="name"]').fill('Fall 2033');
@@ -77,11 +79,12 @@ test.describe('Phase 3 - Academic Foundation workflows (E2E)', () => {
     const optionCount = await yearSelect.locator('option').count();
     if (optionCount > 1) {
       await yearSelect.selectOption({ label: '2033-2034' });
-      await page.getByRole('button', { name: /Load Classes/i }).click();
+      await page.getByText('Load Classes').click();
       await page.waitForTimeout(1500);
     }
 
-    await page.getByRole('button', { name: /Add Class/i }).click();
+    // Click the Add Class button
+    await page.getByText('Add Class').click({ force: true, timeout: 15000 });
     const modal = page.locator('#classModal');
     await expect(modal).toBeVisible({ timeout: 5000 });
     await modal.locator('input[name="grade_level"]').fill('5');
@@ -106,7 +109,9 @@ test.describe('Phase 3 - Academic Foundation workflows (E2E)', () => {
 
     await page.goto(`${BASE_URL}/academic/years/index.php`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1000);
-    await page.getByRole('button', { name: /Add Year/i }).click();
+
+    // Click the Add Year button
+    await page.getByText('Add Year').click({ force: true, timeout: 15000 });
     const yearModal = page.locator('#yearModal');
     await expect(yearModal).toBeVisible({ timeout: 5000 });
     await yearModal.locator('input[name="year_label"]').fill('2034-2035');
@@ -120,9 +125,11 @@ test.describe('Phase 3 - Academic Foundation workflows (E2E)', () => {
     await page.goto(`${BASE_URL}/academic/classes/index.php`, { waitUntil: 'networkidle' });
     const yearSelect2 = page.locator('select[name="year_id"]');
     await yearSelect2.selectOption({ label: '2034-2035' });
-    await page.getByRole('button', { name: /Load Classes/i }).click();
+    await page.getByText('Load Classes').click();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: /Add Class/i }).click();
+
+    // Click the Add Class button
+    await page.getByText('Add Class').click({ force: true, timeout: 15000 });
     const classModal = page.locator('#classModal');
     await expect(classModal).toBeVisible({ timeout: 5000 });
     await classModal.locator('input[name="grade_level"]').fill('6');

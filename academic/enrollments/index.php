@@ -1,6 +1,6 @@
 <?php
 $page_title = 'Academic Enrollments';
-require_once '../includes/header.php';
+require_once '../../includes/header.php';
 requireAuth();
 
 $schoolId = currentSchoolId();
