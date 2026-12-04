@@ -52,6 +52,108 @@ class GradebookPhase5Test
         $visible = getStudentGradeSummary($this->pdo, $schoolId, $studentId, true);
         $results[] = ['name' => 'Publishing assessment makes result visible to student/parent summary', 'pass' => $published && count($visible['rows']) === 1 && (float)$visible['average'] === 88.0 && ($visible['grade']['letter_grade'] ?? '') === 'A'];
 
+        // Class-based admissions have course_id=NULL. A class/subject teacher
+        // assignment is the explicit mapping used to include those students.
+        $teacherStmt = $this->pdo->prepare("SELECT id FROM users WHERE school_id = ? AND role = 'teacher' AND is_active = 1 ORDER BY id ASC LIMIT 1");
+        $teacherStmt->execute([$schoolId]);
+        $teacherId = (int)$teacherStmt->fetchColumn();
+        if ($teacherId > 0) {
+            $yearLabel = 'P5-' . $suffix;
+            $this->pdo->prepare(
+                "INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
+                 VALUES (?, ?, '2026-01-01', '2026-12-31', 0)"
+            )->execute([$schoolId, $yearLabel]);
+            $yearId = (int)$this->pdo->lastInsertId();
+
+            $this->pdo->prepare(
+                "INSERT INTO classes (school_id, academic_year_id, grade_level, section, capacity, is_active)
+                 VALUES (?, ?, 8, ?, 20, 1)"
+            )->execute([$schoolId, $yearId, 'P5-' . substr($suffix, 0, 3)]);
+            $classId = (int)$this->pdo->lastInsertId();
+
+            $this->pdo->prepare(
+                "INSERT INTO teacher_assignments
+                    (school_id, teacher_user_id, class_id, subject_id, valid_from, valid_to, status)
+                 VALUES (?, ?, ?, ?, CURDATE(), NULL, 'active')"
+            )->execute([$schoolId, $teacherId, $classId, $courseId]);
+            $assignmentId = (int)$this->pdo->lastInsertId();
+
+            $studentEmail = 'p5.class.' . strtolower($suffix) . '@example.test';
+            $passwordHash = password_hash('Temporary-Test-Only-Password!', PASSWORD_DEFAULT);
+            $this->pdo->prepare(
+                "INSERT INTO users (school_id, full_name, email, password, role, is_active)
+                 VALUES (?, ?, ?, ?, 'student', 1)"
+            )->execute([$schoolId, 'P5 Class Student ' . $suffix, $studentEmail, $passwordHash]);
+            $classUserId = (int)$this->pdo->lastInsertId();
+
+            $this->pdo->prepare(
+                "INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status)
+                 VALUES (?, ?, ?, ?, ?, CURDATE(), 'Active')"
+            )->execute([$schoolId, $classUserId, 'STU-P5C-' . $suffix, 'P5 Class Student ' . $suffix, $studentEmail]);
+            $classStudentId = (int)$this->pdo->lastInsertId();
+
+            $this->pdo->prepare(
+                "INSERT INTO enrollments (school_id, student_id, course_id, class_id, academic_year_id, enrollment_date, status)
+                 VALUES (?, ?, NULL, ?, ?, CURDATE(), 'Enrolled')"
+            )->execute([$schoolId, $classStudentId, $classId, $yearId]);
+
+            $classBasedStudents = getCourseEnrolledStudents($this->pdo, $schoolId, $courseId);
+            $teacherClassStudents = getCourseEnrolledStudents($this->pdo, $schoolId, $courseId, $teacherId);
+            $classBasedIncluded = in_array($classStudentId, array_map('intval', array_column($classBasedStudents, 'id')), true);
+            $teacherScopeIncluded = in_array($classStudentId, array_map('intval', array_column($teacherClassStudents, 'id')), true);
+            $teacherMarkSaved = recordMark($this->pdo, $schoolId, $assessmentId, $classStudentId, 91.0, 'Class-based', $teacherId);
+
+            $otherTeacherStmt = $this->pdo->prepare(
+                "SELECT id FROM users
+                 WHERE school_id = ? AND role = 'teacher' AND is_active = 1 AND id <> ?
+                 ORDER BY id ASC LIMIT 1"
+            );
+            $otherTeacherStmt->execute([$schoolId, $teacherId]);
+            $otherTeacherId = (int)$otherTeacherStmt->fetchColumn();
+            $unauthorizedTeacherRejected = true;
+            if ($otherTeacherId > 0) {
+                $unauthorizedTeacherRejected = recordMark(
+                    $this->pdo,
+                    $schoolId,
+                    $assessmentId,
+                    $classStudentId,
+                    92.0,
+                    'Must be rejected',
+                    $otherTeacherId
+                ) === false;
+            }
+
+            $results[] = [
+                'name' => 'Class-based NULL-course enrollment appears in assigned subject gradebook and accepts assigned teacher mark',
+                'pass' => $classBasedIncluded && $teacherScopeIncluded && $teacherMarkSaved === true,
+            ];
+            $results[] = [
+                'name' => 'Unassigned teacher cannot record marks for a class/subject enrollment',
+                'pass' => $unauthorizedTeacherRejected,
+            ];
+
+            // Cleanup class-based test fixtures.
+            $this->pdo->prepare("DELETE FROM student_marks WHERE school_id = ? AND assessment_id = ? AND student_id = ?")
+                ->execute([$schoolId, $assessmentId, $classStudentId]);
+            $this->pdo->prepare("DELETE FROM enrollments WHERE school_id = ? AND student_id = ?")
+                ->execute([$schoolId, $classStudentId]);
+            $this->pdo->prepare("DELETE FROM students WHERE id = ? AND school_id = ?")
+                ->execute([$classStudentId, $schoolId]);
+            $this->pdo->prepare("DELETE FROM users WHERE id = ? AND school_id = ?")
+                ->execute([$classUserId, $schoolId]);
+            $this->pdo->prepare("DELETE FROM teacher_assignments WHERE id = ? AND school_id = ?")
+                ->execute([$assignmentId, $schoolId]);
+            $this->pdo->prepare("DELETE FROM classes WHERE id = ? AND school_id = ?")
+                ->execute([$classId, $schoolId]);
+            $this->pdo->prepare("DELETE FROM academic_years WHERE id = ? AND school_id = ?")
+                ->execute([$yearId, $schoolId]);
+        } else {
+            $results[] = [
+                'name' => 'Class-based Gradebook tests require an active test teacher fixture',
+                'pass' => false,
+            ];
+        }
+
         // cleanup
         $this->pdo->prepare("DELETE FROM student_marks WHERE school_id = ? AND assessment_id = ?")->execute([$schoolId, $assessmentId]);
         $this->pdo->prepare("DELETE FROM assessments WHERE id = ? AND school_id = ?")->execute([$assessmentId, $schoolId]);
