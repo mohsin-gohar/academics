@@ -17,10 +17,20 @@ $stmt->execute([$assessmentId, $schoolId]);
 $assessment = $stmt->fetch();
 if (!$assessment) { header('Location: index.php'); exit; }
 
-// enrolled students
-$stmt = $pdo->prepare("SELECT st.id, st.full_name, st.student_number FROM students st JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id WHERE e.course_id = ? AND e.status = 'Enrolled' AND st.school_id = ? ORDER BY st.full_name ASC");
-$stmt->execute([(int)$assessment['course_id'], $schoolId]);
-$students = $stmt->fetchAll();
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+if (isTeacher() && !teacherCanAccessCourse($pdo, $schoolId, $currentUserId, (int)$assessment['course_id'])) {
+    http_response_code(403);
+    exit('You are not assigned to this course.');
+}
+
+// Include direct course enrollments and class-based enrollments whose
+// class/subject is mapped through an active teacher assignment.
+$students = getCourseEnrolledStudents(
+    $pdo,
+    $schoolId,
+    (int)$assessment['course_id'],
+    isTeacher() ? $currentUserId : null
+);
 
 // existing marks
 $marks = [];

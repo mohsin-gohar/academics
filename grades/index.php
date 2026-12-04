@@ -10,6 +10,10 @@ $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_publish'])) {
+    if (!isSchoolManagement()) {
+        http_response_code(403);
+        exit('Only school management can publish or unpublish assessment results.');
+    }
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         setFlashMessage('error', 'Invalid request token.');
     } else {
@@ -29,9 +33,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_publish'])) {
     exit;
 }
 
-// courses in this school
-$stmt = $pdo->prepare("SELECT id, course_code, course_name FROM courses WHERE school_id = ? ORDER BY course_name ASC");
-$stmt->execute([$schoolId]);
+// School management can manage every course; teachers only see courses
+// assigned directly or through an active class/subject assignment.
+if (isTeacher()) {
+    $stmt = $pdo->prepare(
+        "SELECT DISTINCT c.id, c.course_code, c.course_name
+         FROM courses c
+         LEFT JOIN teacher_assignments ta
+           ON ta.school_id = c.school_id AND ta.subject_id = c.id
+          AND ta.teacher_user_id = ? AND ta.status = 'active'
+          AND ta.valid_from <= CURDATE()
+          AND (ta.valid_to IS NULL OR ta.valid_to >= CURDATE())
+         WHERE c.school_id = ? AND (c.instructor_id = ? OR ta.id IS NOT NULL)
+         ORDER BY c.course_name ASC"
+    );
+    $stmt->execute([(int)($_SESSION['user_id'] ?? 0), $schoolId, (int)($_SESSION['user_id'] ?? 0)]);
+} else {
+    $stmt = $pdo->prepare("SELECT id, course_code, course_name FROM courses WHERE school_id = ? ORDER BY course_name ASC");
+    $stmt->execute([$schoolId]);
+}
 $courses = $stmt->fetchAll();
 
 $selectedCourse = isset($_GET['course_id']) ? (int)$_GET['course_id'] : (count($courses) ? (int)$courses[0]['id'] : 0);
@@ -101,6 +121,7 @@ $assessments = $selectedCourse > 0 ? getAssessmentsByCourse($pdo, $schoolId, $se
                                 <td class="text-center">
                                     <div class="d-inline-flex gap-1">
                                         <a href="enter.php?assessment_id=<?php echo (int)$a['id']; ?>" class="btn btn-sm btn-outline-primary" title="Enter marks"><i class="fas fa-pen"></i></a>
+                                        <?php if (isSchoolManagement()): ?>
                                         <form method="post" class="d-inline">
                                             <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
                                             <input type="hidden" name="toggle_publish" value="1">
@@ -111,6 +132,7 @@ $assessments = $selectedCourse > 0 ? getAssessmentsByCourse($pdo, $schoolId, $se
                                                 <i class="fas fa-<?php echo $published ? 'eye-slash' : 'eye'; ?>"></i>
                                             </button>
                                         </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>

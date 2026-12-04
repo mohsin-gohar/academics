@@ -17,7 +17,13 @@ $stmt->execute([$courseId, $schoolId]);
 $course = $stmt->fetch();
 if (!$course) { header('Location: index.php'); exit; }
 
-$gb = getCourseGradebook($pdo, $schoolId, $courseId);
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+if (isTeacher() && !teacherCanAccessCourse($pdo, $schoolId, $currentUserId, $courseId)) {
+    http_response_code(403);
+    exit('You are not assigned to this course.');
+}
+
+$gb = getCourseGradebook($pdo, $schoolId, $courseId, isTeacher() ? $currentUserId : null);
 $assessments = $gb['assessments'];
 $students = $gb['students'];
 $marks = $gb['marks'];

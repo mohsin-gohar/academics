@@ -652,10 +652,95 @@ function getAssessmentsByCourse(PDO $pdo, int $schoolId, int $courseId): array
     return $stmt->fetchAll();
 }
 
+function teacherCanAccessCourse(PDO $pdo, int $schoolId, int $teacherUserId, int $courseId): bool
+{
+    if ($schoolId <= 0 || $teacherUserId <= 0 || $courseId <= 0) {
+        return false;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT 1
+         FROM courses c
+         WHERE c.id = ? AND c.school_id = ?
+           AND (
+                c.instructor_id = ?
+                OR EXISTS (
+                    SELECT 1
+                    FROM teacher_assignments ta
+                    WHERE ta.school_id = c.school_id
+                      AND ta.teacher_user_id = ?
+                      AND ta.subject_id = c.id
+                      AND ta.status = 'active'
+                      AND ta.valid_from <= CURDATE()
+                      AND (ta.valid_to IS NULL OR ta.valid_to >= CURDATE())
+                )
+           )
+         LIMIT 1"
+    );
+    $stmt->execute([$courseId, $schoolId, $teacherUserId, $teacherUserId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Return active students enrolled in a course, including class-based students
+ * whose legacy course_id is NULL but whose class has this subject assigned.
+ * When a teacher ID is supplied, only that teacher's assigned course/classes
+ * are included.
+ */
+function getCourseEnrolledStudents(PDO $pdo, int $schoolId, int $courseId, ?int $teacherUserId = null): array
+{
+    $sql = "SELECT DISTINCT st.id, st.full_name, st.student_number
+            FROM students st
+            JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
+            JOIN courses c ON c.id = ? AND c.school_id = e.school_id
+            WHERE st.school_id = ? AND e.school_id = ? AND e.status = 'Enrolled'
+              AND (
+                    e.course_id = ?
+                    OR (
+                        e.course_id IS NULL
+                        AND e.class_id IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1 FROM teacher_assignments subject_map
+                            WHERE subject_map.school_id = e.school_id
+                              AND subject_map.class_id = e.class_id
+                              AND subject_map.subject_id = c.id
+                              AND subject_map.status = 'active'
+                              AND subject_map.valid_from <= CURDATE()
+                              AND (subject_map.valid_to IS NULL OR subject_map.valid_to >= CURDATE())
+                        )
+                    )
+              )";
+
+    $params = [$courseId, $schoolId, $schoolId, $courseId];
+    if ($teacherUserId !== null && $teacherUserId > 0) {
+        $sql .= " AND (
+            c.instructor_id = ?
+            OR (
+                e.class_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM teacher_assignments teacher_scope
+                    WHERE teacher_scope.school_id = e.school_id
+                      AND teacher_scope.teacher_user_id = ?
+                      AND teacher_scope.class_id = e.class_id
+                      AND (teacher_scope.subject_id = c.id OR teacher_scope.subject_id IS NULL)
+                      AND teacher_scope.status = 'active'
+                      AND teacher_scope.valid_from <= CURDATE()
+                      AND (teacher_scope.valid_to IS NULL OR teacher_scope.valid_to >= CURDATE())
+                )
+            )
+        )";
+        $params[] = $teacherUserId;
+        $params[] = $teacherUserId;
+    }
+
+    $sql .= " ORDER BY st.full_name ASC";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, ?float $marks, ?string $remarks, ?int $gradedBy): bool
 {
-    // H4: validate the mark against the assessment's max and confirm the
-    // student is actually enrolled in the assessment's course.
     $aStmt = $pdo->prepare("SELECT a.max_marks, a.course_id FROM assessments a WHERE a.id = ? AND a.school_id = ?");
     $aStmt->execute([$assessmentId, $schoolId]);
     $assessment = $aStmt->fetch(PDO::FETCH_ASSOC);
@@ -663,13 +748,23 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
         return false;
     }
 
-    $enrStmt = $pdo->prepare("SELECT st.id FROM students st
-        JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
-        JOIN courses c ON c.id = e.course_id AND c.school_id = e.school_id
-        WHERE st.id = ? AND st.school_id = ? AND e.school_id = ?
-          AND e.course_id = ? AND e.status = 'Enrolled' LIMIT 1");
-    $enrStmt->execute([$studentId, $schoolId, $schoolId, (int)$assessment['course_id']]);
-    if (!$enrStmt->fetchColumn()) {
+    $gradedBy = $gradedBy !== null ? (int)$gradedBy : 0;
+    if ($gradedBy > 0) {
+        $roleStmt = $pdo->prepare("SELECT role FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $roleStmt->execute([$gradedBy, $schoolId]);
+        $graderRole = (string)$roleStmt->fetchColumn();
+        if ($graderRole === 'teacher' && !teacherCanAccessCourse($pdo, $schoolId, $gradedBy, (int)$assessment['course_id'])) {
+            return false;
+        }
+    }
+
+    $teacherUserId = null;
+    if ($gradedBy > 0 && isset($graderRole) && $graderRole === 'teacher') {
+        $teacherUserId = $gradedBy;
+    }
+    $eligibleStudents = getCourseEnrolledStudents($pdo, $schoolId, (int)$assessment['course_id'], $teacherUserId);
+    $eligibleIds = array_map('intval', array_column($eligibleStudents, 'id'));
+    if (!in_array($studentId, $eligibleIds, true)) {
         return false;
     }
 
@@ -681,18 +776,19 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
         return false;
     }
 
-    $stmt = $pdo->prepare("INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, remarks, graded_by, graded_at)
-        VALUES (?,?,?,?,?,?,NOW())
-        ON DUPLICATE KEY UPDATE marks_obtained=VALUES(marks_obtained), remarks=VALUES(remarks), graded_by=VALUES(graded_by), graded_at=NOW(), updated_at=NOW()");
-    return $stmt->execute([$schoolId, $assessmentId, $studentId, $marks, $remarks, $gradedBy]);
+    $stmt = $pdo->prepare(
+        "INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, remarks, graded_by, graded_at)
+         VALUES (?,?,?,?,?,?,NOW())
+         ON DUPLICATE KEY UPDATE marks_obtained=VALUES(marks_obtained), remarks=VALUES(remarks),
+             graded_by=VALUES(graded_by), graded_at=NOW(), updated_at=NOW()"
+    );
+    return $stmt->execute([$schoolId, $assessmentId, $studentId, $marks, $remarks, $gradedBy > 0 ? $gradedBy : null]);
 }
 
-function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId): array
+function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId, ?int $teacherUserId = null): array
 {
     $assessments = getAssessmentsByCourse($pdo, $schoolId, $courseId);
-    $stmt = $pdo->prepare("SELECT st.id, st.full_name, st.student_number FROM students st JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id WHERE e.course_id = ? AND e.status = 'Enrolled' AND st.school_id = ? AND e.school_id = ? ORDER BY st.full_name ASC");
-    $stmt->execute([$courseId, $schoolId, $schoolId]);
-    $students = $stmt->fetchAll();
+    $students = getCourseEnrolledStudents($pdo, $schoolId, $courseId, $teacherUserId);
     $marks = [];
     if ($assessments) {
         $ids = implode(',', array_map('intval', array_column($assessments, 'id')));

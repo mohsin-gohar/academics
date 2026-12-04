@@ -9,8 +9,24 @@ requireStaff();
 $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }
 
-$stmt = $pdo->prepare("SELECT id, course_code, course_name FROM courses WHERE school_id = ? ORDER BY course_name ASC");
-$stmt->execute([$schoolId]);
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+if (isTeacher()) {
+    $stmt = $pdo->prepare(
+        "SELECT DISTINCT c.id, c.course_code, c.course_name
+         FROM courses c
+         LEFT JOIN teacher_assignments ta
+           ON ta.school_id = c.school_id AND ta.subject_id = c.id
+          AND ta.teacher_user_id = ? AND ta.status = 'active'
+          AND ta.valid_from <= CURDATE()
+          AND (ta.valid_to IS NULL OR ta.valid_to >= CURDATE())
+         WHERE c.school_id = ? AND (c.instructor_id = ? OR ta.id IS NOT NULL)
+         ORDER BY c.course_name ASC"
+    );
+    $stmt->execute([$currentUserId, $schoolId, $currentUserId]);
+} else {
+    $stmt = $pdo->prepare("SELECT id, course_code, course_name FROM courses WHERE school_id = ? ORDER BY course_name ASC");
+    $stmt->execute([$schoolId]);
+}
 $courses = $stmt->fetchAll();
 
 $errors = [];
@@ -22,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         foreach (array_keys($old) as $k) { if (isset($_POST[$k])) $old[$k] = trim((string)$_POST[$k]); }
         if ((int)$old['course_id'] <= 0) $errors[] = 'Course is required.';
+        elseif (isTeacher() && !teacherCanAccessCourse($pdo, $schoolId, $currentUserId, (int)$old['course_id'])) $errors[] = 'You are not assigned to this course.';
         if ($old['title'] === '') $errors[] = 'Title is required.';
         if (!is_numeric($old['max_marks']) || (float)$old['max_marks'] <= 0) $errors[] = 'Max marks must be positive.';
         if (!is_numeric($old['weight']) || (float)$old['weight'] <= 0) $errors[] = 'Weight must be positive.';
