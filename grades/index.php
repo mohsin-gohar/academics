@@ -44,6 +44,7 @@ $assessments = $selectedCourse > 0 ? getAssessmentsByCourse($pdo, $schoolId, $se
     </div>
     <div class="d-flex gap-2">
         <a href="create.php" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i>New Assessment</a>
+        <a href="scales.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-sliders me-1"></i>Grading Scales</a>
         <?php if ($selectedCourse > 0): ?>
             <a href="view.php?course_id=<?php echo $selectedCourse; ?>" class="btn btn-outline-primary btn-sm"><i class="fas fa-table me-1"></i>Gradebook View</a>
         <?php endif; ?>

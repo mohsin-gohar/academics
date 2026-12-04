@@ -14,7 +14,7 @@ $stmt->execute([$schoolId]);
 $courses = $stmt->fetchAll();
 
 $errors = [];
-$old = ['course_id' => (int)($_GET['course_id'] ?? 0), 'title' => '', 'assessment_type' => 'exam', 'max_marks' => '100', 'weight' => '1', 'due_date' => '', 'description' => ''];
+$old = ['course_id' => (int)($_GET['course_id'] ?? 0), 'title' => '', 'assessment_type' => 'exam', 'max_marks' => '100', 'weight' => '1', 'due_date' => '', 'exam_date' => '', 'exam_time' => '', 'room' => '', 'description' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -27,9 +27,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!is_numeric($old['weight']) || (float)$old['weight'] <= 0) $errors[] = 'Weight must be positive.';
         if (!array_key_exists($old['assessment_type'], getAssessmentTypes())) $errors[] = 'Invalid type.';
 
+        if ($old['exam_date'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $old['exam_date'])) $errors[] = 'Exam date must be YYYY-MM-DD.';
+        if ($old['exam_time'] !== '' && !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $old['exam_time'])) $errors[] = 'Exam time must be HH:MM.';
+
         if (empty($errors)) {
             $id = createAssessment($pdo, $schoolId, (int)$old['course_id'], $old['title'], $old['assessment_type'], (float)$old['max_marks'], (float)$old['weight'], $old['due_date'] !== '' ? $old['due_date'] : null, $old['description'] !== '' ? $old['description'] : null, (int)($_SESSION['user_id'] ?? 0));
             if ($id > 0) {
+                $up = $pdo->prepare("UPDATE assessments SET exam_date = ?, exam_time = ?, room = ? WHERE id = ? AND school_id = ?");
+                $up->execute([$old['exam_date'] !== '' ? $old['exam_date'] : null, $old['exam_time'] !== '' ? $old['exam_time'] : null, $old['room'] !== '' ? mb_substr($old['room'], 0, 100) : null, $id, $schoolId]);
                 setFlashMessage('success', 'Assessment created.');
                 header('Location: index.php?course_id=' . (int)$old['course_id']);
                 exit;
@@ -88,6 +93,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Due Date</label>
                     <input type="date" name="due_date" class="form-control" value="<?php echo e($old['due_date']); ?>">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Exam Date</label>
+                    <input type="date" name="exam_date" class="form-control" value="<?php echo e($old['exam_date']); ?>">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Exam Time</label>
+                    <input type="time" name="exam_time" class="form-control" value="<?php echo e($old['exam_time']); ?>">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Room</label>
+                    <input type="text" name="room" class="form-control" maxlength="100" value="<?php echo e($old['room']); ?>" placeholder="Room / Hall">
                 </div>
                 <div class="col-12">
                     <label class="form-label fw-semibold">Description</label>

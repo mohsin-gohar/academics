@@ -751,6 +751,33 @@ function calculateLetterGrade(float $percent, array $scale): array
     return is_array($last) ? $last : ['letter_grade' => 'F', 'grade_point' => 0.0, 'remark' => 'Fail', 'min_percent' => 0, 'max_percent' => 0];
 }
 
+function saveGradeScaleRow(PDO $pdo, int $schoolId, array $row, ?int $id = null): int
+{
+    $min = (float)($row['min_percent'] ?? -1);
+    $max = (float)($row['max_percent'] ?? -1);
+    $letter = trim((string)($row['letter_grade'] ?? ''));
+    $remark = trim((string)($row['remark'] ?? ''));
+    $gp = $row['grade_point'] !== '' && $row['grade_point'] !== null ? (float)$row['grade_point'] : null;
+    $sort = (int)($row['sort_order'] ?? 0);
+    if ($letter === '' || $min < 0 || $max > 100 || $min > $max) {
+        throw new InvalidArgumentException('Invalid grade scale row.');
+    }
+    if ($id) {
+        $stmt = $pdo->prepare("UPDATE grade_scales SET min_percent=?, max_percent=?, letter_grade=?, grade_point=?, remark=?, sort_order=? WHERE id=? AND school_id=?");
+        $stmt->execute([$min, $max, $letter, $gp, $remark !== '' ? $remark : null, $sort, $id, $schoolId]);
+        return $id;
+    }
+    $stmt = $pdo->prepare("INSERT INTO grade_scales (school_id, min_percent, max_percent, letter_grade, grade_point, remark, sort_order) VALUES (?,?,?,?,?,?,?)");
+    $stmt->execute([$schoolId, $min, $max, $letter, $gp, $remark !== '' ? $remark : null, $sort]);
+    return (int)$pdo->lastInsertId();
+}
+
+function deleteGradeScaleRow(PDO $pdo, int $schoolId, int $id): void
+{
+    $stmt = $pdo->prepare("DELETE FROM grade_scales WHERE id = ? AND school_id = ?");
+    $stmt->execute([$id, $schoolId]);
+}
+
 function setAssessmentPublished(PDO $pdo, int $schoolId, int $assessmentId, bool $published, ?int $actorId = null): bool
 {
     $stmt = $pdo->prepare("UPDATE assessments SET is_published = ?, published_at = " . ($published ? "NOW()" : "NULL") . ", updated_at = NOW() WHERE id = ? AND school_id = ?");
