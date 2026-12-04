@@ -15,8 +15,8 @@ $stmt->execute([$invoiceId, $schoolId]);
 $invoice = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$invoice) { header('Location: invoices.php'); exit; }
 
-// RBAC
-$allowed = isSchoolManagement() || isStaff();
+// RBAC: finance/school management only; students/parents only their own records.
+$allowed = isSchoolManagement();
 if (!$allowed && isStudent()) {
     $own = $pdo->prepare("SELECT id FROM students WHERE id = ? AND user_id = ? AND school_id = ? LIMIT 1");
     $own->execute([(int)$invoice['student_id'], (int)($_SESSION['user_id'] ?? 0), $schoolId]);

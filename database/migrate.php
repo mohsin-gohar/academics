@@ -159,13 +159,28 @@ function apply_migration(PDO $pdo, string $version, string $sql): bool
         foreach ($statements as $stmt) {
             $stmt = trim($stmt);
             if ($stmt !== '') {
-                // Use query() + fetchAll() so statements that return result sets
-                // (e.g. SET @x = (SELECT ...)) are drained instead of leaving an
-                // active unbuffered query that breaks subsequent exec() calls.
-                $res = $pdo->query($stmt);
-                if ($res instanceof PDOStatement) {
-                    $res->fetchAll();
-                    $res->closeCursor();
+                try {
+                    // Use query() + fetchAll() so statements that return result sets
+                    // (e.g. SET @x = (SELECT ...)) are drained instead of leaving an
+                    // active unbuffered query that breaks subsequent exec() calls.
+                    $res = $pdo->query($stmt);
+                    if ($res instanceof PDOStatement) {
+                        $res->fetchAll();
+                        $res->closeCursor();
+                    }
+                } catch (PDOException $e) {
+                    // Compatibility guard: legacy schemas may already lack an index a
+                    // historical migration drops. Treat missing-index DROP INDEX as a
+                    // no-op so fresh legacy upgrades can complete without editing
+                    // already-applied migration checksums.
+                    $msg = $e->getMessage();
+                    $isMissingIndex = strpos($msg, '1091') !== false || stripos($msg, "Can't DROP") !== false;
+                    $isDropIndex = preg_match('/^\s*ALTER\s+TABLE\s+.+\s+DROP\s+INDEX\s+/i', $stmt) === 1;
+                    if ($isMissingIndex && $isDropIndex) {
+                        echo "[compat: missing index ignored] ";
+                        continue;
+                    }
+                    throw $e;
                 }
             }
         }

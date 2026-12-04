@@ -19,8 +19,8 @@ if (!$receipt) {
     exit('Receipt not found.');
 }
 
-// RBAC: staff/school can view; student/parent only own.
-$allowed = isSchoolManagement() || isStaff();
+// RBAC: finance/school management only; student/parent only own.
+$allowed = isSchoolManagement();
 if (!$allowed && isStudent()) {
     $stmt = $pdo->prepare("SELECT id FROM students WHERE id = ? AND user_id = ? AND school_id = ? LIMIT 1");
     $stmt->execute([(int)$receipt['student_id'], (int)($_SESSION['user_id'] ?? 0), $schoolId]);

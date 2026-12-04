@@ -639,8 +639,8 @@ function createAssessment(PDO $pdo, int $schoolId, int $courseId, string $title,
         return 0;
     }
 
-    $stmt = $pdo->prepare("INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, due_date, description, created_by)
-        VALUES (?,?,?,?,?,?,?,?,?)");
+    $stmt = $pdo->prepare("INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, due_date, description, is_published, created_by)
+        VALUES (?,?,?,?,?,?,?,?,0,?)");
     $stmt->execute([$schoolId, $courseId, $title, $type, $maxMarks, $weight, $dueDate, $description, $createdBy]);
     return (int)$pdo->lastInsertId();
 }
