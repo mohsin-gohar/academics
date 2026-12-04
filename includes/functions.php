@@ -700,6 +700,44 @@ function createAssessment(PDO $pdo, int $schoolId, int $courseId, string $title,
     return (int)$pdo->lastInsertId();
 }
 
+/**
+ * Detect a room booking collision for an assessment at the same date/time.
+ * The current schema stores a start time only (no duration), so this check
+ * deliberately prevents identical start-time bookings in the same room.
+ */
+function hasExamRoomConflict(PDO $pdo, int $schoolId, string $examDate, string $examTime, string $room, ?int $excludeAssessmentId = null): bool
+{
+    $room = trim($room);
+    if ($schoolId <= 0 || $room === '') {
+        return false;
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $examDate)
+        || !checkdate((int)substr($examDate, 5, 2), (int)substr($examDate, 8, 2), (int)substr($examDate, 0, 4))
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examTime)) {
+        return false;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT id
+         FROM assessments
+         WHERE school_id = ?
+           AND exam_date = ?
+           AND TIME_FORMAT(exam_time, '%H:%i') = ?
+           AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+           AND (? IS NULL OR id <> ?)
+         LIMIT 1"
+    );
+    $stmt->execute([
+        $schoolId,
+        $examDate,
+        substr($examTime, 0, 5),
+        $room,
+        $excludeAssessmentId,
+        $excludeAssessmentId,
+    ]);
+    return (bool)$stmt->fetchColumn();
+}
+
 function getAssessmentsByCourse(PDO $pdo, int $schoolId, int $courseId): array
 {
     $stmt = $pdo->prepare("SELECT a.*, u.full_name AS creator_name FROM assessments a LEFT JOIN users u ON u.id = a.created_by AND u.school_id = a.school_id WHERE a.school_id = ? AND a.course_id = ? ORDER BY a.due_date IS NULL, a.due_date ASC, a.id ASC");

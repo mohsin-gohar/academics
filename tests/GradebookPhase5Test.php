@@ -52,6 +52,26 @@ class GradebookPhase5Test
         $visible = getStudentGradeSummary($this->pdo, $schoolId, $studentId, true);
         $results[] = ['name' => 'Publishing assessment makes result visible to student/parent summary', 'pass' => $published && count($visible['rows']) === 1 && (float)$visible['average'] === 88.0 && ($visible['grade']['letter_grade'] ?? '') === 'A'];
 
+        // Exam room/time scheduling must reject duplicate room bookings.
+        $scheduledDate = date('Y-m-d', strtotime('+7 days'));
+        $scheduledTime = '09:15:00';
+        $scheduledRoom = 'Exam Hall ' . $suffix;
+        $this->pdo->prepare(
+            "UPDATE assessments SET exam_date = ?, exam_time = ?, room = ? WHERE id = ? AND school_id = ?"
+        )->execute([$scheduledDate, $scheduledTime, $scheduledRoom, $assessmentId, $schoolId]);
+        $results[] = [
+            'name' => 'Exam schedule detects a duplicate room and start-time booking case-insensitively',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', strtolower($scheduledRoom)) === true,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule allows the same time in a different room',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, $scheduledDate, '09:15', 'Different Hall') === false,
+        ];
+        $results[] = [
+            'name' => 'Exam schedule allows a different date in the same room',
+            'pass' => hasExamRoomConflict($this->pdo, $schoolId, date('Y-m-d', strtotime('+8 days')), '09:15', $scheduledRoom) === false,
+        ];
+
         // Class-based admissions have course_id=NULL. A class/subject teacher
         // assignment is the explicit mapping used to include those students.
         $teacherStmt = $this->pdo->prepare("SELECT id FROM users WHERE school_id = ? AND role = 'teacher' AND is_active = 1 ORDER BY id ASC LIMIT 1");

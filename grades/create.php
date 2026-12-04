@@ -44,8 +44,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!is_numeric($old['weight']) || (float)$old['weight'] <= 0) $errors[] = 'Weight must be positive.';
         if (!array_key_exists($old['assessment_type'], getAssessmentTypes())) $errors[] = 'Invalid type.';
 
-        if ($old['exam_date'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $old['exam_date'])) $errors[] = 'Exam date must be YYYY-MM-DD.';
-        if ($old['exam_time'] !== '' && !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $old['exam_time'])) $errors[] = 'Exam time must be HH:MM.';
+        if ($old['exam_date'] !== '') {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $old['exam_date'])
+                || !checkdate((int)substr($old['exam_date'], 5, 2), (int)substr($old['exam_date'], 8, 2), (int)substr($old['exam_date'], 0, 4))) {
+                $errors[] = 'Exam date must be a real calendar date in YYYY-MM-DD format.';
+            }
+        }
+        if ($old['exam_time'] !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $old['exam_time'])) {
+            $errors[] = 'Exam time must be a valid 24-hour time (HH:MM).';
+        }
+        if (mb_strlen($old['room']) > 100) $errors[] = 'Room must not exceed 100 characters.';
+        if (empty($errors) && $old['exam_date'] !== '' && $old['exam_time'] !== '' && $old['room'] !== ''
+            && hasExamRoomConflict($pdo, $schoolId, $old['exam_date'], $old['exam_time'], $old['room'])) {
+            $errors[] = 'This room already has an exam scheduled at the selected date and time.';
+        }
 
         if (empty($errors)) {
             $id = createAssessment($pdo, $schoolId, (int)$old['course_id'], $old['title'], $old['assessment_type'], (float)$old['max_marks'], (float)$old['weight'], $old['due_date'] !== '' ? $old['due_date'] : null, $old['description'] !== '' ? $old['description'] : null, (int)($_SESSION['user_id'] ?? 0));
