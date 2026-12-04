@@ -37,9 +37,16 @@ if (!$allowed) {
 }
 
 $payments = getInvoicePayments($pdo, $schoolId, (int)$receipt['invoice_id']);
-$paidTotal = 0.0;
-foreach ($payments as $p) { $paidTotal += (float)$p['amount']; }
+$grossPaid = 0.0;
+$refundTotal = 0.0;
+foreach ($payments as $p) {
+    $grossPaid += (float)$p['amount'];
+    $refundTotal += (float)($p['refunded_amount'] ?? 0);
+}
+$paidTotal = max(0, $grossPaid - $refundTotal);
 $balance = max(0, (float)$receipt['invoice_amount'] - $paidTotal);
+$paymentRefunded = (float)($receipt['refunded_amount'] ?? 0);
+$paymentNet = max(0, (float)$receipt['amount'] - $paymentRefunded);
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
@@ -72,13 +79,14 @@ $balance = max(0, (float)$receipt['invoice_amount'] - $paidTotal);
             </div>
             <div class="col-md-6 text-md-end">
                 <div class="text-muted small">Amount Paid</div>
-                <div class="fs-3 fw-bold text-success"><?php echo number_format((float)$receipt['amount'], 2); ?></div>
+                <div class="fs-3 fw-bold text-success"><?php echo number_format($paymentNet, 2); ?></div>
+                <?php if ($paymentRefunded > 0): ?><div class="small text-danger">Refunded: <?php echo number_format($paymentRefunded, 2); ?></div><?php endif; ?>
             </div>
         </div>
         <hr>
         <div class="row g-3">
             <div class="col-md-4"><div class="text-muted small">Invoice Total</div><div class="fw-semibold"><?php echo number_format((float)$receipt['invoice_amount'], 2); ?></div></div>
-            <div class="col-md-4"><div class="text-muted small">Total Paid</div><div class="fw-semibold"><?php echo number_format($paidTotal, 2); ?></div></div>
+            <div class="col-md-4"><div class="text-muted small">Net Total Paid</div><div class="fw-semibold"><?php echo number_format($paidTotal, 2); ?></div><div class="small text-muted">Total refunded: <?php echo number_format($refundTotal, 2); ?></div></div>
             <div class="col-md-4"><div class="text-muted small">Outstanding Balance</div><div class="fw-semibold"><?php echo number_format($balance, 2); ?></div></div>
         </div>
         <hr>

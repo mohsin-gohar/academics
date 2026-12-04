@@ -1094,8 +1094,13 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
         }
 
         $invAmount = (float)$invoice['amount'];
-        $paidStmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = ? AND school_id = ?");
-        $paidStmt->execute([$invoiceId, $schoolId]);
+        $paidStmt = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $paidStmt->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
         $alreadyPaid = (float)$paidStmt->fetchColumn();
         $outstanding = round($invAmount - $alreadyPaid, 2);
         if ($outstanding <= 0 || $amount > $outstanding + 0.005) {
@@ -1106,8 +1111,13 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
         $ins = $pdo->prepare("INSERT INTO payments (school_id, invoice_id, amount, payment_date, method, reference, received_by, notes) VALUES (?,?,?,?,?,?,?,?)");
         $ins->execute([$schoolId, $invoiceId, $amount, $date, $method, $reference, $receivedBy, $notes]);
 
-        $paidStmt2 = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = ? AND school_id = ?");
-        $paidStmt2->execute([$invoiceId, $schoolId]);
+        $paidStmt2 = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $paidStmt2->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
         $totalPaid = (float)$paidStmt2->fetchColumn();
         if ($totalPaid >= $invAmount - 0.005) {
             $pdo->prepare("UPDATE invoices SET status='paid', paid_at=NOW(), payment_method=?, transaction_ref=? WHERE id=? AND school_id=?")
@@ -1121,6 +1131,209 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
             $pdo->rollBack();
         }
         error_log('recordPayment failed: ' . $e->getMessage());
+        return false;
+    }
+}
+
+
+function getPaymentRefundTotal(PDO $pdo, int $schoolId, int $paymentId): float
+{
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(amount), 0)
+         FROM payment_refunds WHERE school_id = ? AND payment_id = ?"
+    );
+    $stmt->execute([$schoolId, $paymentId]);
+    return (float)$stmt->fetchColumn();
+}
+
+function getInvoiceRefunds(PDO $pdo, int $schoolId, int $invoiceId): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT r.*, u.full_name AS processed_by_name
+         FROM payment_refunds r
+         LEFT JOIN users u ON u.id = r.processed_by AND u.school_id = r.school_id
+         WHERE r.school_id = ? AND r.invoice_id = ?
+         ORDER BY r.refund_date DESC, r.id DESC"
+    );
+    $stmt->execute([$schoolId, $invoiceId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Refund a payment safely.
+ *
+ * The invoice row is locked first (the same lock order as recordPayment),
+ * then the original payment. requestKey makes browser retries idempotent.
+ */
+function recordRefund(
+    PDO $pdo,
+    int $schoolId,
+    int $paymentId,
+    float $amount,
+    string $refundDate,
+    ?string $method,
+    string $reason,
+    ?int $processedBy,
+    string $requestKey
+): bool {
+    $method = $method === null ? null : strtolower(trim($method));
+    $methodAliases = ['bank transfer' => 'bank', 'bank_transfer' => 'bank', 'credit card' => 'card'];
+    if ($method !== null) $method = $methodAliases[$method] ?? $method;
+
+    $validMethods = ['cash', 'bank', 'card', 'online', 'cheque'];
+    $reason = trim($reason);
+    if ($schoolId <= 0 || $paymentId <= 0
+        || $amount <= 0 || abs($amount - round($amount, 2)) > 0.00001
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $refundDate)
+        || !checkdate((int)substr($refundDate, 5, 2), (int)substr($refundDate, 8, 2), (int)substr($refundDate, 0, 4))
+        || !isOnOrBeforeToday($refundDate)
+        || ($method !== null && !in_array($method, $validMethods, true))
+        || $reason === '' || mb_strlen($reason) > 500
+        || !preg_match('/^[a-f0-9]{64}$/', $requestKey)) {
+        return false;
+    }
+
+    $matchesExisting = static function (array $row) use ($paymentId, $amount, $refundDate, $method, $reason): bool {
+        return (int)$row['payment_id'] === $paymentId
+            && abs((float)$row['amount'] - $amount) < 0.005
+            && (string)$row['refund_date'] === $refundDate
+            && (string)($row['method'] ?? '') === (string)($method ?? '')
+            && (string)$row['reason'] === $reason;
+    };
+
+    $existingStmt = $pdo->prepare(
+        "SELECT payment_id, amount, refund_date, method, reason
+         FROM payment_refunds WHERE school_id = ? AND request_key = ? LIMIT 1"
+    );
+    $existingStmt->execute([$schoolId, $requestKey]);
+    $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+    if ($existing) {
+        return $matchesExisting($existing);
+    }
+
+    $lookup = $pdo->prepare("SELECT invoice_id FROM payments WHERE id = ? AND school_id = ? LIMIT 1");
+    $lookup->execute([$paymentId, $schoolId]);
+    $invoiceId = (int)$lookup->fetchColumn();
+    if ($invoiceId <= 0) {
+        return false;
+    }
+
+    $ownsTransaction = !$pdo->inTransaction();
+    $savepoint = 'record_refund_sp';
+    try {
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        } else {
+            $pdo->exec("SAVEPOINT {$savepoint}");
+        }
+
+        $invoiceStmt = $pdo->prepare(
+            "SELECT amount, due_date, status
+             FROM invoices WHERE id = ? AND school_id = ? LIMIT 1 FOR UPDATE"
+        );
+        $invoiceStmt->execute([$invoiceId, $schoolId]);
+        $invoice = $invoiceStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$invoice || (string)$invoice['status'] === 'cancelled') {
+            throw new RuntimeException('Invoice not refundable.');
+        }
+
+        $paymentStmt = $pdo->prepare(
+            "SELECT id, amount FROM payments
+             WHERE id = ? AND invoice_id = ? AND school_id = ? LIMIT 1 FOR UPDATE"
+        );
+        $paymentStmt->execute([$paymentId, $invoiceId, $schoolId]);
+        $payment = $paymentStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$payment) {
+            throw new RuntimeException('Payment not found.');
+        }
+
+        $refundTotalStmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(amount), 0)
+             FROM payment_refunds WHERE school_id = ? AND payment_id = ?"
+        );
+        $refundTotalStmt->execute([$schoolId, $paymentId]);
+        $alreadyRefunded = (float)$refundTotalStmt->fetchColumn();
+        $refundable = round((float)$payment['amount'] - $alreadyRefunded, 2);
+        if ($refundable <= 0 || $amount > $refundable + 0.005) {
+            throw new RuntimeException('Refund exceeds the remaining refundable payment amount.');
+        }
+
+        $insert = $pdo->prepare(
+            "INSERT INTO payment_refunds
+                (school_id, invoice_id, payment_id, request_key, amount, refund_date, method, reason, processed_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        $insert->execute([
+            $schoolId,
+            $invoiceId,
+            $paymentId,
+            $requestKey,
+            $amount,
+            $refundDate,
+            $method,
+            $reason,
+            $processedBy,
+        ]);
+
+        $netPaidStmt = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $netPaidStmt->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
+        $netPaid = (float)$netPaidStmt->fetchColumn();
+        $invoiceAmount = (float)$invoice['amount'];
+
+        if ($netPaid >= $invoiceAmount - 0.005) {
+            $pdo->prepare(
+                "UPDATE invoices SET status = 'paid', paid_at = COALESCE(paid_at, NOW())
+                 WHERE id = ? AND school_id = ?"
+            )->execute([$invoiceId, $schoolId]);
+        } else {
+            $newStatus = !empty($invoice['due_date']) && (string)$invoice['due_date'] < date('Y-m-d')
+                ? 'overdue'
+                : 'unpaid';
+            $pdo->prepare(
+                "UPDATE invoices SET status = ?, paid_at = NULL
+                 WHERE id = ? AND school_id = ?"
+            )->execute([$newStatus, $invoiceId, $schoolId]);
+        }
+
+        if ($ownsTransaction) {
+            $pdo->commit();
+        } else {
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+
+        if ($processedBy !== null && $processedBy > 0) {
+            logActivity($pdo, $processedBy, 'refund', 'payment', $paymentId, 'Refunded ' . number_format($amount, 2) . ' against invoice ' . $invoiceId);
+        }
+        return true;
+    } catch (PDOException $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+
+        // A concurrent retry with the same request key may win the unique insert.
+        if ((int)($e->errorInfo[1] ?? 0) === 1062) {
+            $existingStmt->execute([$schoolId, $requestKey]);
+            $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+            return $existing ? $matchesExisting($existing) : false;
+        }
+        error_log('recordRefund failed: ' . $e->getMessage());
+        return false;
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+        error_log('recordRefund rejected: ' . $e->getMessage());
         return false;
     }
 }
@@ -1167,14 +1380,23 @@ function getStudentFeeSummary(PDO $pdo, int $schoolId, int $studentId): array
 }
 function getInvoicePayments(PDO $pdo, int $schoolId, int $invoiceId): array
 {
-    $stmt = $pdo->prepare("SELECT p.*, u.full_name AS received_by_name FROM payments p LEFT JOIN users u ON u.id = p.received_by WHERE p.school_id = ? AND p.invoice_id = ? ORDER BY p.payment_date DESC, p.id DESC");
+    $stmt = $pdo->prepare(
+        "SELECT p.*, u.full_name AS received_by_name,
+                COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.school_id = p.school_id AND r.payment_id = p.id), 0) AS refunded_amount
+         FROM payments p
+         LEFT JOIN users u ON u.id = p.received_by AND u.school_id = p.school_id
+         WHERE p.school_id = ? AND p.invoice_id = ?
+         ORDER BY p.payment_date DESC, p.id DESC"
+    );
     $stmt->execute([$schoolId, $invoiceId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function getPaymentReceipt(PDO $pdo, int $schoolId, int $paymentId): ?array
 {
-    $stmt = $pdo->prepare("SELECT p.*, i.invoice_number, i.title AS invoice_title, i.amount AS invoice_amount, i.status AS invoice_status, i.student_id, s.full_name AS student_name, s.student_number, u.full_name AS received_by_name
+    $stmt = $pdo->prepare("SELECT p.*,
+            COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.school_id = p.school_id AND r.payment_id = p.id), 0) AS refunded_amount,
+            i.invoice_number, i.title AS invoice_title, i.amount AS invoice_amount, i.status AS invoice_status, i.student_id, s.full_name AS student_name, s.student_number, u.full_name AS received_by_name
         FROM payments p
         JOIN invoices i ON i.id = p.invoice_id AND i.school_id = p.school_id
         JOIN students s ON s.id = i.student_id AND s.school_id = i.school_id

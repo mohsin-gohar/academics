@@ -30,8 +30,14 @@ if (!$allowed && isParent()) {
 if (!$allowed) { http_response_code(403); exit('Forbidden'); }
 
 $payments = getInvoicePayments($pdo, $schoolId, $invoiceId);
-$paidTotal = 0.0;
-foreach ($payments as $p) { $paidTotal += (float)$p['amount']; }
+$grossPaid = 0.0;
+$refundTotal = 0.0;
+foreach ($payments as $p) {
+    $grossPaid += (float)$p['amount'];
+    $refundTotal += (float)($p['refunded_amount'] ?? 0);
+}
+$paidTotal = max(0, $grossPaid - $refundTotal);
+$refunds = getInvoiceRefunds($pdo, $schoolId, $invoiceId);
 $balance = max(0, (float)$invoice['amount'] - $paidTotal);
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
@@ -49,7 +55,7 @@ $balance = max(0, (float)$invoice['amount'] - $paidTotal);
 
 <div class="row g-3 mb-3">
     <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Amount</div><div class="fw-bold fs-5"><?php echo number_format((float)$invoice['amount'], 2); ?></div></div></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Paid</div><div class="fw-bold fs-5 text-success"><?php echo number_format($paidTotal, 2); ?></div></div></div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Net Paid</div><div class="fw-bold fs-5 text-success"><?php echo number_format($paidTotal, 2); ?></div><div class="small text-muted">Refunded: <?php echo number_format($refundTotal, 2); ?></div></div></div></div>
     <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Balance</div><div class="fw-bold fs-5 text-danger"><?php echo number_format($balance, 2); ?></div></div></div></div>
     <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Status</div><div class="fw-bold fs-5"><?php echo e(ucfirst($invoice['status'])); ?></div></div></div></div>
 </div>
@@ -70,7 +76,12 @@ $balance = max(0, (float)$invoice['amount'] - $paidTotal);
                         <td><?php echo e(ucfirst((string)$p['method'])); ?></td>
                         <td class="small text-muted"><?php echo e($p['reference'] ?: '—'); ?></td>
                         <td class="small text-muted"><?php echo e($p['received_by_name'] ?: '—'); ?></td>
-                        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="receipt.php?payment_id=<?php echo (int)$p['id']; ?>"><i class="fas fa-receipt"></i></a></td>
+                        <td class="text-end d-inline-flex gap-1 justify-content-end">
+                            <?php if (isSchoolManagement() && ((float)$p['amount'] - (float)($p['refunded_amount'] ?? 0)) > 0.005): ?>
+                                <a class="btn btn-sm btn-outline-warning" href="refund.php?payment_id=<?php echo (int)$p['id']; ?>" title="Refund payment"><i class="fas fa-undo"></i></a>
+                            <?php endif; ?>
+                            <a class="btn btn-sm btn-outline-primary" href="receipt.php?payment_id=<?php echo (int)$p['id']; ?>"><i class="fas fa-receipt"></i></a>
+                        </td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>
@@ -78,4 +89,30 @@ $balance = max(0, (float)$invoice['amount'] - $paidTotal);
         </div>
     </div>
 </div>
+
+
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-header bg-white fw-bold">Refund History</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th>Date</th><th class="text-end">Amount</th><th>Method</th><th>Reason</th><th>Processed By</th></tr></thead>
+                <tbody>
+                <?php if (!$refunds): ?>
+                    <tr><td colspan="5" class="text-center text-muted py-4">No refunds recorded.</td></tr>
+                <?php else: foreach ($refunds as $refund): ?>
+                    <tr>
+                        <td><?php echo e(formatDate($refund['refund_date'])); ?></td>
+                        <td class="text-end text-danger"><?php echo number_format((float)$refund['amount'], 2); ?></td>
+                        <td><?php echo e(ucfirst((string)$refund['method'])); ?></td>
+                        <td><?php echo e($refund['reason']); ?></td>
+                        <td class="small text-muted"><?php echo e($refund['processed_by_name'] ?: '—'); ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
