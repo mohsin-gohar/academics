@@ -276,7 +276,7 @@ function academic_enroll_student(PDO $pdo, int $schoolId, int $studentId, int $c
         );
         $dup->execute([$schoolId, $studentId, $classId, $academicYearId]);
         if ($dup->fetchColumn()) {
-            throw new RuntimeException('Student already has an enrollment record for this class and academic year.');
+            throw new RuntimeException('Student is already enrolled in this class for this academic year.');
         }
 
         if ($class['capacity'] !== null) {
