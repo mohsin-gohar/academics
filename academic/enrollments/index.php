@@ -42,7 +42,7 @@ if ($isManagement) {
     $students = $studentStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-$flash = getFlashMessage();$flash = getFlashMessage();
+$flash = getFlashMessage();
 $flashType = $flash['type'] ?? '';
 $flashText = $flash['text'] ?? '';
 ?>
@@ -181,7 +181,7 @@ $flashText = $flash['text'] ?? '';
                     );
                     $stmt->execute($params);
                     $enrollments = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                    foreach ($enrollments as $e): ?>                    foreach ($enrollments as $e): ?>
+                    foreach ($enrollments as $e): ?>
                     <tr>
                         <td><?php echo (int)$e['id']; ?></td>
                         <td>
@@ -214,7 +214,7 @@ $flashText = $flash['text'] ?? '';
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Transfer to selected class"><i class="fas fa-exchange-alt"></i></button>
                             </form>
-                            <?php endif; ?>                            <?php endif; ?>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
