@@ -91,22 +91,35 @@ class StudentsCoursesTest {
             'pass' => ($enrId > 0)
         ];
 
-        // Unique enrollment pair constraint
+        // Phase 3 design: enrollment uniqueness is enforced per
+        // (school_id, student_id, class_id, academic_year_id) via
+        // uq_enrollment_student_class_year (migration 0016/0017 retired the
+        // legacy course-level key).
+        $acyYearId = (int)academic_create_year($this->pdo, $this->schoolId, '2032-2033', '2032-09-01', '2033-06-30');
+        $acyClassId = (int)academic_create_class($this->pdo, $this->schoolId, $acyYearId, 4, 'S', 25);
+        $acyEnrId = (int)academic_enroll_student($this->pdo, $this->schoolId, $stuId, $acyClassId, $acyYearId, $courseId, 'Enrolled');
+        $results[] = [
+            'name' => 'Student successfully enrolled via academic class foundation',
+            'pass' => $acyEnrId > 0,
+        ];
+
+        // Duplicate enrollment prevention (same student / class / academic year)
         $dupEnrollCaught = false;
         try {
-            $insEnrDup = $this->pdo->prepare("INSERT INTO enrollments (school_id, student_id, course_id, enrollment_date, status) VALUES (?, ?, ?, CURDATE(), 'Enrolled')");
-            $insEnrDup->execute([$this->schoolId, $stuId, $courseId]);
-        } catch (PDOException $e) {
-            $dupEnrollCaught = $this->isDuplicateKeyViolation($e);
-            if (!$dupEnrollCaught) throw $e;
+            academic_enroll_student($this->pdo, $this->schoolId, $stuId, $acyClassId, $acyYearId, $courseId, 'Enrolled');
+        } catch (RuntimeException $e) {
+            $dupEnrollCaught = true;
         }
         $results[] = [
-            'name' => 'Database prevents duplicate enrollment of same student in same course',
+            'name' => 'Database prevents duplicate enrollment of same student in same class and academic year',
             'pass' => $dupEnrollCaught
         ];
 
         // Cleanup test student, users, and course
         $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$enrId]);
+        if ($acyEnrId > 0) { $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$acyEnrId]); }
+        if ($acyClassId > 0) { $this->pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$acyClassId]); }
+        if ($acyYearId > 0) { $this->pdo->prepare("DELETE FROM academic_years WHERE id = ?")->execute([$acyYearId]); }
         $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$stuId]);
         $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
         $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?)")->execute([$testUserId, $dupUserId]);

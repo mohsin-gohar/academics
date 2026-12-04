@@ -1,10 +1,16 @@
 <?php
-require_once '../includes/header.php';
-requireAuth();
+require_once '../../includes/header.php';
+require_once '../../includes/academic.php';
+requireSchoolManagement();
 
 $action = $_POST['action'] ?? '';
 $id = (int)($_POST['id'] ?? 0);
 $schoolId = currentSchoolId();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !validateCsrfToken($_POST['csrf_token'] ?? '')) {
+    http_response_code(405);
+    exit('Method not allowed.');
+}
 
 if ($action === 'create') {
     academic_create_year($pdo, $schoolId, trim($_POST['year_label'] ?? ''), trim($_POST['start_date'] ?? ''), trim($_POST['end_date'] ?? ''));
@@ -26,4 +32,4 @@ if ($action === 'create') {
     }
 }
 
-redirect('index.php');
+redirect('../../academic/years/index.php');
