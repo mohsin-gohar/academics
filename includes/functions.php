@@ -281,6 +281,33 @@ function isOnOrBeforeToday(string $date, ?string $today = null): bool
     return $date <= $today;
 }
 
+/**
+ * Students in classes assigned to a teacher for any part of an attendance period.
+ * Assignments are school-scoped and must overlap the requested date range.
+ */
+function getTeacherAssignedStudents(PDO $pdo, int $schoolId, int $teacherUserId, string $fromDate, ?string $toDate = null): array
+{
+    $toDate = $toDate ?: $fromDate;
+    $stmt = $pdo->prepare(
+        "SELECT DISTINCT st.id, st.full_name, st.student_number, st.status
+         FROM students st
+         JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
+         JOIN teacher_assignments ta
+           ON ta.school_id = e.school_id
+          AND ta.class_id = e.class_id
+          AND ta.teacher_user_id = ?
+          AND ta.status = 'active'
+          AND ta.valid_from <= ?
+          AND (ta.valid_to IS NULL OR ta.valid_to >= ?)
+         WHERE st.school_id = ?
+           AND e.school_id = ?
+           AND e.status = 'Enrolled'
+         ORDER BY st.full_name ASC"
+    );
+    $stmt->execute([$teacherUserId, $toDate, $fromDate, $schoolId, $schoolId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function markAttendance(PDO $pdo, int $schoolId, int $studentId, string $date, string $status, ?string $remarks, ?int $markedBy): bool
 {
     if (!array_key_exists($status, getAttendanceStatuses())
@@ -293,6 +320,34 @@ function markAttendance(PDO $pdo, int $schoolId, int $studentId, string $date, s
     $studentCheck->execute([$studentId, $schoolId]);
     if (!$studentCheck->fetchColumn()) {
         return false;
+    }
+
+    // Teachers may mark only students in classes currently assigned to them,
+    // and the assignment must cover the attendance date being recorded.
+    if ($markedBy !== null && (int)$markedBy > 0) {
+        $actorStmt = $pdo->prepare("SELECT role FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $actorStmt->execute([(int)$markedBy, $schoolId]);
+        $actorRole = (string)$actorStmt->fetchColumn();
+        if ($actorRole === 'teacher') {
+            $assignmentStmt = $pdo->prepare(
+                "SELECT 1
+                 FROM enrollments e
+                 JOIN teacher_assignments ta
+                   ON ta.school_id = e.school_id
+                  AND ta.class_id = e.class_id
+                  AND ta.teacher_user_id = ?
+                  AND ta.status = 'active'
+                  AND ta.valid_from <= ?
+                  AND (ta.valid_to IS NULL OR ta.valid_to >= ?)
+                 WHERE e.school_id = ? AND e.student_id = ?
+                   AND e.status = 'Enrolled'
+                 LIMIT 1"
+            );
+            $assignmentStmt->execute([(int)$markedBy, $date, $date, $schoolId, $studentId]);
+            if (!$assignmentStmt->fetchColumn()) {
+                return false;
+            }
+        }
     }
 
     $stmt = $pdo->prepare("INSERT INTO attendance (school_id, student_id, attendance_date, status, remarks, marked_by)
