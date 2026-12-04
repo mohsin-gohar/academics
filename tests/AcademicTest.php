@@ -178,50 +178,83 @@ class AcademicTest {
 
         // ---- Transfer ----
         $transferOk = false;
+        $transferredEnrollmentId = 0;
         if ($enrollmentId > 0) {
             $transferOk = (bool)academic_transfer_enrollment($this->pdo, $this->schoolId, $enrollmentId, $classId2, $yearId2, 'transferred');
         }
         $eStmt = $this->pdo->prepare("SELECT class_id, academic_year_id, status, transferred_from_class_id FROM enrollments WHERE id = ? AND school_id = ?");
         $eStmt->execute([$enrollmentId, $this->schoolId]);
-        $enrRow = $eStmt->fetch(PDO::FETCH_ASSOC);
+        $sourceAfterTransfer = $eStmt->fetch(PDO::FETCH_ASSOC);
+        $targetStmt = $this->pdo->prepare(
+            "SELECT id, class_id, academic_year_id, status, transferred_from_class_id
+             FROM enrollments WHERE student_id = ? AND school_id = ? AND class_id = ? AND academic_year_id = ?"
+        );
+        $targetStmt->execute([$this->studentId, $this->schoolId, $classId2, $yearId2]);
+        $targetAfterTransfer = $targetStmt->fetch(PDO::FETCH_ASSOC);
+        $transferredEnrollmentId = (int)($targetAfterTransfer['id'] ?? 0);
         $results[] = [
-            'name' => 'Enrollment transfer updates class, year, status and records origin class',
-            'pass' => $transferOk && (int)$enrRow['class_id'] === (int)$classId2 && (int)$enrRow['transferred_from_class_id'] === (int)$classId,
+            'name' => 'Transfer preserves source enrollment and creates an active destination enrollment',
+            'pass' => $transferOk
+                && (int)$sourceAfterTransfer['class_id'] === (int)$classId
+                && (int)$sourceAfterTransfer['academic_year_id'] === (int)$yearId2
+                && (string)$sourceAfterTransfer['status'] === 'transferred'
+                && $transferredEnrollmentId > 0
+                && (int)$targetAfterTransfer['class_id'] === (int)$classId2
+                && (int)$targetAfterTransfer['academic_year_id'] === (int)$yearId2
+                && (string)$targetAfterTransfer['status'] === 'Enrolled'
+                && (int)$targetAfterTransfer['transferred_from_class_id'] === (int)$classId,
         ];
 
         // ---- Withdrawal ----
-        $withdrawOk = (bool)academic_withdraw_student($this->pdo, $this->schoolId, $enrollmentId, 'Withdrawn');
-        $eStmt->execute([$enrollmentId, $this->schoolId]);
+        $withdrawOk = (bool)academic_withdraw_student($this->pdo, $this->schoolId, $transferredEnrollmentId, 'Withdrawn');
+        $eStmt->execute([$transferredEnrollmentId, $this->schoolId]);
         $enrRow = $eStmt->fetch(PDO::FETCH_ASSOC);
         $results[] = [
             'name' => 'Enrollment withdrawal updates status',
             'pass' => $withdrawOk && (string)$enrRow['status'] === 'Withdrawn',
         ];
 
-        // ---- Bulk promotion skips withdrawn students and moves enrolled ones ----
+        // ---- Bulk promotion skips withdrawn students and preserves history ----
         $movedWithdrawn = (int)academic_promote_students($this->pdo, $this->schoolId, $yearId2, $classId2, $yearId, $classId3, [$this->studentId]);
         $results[] = [
             'name' => 'Bulk promotion does not move withdrawn students',
             'pass' => $movedWithdrawn === 0,
         ];
 
-        $reEnrollmentId = (int)academic_enroll_student($this->pdo, $this->schoolId, $this->studentId, $classId, $yearId2, $this->courseId, 'Enrolled');
-        $moved = (int)academic_promote_students($this->pdo, $this->schoolId, $yearId2, $classId, $yearId, $classId3, [$this->studentId]);
-        $pStmt = $this->pdo->prepare("SELECT class_id, academic_year_id, status, transferred_from_class_id FROM enrollments WHERE student_id = ? AND school_id = ? ORDER BY id DESC LIMIT 1");
-        $pStmt->execute([$this->studentId, $this->schoolId]);
-        $promotedRow = $pStmt->fetch(PDO::FETCH_ASSOC);
+        $promotionSourceClassId = (int)academic_create_class($this->pdo, $this->schoolId, $yearId2, 7, 'C', 30);
+        $reEnrollmentId = (int)academic_enroll_student($this->pdo, $this->schoolId, $this->studentId, $promotionSourceClassId, $yearId2, $this->courseId, 'Enrolled');
+        $moved = (int)academic_promote_students($this->pdo, $this->schoolId, $yearId2, $promotionSourceClassId, $yearId, $classId3, [$this->studentId]);
+
+        $sourcePromotionStmt = $this->pdo->prepare("SELECT status, class_id, academic_year_id FROM enrollments WHERE id = ? AND school_id = ?");
+        $sourcePromotionStmt->execute([$reEnrollmentId, $this->schoolId]);
+        $sourcePromotionRow = $sourcePromotionStmt->fetch(PDO::FETCH_ASSOC);
+        $targetPromotionStmt = $this->pdo->prepare(
+            "SELECT id, status, class_id, academic_year_id, transferred_from_class_id
+             FROM enrollments WHERE student_id = ? AND school_id = ? AND class_id = ? AND academic_year_id = ?"
+        );
+        $targetPromotionStmt->execute([$this->studentId, $this->schoolId, $classId3, $yearId]);
+        $promotedRow = $targetPromotionStmt->fetch(PDO::FETCH_ASSOC);
+        $promotedEnrollmentId = (int)($promotedRow['id'] ?? 0);
         $results[] = [
-            'name' => 'Bulk promotion moves enrolled students to target class and year',
-            'pass' => $moved === 1 && (int)$promotedRow['class_id'] === (int)$classId3 && (int)$promotedRow['academic_year_id'] === $yearId,
+            'name' => 'Bulk promotion preserves source history and creates an Enrolled destination row',
+            'pass' => $moved === 1
+                && (string)$sourcePromotionRow['status'] === 'transferred'
+                && (int)$sourcePromotionRow['class_id'] === (int)$promotionSourceClassId
+                && (int)$sourcePromotionRow['academic_year_id'] === (int)$yearId2
+                && $promotedEnrollmentId > 0
+                && (string)$promotedRow['status'] === 'Enrolled'
+                && (int)$promotedRow['class_id'] === (int)$classId3
+                && (int)$promotedRow['academic_year_id'] === (int)$yearId
+                && (int)$promotedRow['transferred_from_class_id'] === (int)$promotionSourceClassId,
         ];
 
         // ---- Cleanup (test-only academic rows) ----
-        foreach ([$enrollmentId, $reEnrollmentId] as $eid) {
+        foreach ([$enrollmentId, $transferredEnrollmentId, $reEnrollmentId, $promotedEnrollmentId] as $eid) {
             if ($eid > 0) {
                 $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$eid]);
             }
         }
-        foreach ([$classId, $classId2, $classId3] as $cid) {
+        foreach ([$classId, $classId2, $classId3, $promotionSourceClassId] as $cid) {
             if ($cid > 0) {
                 $this->pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$cid]);
             }

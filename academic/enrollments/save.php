@@ -27,4 +27,4 @@ if ($action === 'enroll') {
     }
 }
 
-redirect('../../academic/enrollments/index.php?class_id=' . (int)($_POST['class_id'] ?? 0) . '&year_id=' . (int)($_POST['year_id'] ?? 0));
+redirect('../../academic/enrollments/index.php?class_id=' . (int)($_POST['new_class_id'] ?? $_POST['class_id'] ?? 0) . '&year_id=' . (int)($_POST['new_year_id'] ?? $_POST['year_id'] ?? 0));
