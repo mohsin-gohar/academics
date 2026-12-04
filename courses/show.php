@@ -19,14 +19,14 @@ if (isStudent()) {
     $viewerStudentId = (int)($own->fetchColumn() ?: 0);
 }
 
-$stmt = $pdo->prepare("SELECT c.*, u.full_name as instructor_name FROM courses c LEFT JOIN users u ON c.instructor_id = u.id WHERE c.id = ?");
+$stmt = $pdo->prepare("SELECT c.*, u.full_name as instructor_name FROM courses c LEFT JOIN users u ON c.instructor_id = u.id AND u.school_id = c.school_id WHERE c.id = ?");
 $stmt->execute([$id]);
 $course = $stmt->fetch();
 if (!$course) { header('Location: index.php?error=' . urlencode('Course not found.')); exit; }
 require_record_school($course);
 
 // Enrolled students (students see only their own row).
-$enrollSql = "SELECT e.*, s.full_name, s.student_number FROM enrollments e JOIN students s ON e.student_id = s.id WHERE e.course_id = ? AND e.school_id = ?";
+$enrollSql = "SELECT e.*, s.full_name, s.student_number FROM enrollments e JOIN students s ON e.student_id = s.id AND s.school_id = e.school_id WHERE e.course_id = ? AND e.school_id = ?";
 $enrollParams = [$id, (int)$course['school_id']];
 if ($viewerStudentId) {
     $enrollSql .= " AND e.student_id = ?";
@@ -38,7 +38,7 @@ $stmt->execute($enrollParams);
 $enrollments = $stmt->fetchAll();
 
 // Tasks for this course (students see only their own).
-$taskSql = "SELECT t.*, s.full_name as student_name FROM tasks t LEFT JOIN students s ON t.student_id = s.id WHERE t.course_id = ? AND t.school_id = ?";
+$taskSql = "SELECT t.*, s.full_name as student_name FROM tasks t LEFT JOIN students s ON t.student_id = s.id AND s.school_id = t.school_id WHERE t.course_id = ? AND t.school_id = ?";
 $taskParams = [$id, (int)$course['school_id']];
 if ($viewerStudentId) {
     $taskSql .= " AND t.student_id = ?";

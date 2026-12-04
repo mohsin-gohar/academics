@@ -9,9 +9,9 @@ if ($id <= 0) { header('Location: index.php'); exit; }
 
 $stmt = $pdo->prepare("SELECT t.*, s.full_name as student_name, s.student_number, c.course_name, c.course_code, u.full_name as created_by_name 
     FROM tasks t 
-    LEFT JOIN students s ON t.student_id = s.id 
-    LEFT JOIN courses c ON t.course_id = c.id 
-    LEFT JOIN users u ON t.user_id = u.id 
+    LEFT JOIN students s ON t.student_id = s.id AND s.school_id = t.school_id 
+    LEFT JOIN courses c ON t.course_id = c.id AND c.school_id = t.school_id 
+    LEFT JOIN users u ON t.user_id = u.id AND u.school_id = t.school_id 
     WHERE t.id = ?");
 $stmt->execute([$id]);
 $task = $stmt->fetch();
@@ -20,11 +20,35 @@ require_record_school($task);
 
 // Permission check: staff can see own, admin all, student only assigned
 if (isStudent()) {
-    $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ?");
-    $stmt->execute([$user_id]);
+    $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ? AND school_id = ?");
+    $stmt->execute([$user_id, (int)currentSchoolId()]);
     $st = $stmt->fetch();
     if (!$st || $task['student_id'] != $st['id']) {
         header('Location: ../errors/403.php'); exit;
+    }
+}
+if (isParent()) {
+    // Parents may only view tasks assigned to a child linked in this same school.
+    $parentAccess = $pdo->prepare(
+        "SELECT 1
+         FROM parent_student ps
+         JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+         WHERE ps.parent_id = ?
+           AND ps.student_id = ?
+           AND ps.school_id = ?
+           AND st.school_id = ?
+         LIMIT 1"
+    );
+    $parentAccess->execute([
+        (int)$user_id,
+        (int)($task['student_id'] ?? 0),
+        (int)currentSchoolId(),
+        (int)$task['school_id']
+    ]);
+    if (!$parentAccess->fetchColumn()) {
+        http_response_code(403);
+        header('Location: ../errors/403.php');
+        exit;
     }
 }
 ?>
@@ -73,6 +97,7 @@ if (isStudent()) {
             </div>
         </div>
     </div>
+    <?php if (!isParent()): ?>
     <div class="col-lg-4">
         <div class="card">
             <div class="card-header"><i class="fas fa-cog me-2"></i>Quick Status Update</div>
@@ -91,6 +116,7 @@ if (isStudent()) {
             </div>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once '../includes/footer.php'; ?>

@@ -660,6 +660,10 @@ img { max-width: 100%; height: auto; }
 .custom-toast .toast-body { padding: .85rem 1.1rem; font-weight: 500; }
 
 /* ---------- Modal ---------- */
+/* A backdrop-filter on .main-content creates a stacking context that paints the
+   modal behind Bootstrap's body-level backdrop. Disable it while a modal is open
+   so dialogs remain clickable. */
+body.modal-open .main-content { backdrop-filter: none; }
 .modal-content { border-radius: var(--r-xl); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg); background: var(--surface); }
 .modal-header { border-bottom: 1px solid var(--border-subtle); }
 .modal-footer { border-top: 1px solid var(--border-subtle); }

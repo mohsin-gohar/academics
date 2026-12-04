@@ -13,11 +13,11 @@ $activeAlert = getActiveEmergencyAlert($pdo, $schoolId ? (int)$schoolId : null);
 
 $childrenStmt = $pdo->prepare("
     SELECT st.*, ps.relationship,
-        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id) AS task_total,
-        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id AND t.status = 'Completed') AS task_done,
-        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id AND t.status <> 'Completed' AND t.due_date < CURDATE()) AS task_overdue
+        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id AND t.school_id = st.school_id) AS task_total,
+        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id AND t.school_id = st.school_id AND t.status = 'Completed') AS task_done,
+        (SELECT COUNT(*) FROM tasks t WHERE t.student_id = st.id AND t.school_id = st.school_id AND t.status <> 'Completed' AND t.due_date < CURDATE()) AS task_overdue
     FROM parent_student ps
-    JOIN students st ON st.id = ps.student_id
+    JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
     WHERE ps.parent_id = ? AND ps.school_id = ?
     ORDER BY st.full_name
 ");
@@ -34,8 +34,8 @@ $announcements = getActiveAnnouncements($pdo, 5);
 
 $recentTasksStmt = $pdo->prepare("
     SELECT t.*, st.full_name AS student_name
-    FROM tasks t JOIN students st ON st.id = t.student_id
-    WHERE t.school_id = ? AND t.student_id IN (SELECT student_id FROM parent_student WHERE parent_id = ? AND school_id = ?)
+    FROM tasks t JOIN students st ON st.id = t.student_id AND st.school_id = t.school_id
+    WHERE t.school_id = ? AND t.student_id IN (SELECT ps.student_id FROM parent_student ps JOIN students linked_student ON linked_student.id = ps.student_id AND linked_student.school_id = ps.school_id WHERE ps.parent_id = ? AND ps.school_id = ?)
     ORDER BY t.created_at DESC LIMIT 6
 ");
 $recentTasksStmt->execute([$schoolId, $parentId, $schoolId]);

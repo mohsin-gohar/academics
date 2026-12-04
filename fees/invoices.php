@@ -125,9 +125,12 @@ $summary = getFeeSummary($pdo, $schoolId);
                                 <span class="badge bg-<?php echo $cls; ?> bg-opacity-75"><?php echo e(ucfirst($inv['status'])); ?></span>
                             </td>
                             <td class="text-center">
-                                <?php if ($inv['status'] !== 'paid' && $inv['status'] !== 'cancelled'): ?>
-                                    <a href="pay.php?id=<?php echo (int)$inv['id']; ?>" class="btn btn-sm btn-outline-success" title="Record payment"><i class="fas fa-money-bill"></i></a>
-                                <?php endif; ?>
+                                <div class="d-inline-flex gap-1">
+                                    <a href="invoice_view.php?id=<?php echo (int)$inv['id']; ?>" class="btn btn-sm btn-outline-primary" title="View"><i class="fas fa-eye"></i></a>
+                                    <?php if ($inv['status'] !== 'paid' && $inv['status'] !== 'cancelled'): ?>
+                                        <a href="pay.php?id=<?php echo (int)$inv['id']; ?>" class="btn btn-sm btn-outline-success" title="Record payment"><i class="fas fa-money-bill"></i></a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

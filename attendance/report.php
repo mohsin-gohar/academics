@@ -22,10 +22,19 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) $from = date('Y-m-d', strtotime
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) $to = date('Y-m-d');
 $studentId = isset($_GET['student_id']) && $_GET['student_id'] !== '' ? (int)$_GET['student_id'] : null;
 
-$students = [];
-$stmt = $pdo->prepare("SELECT id, full_name, student_number FROM students WHERE school_id = ? ORDER BY full_name ASC");
-$stmt->execute([$schoolId]);
-$students = $stmt->fetchAll();
+if (isTeacher()) {
+    $students = getTeacherAssignedStudents(
+        $pdo,
+        $schoolId,
+        (int)($_SESSION['user_id'] ?? 0),
+        $from,
+        $to
+    );
+} else {
+    $stmt = $pdo->prepare("SELECT id, full_name, student_number FROM students WHERE school_id = ? ORDER BY full_name ASC");
+    $stmt->execute([$schoolId]);
+    $students = $stmt->fetchAll();
+}
 
 // Per-student summary
 $summaries = [];

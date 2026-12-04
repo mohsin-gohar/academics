@@ -33,7 +33,7 @@ if (!$school) {
                 <p class="text-muted mb-4">
                     Public academic calendars are published per school. Select a school to view its schedule.
                 </p>
-                <a href="public/school.php" class="btn btn-primary px-4 py-2 rounded-pill">
+                <a href="public/index.php" class="btn btn-primary px-4 py-2 rounded-pill">
                     Open school directory <i class="fas fa-arrow-right ms-1"></i>
                 </a>
             </div>

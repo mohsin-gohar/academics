@@ -82,15 +82,19 @@ class TestModelsSuite {
             'pass' => $enrollId > 0
         ];
 
-        // 7. Duplicate enrollment prevention
+        $enrollYearId = (int)academic_create_year($this->pdo, $this->schoolId, '2032-2033', '2032-09-01', '2033-06-30');
+
+        // 7. Duplicate enrollment prevention (Phase 3 class-based uniqueness)
+        $enrollClassId = (int)academic_create_class($this->pdo, $this->schoolId, $enrollYearId, 4, 'S', 25);
         $dupEnrollCaught = false;
         try {
-            $insEnroll->execute([$this->schoolId, $studentId, $courseId]);
-        } catch (PDOException $e) {
+            academic_enroll_student($this->pdo, $this->schoolId, $studentId, $enrollClassId, $enrollYearId, $courseId, 'Enrolled');
+            academic_enroll_student($this->pdo, $this->schoolId, $studentId, $enrollClassId, $enrollYearId, $courseId, 'Enrolled');
+        } catch (RuntimeException $e) {
             $dupEnrollCaught = true;
         }
         $results[] = [
-            'name' => 'Enrollments model: Enforces unique student and course composite key',
+            'name' => 'Enrollments model: Enforces unique student and class and academic year composite key',
             'pass' => $dupEnrollCaught
         ];
 
@@ -117,6 +121,9 @@ class TestModelsSuite {
         // 10. Clean up test records
         $this->pdo->prepare("DELETE FROM tasks WHERE id = ?")->execute([$taskId]);
         $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$enrollId]);
+        $this->pdo->prepare("DELETE FROM enrollments WHERE school_id = ? AND student_id = ? AND class_id = ?")->execute([$this->schoolId, $studentId, $enrollClassId]);
+        if ($enrollClassId > 0) { $this->pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$enrollClassId]); }
+        if ($enrollYearId > 0) { $this->pdo->prepare("DELETE FROM academic_years WHERE id = ?")->execute([$enrollYearId]); }
         $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
         $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$studentId]);
         $this->pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$userId]);

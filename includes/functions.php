@@ -281,6 +281,33 @@ function isOnOrBeforeToday(string $date, ?string $today = null): bool
     return $date <= $today;
 }
 
+/**
+ * Students in classes assigned to a teacher for any part of an attendance period.
+ * Assignments are school-scoped and must overlap the requested date range.
+ */
+function getTeacherAssignedStudents(PDO $pdo, int $schoolId, int $teacherUserId, string $fromDate, ?string $toDate = null): array
+{
+    $toDate = $toDate ?: $fromDate;
+    $stmt = $pdo->prepare(
+        "SELECT DISTINCT st.id, st.full_name, st.student_number, st.status
+         FROM students st
+         JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
+         JOIN teacher_assignments ta
+           ON ta.school_id = e.school_id
+          AND ta.class_id = e.class_id
+          AND ta.teacher_user_id = ?
+          AND ta.status = 'active'
+          AND ta.valid_from <= ?
+          AND (ta.valid_to IS NULL OR ta.valid_to >= ?)
+         WHERE st.school_id = ?
+           AND e.school_id = ?
+           AND e.status = 'Enrolled'
+         ORDER BY st.full_name ASC"
+    );
+    $stmt->execute([$teacherUserId, $toDate, $fromDate, $schoolId, $schoolId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function markAttendance(PDO $pdo, int $schoolId, int $studentId, string $date, string $status, ?string $remarks, ?int $markedBy): bool
 {
     if (!array_key_exists($status, getAttendanceStatuses())
@@ -293,6 +320,34 @@ function markAttendance(PDO $pdo, int $schoolId, int $studentId, string $date, s
     $studentCheck->execute([$studentId, $schoolId]);
     if (!$studentCheck->fetchColumn()) {
         return false;
+    }
+
+    // Teachers may mark only students in classes currently assigned to them,
+    // and the assignment must cover the attendance date being recorded.
+    if ($markedBy !== null && (int)$markedBy > 0) {
+        $actorStmt = $pdo->prepare("SELECT role FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $actorStmt->execute([(int)$markedBy, $schoolId]);
+        $actorRole = (string)$actorStmt->fetchColumn();
+        if ($actorRole === 'teacher') {
+            $assignmentStmt = $pdo->prepare(
+                "SELECT 1
+                 FROM enrollments e
+                 JOIN teacher_assignments ta
+                   ON ta.school_id = e.school_id
+                  AND ta.class_id = e.class_id
+                  AND ta.teacher_user_id = ?
+                  AND ta.status = 'active'
+                  AND ta.valid_from <= ?
+                  AND (ta.valid_to IS NULL OR ta.valid_to >= ?)
+                 WHERE e.school_id = ? AND e.student_id = ?
+                   AND e.status = 'Enrolled'
+                 LIMIT 1"
+            );
+            $assignmentStmt->execute([(int)$markedBy, $date, $date, $schoolId, $studentId]);
+            if (!$assignmentStmt->fetchColumn()) {
+                return false;
+            }
+        }
     }
 
     $stmt = $pdo->prepare("INSERT INTO attendance (school_id, student_id, attendance_date, status, remarks, marked_by)
@@ -351,7 +406,7 @@ function getAttendanceRecords(PDO $pdo, int $schoolId, string $from, string $to,
     if ($studentId) { $where .= " AND a.student_id = ?"; $params[] = $studentId; }
     $sql = "SELECT a.*, st.full_name, st.student_number
             FROM attendance a
-            JOIN students st ON st.id = a.student_id
+            JOIN students st ON st.id = a.student_id AND st.school_id = a.school_id
             WHERE $where
             ORDER BY a.attendance_date DESC, st.full_name ASC";
     $stmt = $pdo->prepare($sql);
@@ -639,23 +694,284 @@ function createAssessment(PDO $pdo, int $schoolId, int $courseId, string $title,
         return 0;
     }
 
-    $stmt = $pdo->prepare("INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, due_date, description, created_by)
-        VALUES (?,?,?,?,?,?,?,?,?)");
+    $stmt = $pdo->prepare("INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, due_date, description, is_published, created_by)
+        VALUES (?,?,?,?,?,?,?,?,0,?)");
     $stmt->execute([$schoolId, $courseId, $title, $type, $maxMarks, $weight, $dueDate, $description, $createdBy]);
     return (int)$pdo->lastInsertId();
 }
 
+/**
+ * Detect room overlap. Existing schedule rows without an end time retain a
+ * conservative one-hour duration until an administrator updates them.
+ */
+function hasExamRoomConflict(
+    PDO $pdo,
+    int $schoolId,
+    string $examDate,
+    string $examTime,
+    string $room,
+    ?string $examEndTime = null,
+    ?int $excludeAssessmentId = null
+): bool {
+    $room = trim($room);
+    if ($schoolId <= 0 || $room === '') {
+        return false;
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $examDate)
+        || !checkdate((int)substr($examDate, 5, 2), (int)substr($examDate, 8, 2), (int)substr($examDate, 0, 4))
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examTime)) {
+        return false;
+    }
+
+    $start = substr($examTime, 0, 8);
+    if (strlen($start) === 5) $start .= ':00';
+    $params = [$schoolId, $examDate, $room];
+
+    if ($examEndTime !== null && $examEndTime !== '') {
+        if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examEndTime)) {
+            return false;
+        }
+        $end = substr($examEndTime, 0, 8);
+        if (strlen($end) === 5) $end .= ':00';
+        if ($end <= $start) return false;
+
+        $sql = "SELECT id FROM assessments
+                WHERE school_id = ? AND exam_date = ?
+                  AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+                  AND exam_time < ?
+                  AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?";
+        array_push($params, $end, $start);
+    } else {
+        // Existing rows without an explicit end time use a one-hour
+        // interval for conservative conflict detection.
+        $sql = "SELECT id FROM assessments
+                WHERE school_id = ? AND exam_date = ?
+                  AND LOWER(TRIM(room)) = LOWER(TRIM(?))
+                  AND (
+                    TIME_FORMAT(exam_time, '%H:%i') = ?
+                    OR (exam_time < ? AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?)
+                  )";
+        array_push($params, substr($start, 0, 5), $start, $start);
+    }
+
+    $sql .= " AND (? IS NULL OR id <> ?) LIMIT 1";
+    $params[] = $excludeAssessmentId;
+    $params[] = $excludeAssessmentId;
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return (bool)$stmt->fetchColumn();
+}
+
+function hasExamInvigilatorConflict(
+    PDO $pdo,
+    int $schoolId,
+    int $invigilatorUserId,
+    string $examDate,
+    string $examTime,
+    string $examEndTime,
+    ?int $excludeAssessmentId = null
+): bool {
+    if ($schoolId <= 0 || $invigilatorUserId <= 0
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $examDate)
+        || !checkdate((int)substr($examDate, 5, 2), (int)substr($examDate, 8, 2), (int)substr($examDate, 0, 4))
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examTime)
+        || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $examEndTime)) {
+        return false;
+    }
+
+    $start = substr($examTime, 0, 8);
+    $end = substr($examEndTime, 0, 8);
+    if (strlen($start) === 5) $start .= ':00';
+    if (strlen($end) === 5) $end .= ':00';
+    if ($end <= $start) return false;
+
+    $stmt = $pdo->prepare(
+        "SELECT id FROM assessments
+         WHERE school_id = ? AND exam_date = ? AND invigilator_user_id = ?
+           AND exam_time < ?
+           AND COALESCE(exam_end_time, ADDTIME(exam_time, '01:00:00')) > ?
+           AND (? IS NULL OR id <> ?)
+         LIMIT 1"
+    );
+    $stmt->execute([
+        $schoolId, $examDate, $invigilatorUserId,
+        $end, $start,
+        $excludeAssessmentId, $excludeAssessmentId,
+    ]);
+    return (bool)$stmt->fetchColumn();
+}
+
+function isValidExamInvigilator(PDO $pdo, int $schoolId, int $userId): bool
+{
+    if ($schoolId <= 0 || $userId <= 0) return false;
+    $stmt = $pdo->prepare(
+        "SELECT 1 FROM users
+         WHERE id = ? AND school_id = ? AND role = 'teacher' AND is_active = 1
+         LIMIT 1"
+    );
+    $stmt->execute([$userId, $schoolId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Serialize concurrent exam bookings for the same room and/or invigilator.
+ * All lock names are globally sorted so requests cannot deadlock by taking
+ * room and teacher locks in opposite order.
+ *
+ * @return array|false Acquired MySQL advisory-lock names, or false on timeout.
+ */
+function acquireExamScheduleLocks(
+    PDO $pdo,
+    int $schoolId,
+    string $examDate,
+    string $room,
+    ?int $invigilatorUserId = null,
+    int $timeoutSeconds = 5
+) {
+    if ($schoolId <= 0 || $examDate === '') return false;
+
+    $lockNames = [];
+    if (trim($room) !== '') {
+        $lockNames[] = 'academics_exam_room_' . substr(
+            hash('sha256', $schoolId . '|' . $examDate . '|' . mb_strtolower(trim($room))),
+            0,
+            40
+        );
+    }
+    if (($invigilatorUserId ?? 0) > 0) {
+        $lockNames[] = 'academics_exam_inv_' . substr(
+            hash('sha256', $schoolId . '|' . $examDate . '|' . (int)$invigilatorUserId),
+            0,
+            40
+        );
+    }
+    if (!$lockNames) return false;
+
+    sort($lockNames, SORT_STRING);
+    $acquired = [];
+    $stmt = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    foreach ($lockNames as $name) {
+        $stmt->execute([$name, max(0, min(30, $timeoutSeconds))]);
+        if ((int)$stmt->fetchColumn() !== 1) {
+            releaseExamScheduleLocks($pdo, $acquired);
+            return false;
+        }
+        $acquired[] = $name;
+    }
+    return $acquired;
+}
+
+/** Release the advisory locks returned by acquireExamScheduleLocks(). */
+function releaseExamScheduleLocks(PDO $pdo, array $lockNames): void
+{
+    if (!$lockNames) return;
+    $stmt = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+    foreach (array_reverse($lockNames) as $name) {
+        try {
+            $stmt->execute([$name]);
+            $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('Exam schedule lock release failed: ' . $e->getMessage());
+        }
+    }
+}
+
 function getAssessmentsByCourse(PDO $pdo, int $schoolId, int $courseId): array
 {
-    $stmt = $pdo->prepare("SELECT a.*, u.full_name AS creator_name FROM assessments a LEFT JOIN users u ON u.id = a.created_by WHERE a.school_id = ? AND a.course_id = ? ORDER BY a.due_date IS NULL, a.due_date ASC, a.id ASC");
+    $stmt = $pdo->prepare("SELECT a.*, u.full_name AS creator_name FROM assessments a LEFT JOIN users u ON u.id = a.created_by AND u.school_id = a.school_id WHERE a.school_id = ? AND a.course_id = ? ORDER BY a.due_date IS NULL, a.due_date ASC, a.id ASC");
     $stmt->execute([$schoolId, $courseId]);
     return $stmt->fetchAll();
 }
 
+function teacherCanAccessCourse(PDO $pdo, int $schoolId, int $teacherUserId, int $courseId): bool
+{
+    if ($schoolId <= 0 || $teacherUserId <= 0 || $courseId <= 0) {
+        return false;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT 1
+         FROM courses c
+         WHERE c.id = ? AND c.school_id = ?
+           AND (
+                c.instructor_id = ?
+                OR EXISTS (
+                    SELECT 1
+                    FROM teacher_assignments ta
+                    WHERE ta.school_id = c.school_id
+                      AND ta.teacher_user_id = ?
+                      AND ta.subject_id = c.id
+                      AND ta.status = 'active'
+                      AND ta.valid_from <= CURDATE()
+                      AND (ta.valid_to IS NULL OR ta.valid_to >= CURDATE())
+                )
+           )
+         LIMIT 1"
+    );
+    $stmt->execute([$courseId, $schoolId, $teacherUserId, $teacherUserId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Return active students enrolled in a course, including class-based students
+ * whose legacy course_id is NULL but whose class has this subject assigned.
+ * When a teacher ID is supplied, only that teacher's assigned course/classes
+ * are included.
+ */
+function getCourseEnrolledStudents(PDO $pdo, int $schoolId, int $courseId, ?int $teacherUserId = null): array
+{
+    $sql = "SELECT DISTINCT st.id, st.full_name, st.student_number
+            FROM students st
+            JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
+            JOIN courses c ON c.id = ? AND c.school_id = e.school_id
+            WHERE st.school_id = ? AND e.school_id = ? AND e.status = 'Enrolled'
+              AND (
+                    e.course_id = ?
+                    OR (
+                        e.course_id IS NULL
+                        AND e.class_id IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1 FROM teacher_assignments subject_map
+                            WHERE subject_map.school_id = e.school_id
+                              AND subject_map.class_id = e.class_id
+                              AND subject_map.subject_id = c.id
+                              AND subject_map.status = 'active'
+                              AND subject_map.valid_from <= CURDATE()
+                              AND (subject_map.valid_to IS NULL OR subject_map.valid_to >= CURDATE())
+                        )
+                    )
+              )";
+
+    $params = [$courseId, $schoolId, $schoolId, $courseId];
+    if ($teacherUserId !== null && $teacherUserId > 0) {
+        $sql .= " AND (
+            c.instructor_id = ?
+            OR (
+                e.class_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM teacher_assignments teacher_scope
+                    WHERE teacher_scope.school_id = e.school_id
+                      AND teacher_scope.teacher_user_id = ?
+                      AND teacher_scope.class_id = e.class_id
+                      AND (teacher_scope.subject_id = c.id OR teacher_scope.subject_id IS NULL)
+                      AND teacher_scope.status = 'active'
+                      AND teacher_scope.valid_from <= CURDATE()
+                      AND (teacher_scope.valid_to IS NULL OR teacher_scope.valid_to >= CURDATE())
+                )
+            )
+        )";
+        $params[] = $teacherUserId;
+        $params[] = $teacherUserId;
+    }
+
+    $sql .= " ORDER BY st.full_name ASC";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, ?float $marks, ?string $remarks, ?int $gradedBy): bool
 {
-    // H4: validate the mark against the assessment's max and confirm the
-    // student is actually enrolled in the assessment's course.
     $aStmt = $pdo->prepare("SELECT a.max_marks, a.course_id FROM assessments a WHERE a.id = ? AND a.school_id = ?");
     $aStmt->execute([$assessmentId, $schoolId]);
     $assessment = $aStmt->fetch(PDO::FETCH_ASSOC);
@@ -663,13 +979,23 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
         return false;
     }
 
-    $enrStmt = $pdo->prepare("SELECT st.id FROM students st
-        JOIN enrollments e ON e.student_id = st.id AND e.school_id = st.school_id
-        JOIN courses c ON c.id = e.course_id AND c.school_id = e.school_id
-        WHERE st.id = ? AND st.school_id = ? AND e.school_id = ?
-          AND e.course_id = ? AND e.status = 'Enrolled' LIMIT 1");
-    $enrStmt->execute([$studentId, $schoolId, $schoolId, (int)$assessment['course_id']]);
-    if (!$enrStmt->fetchColumn()) {
+    $gradedBy = $gradedBy !== null ? (int)$gradedBy : 0;
+    if ($gradedBy > 0) {
+        $roleStmt = $pdo->prepare("SELECT role FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $roleStmt->execute([$gradedBy, $schoolId]);
+        $graderRole = (string)$roleStmt->fetchColumn();
+        if ($graderRole === 'teacher' && !teacherCanAccessCourse($pdo, $schoolId, $gradedBy, (int)$assessment['course_id'])) {
+            return false;
+        }
+    }
+
+    $teacherUserId = null;
+    if ($gradedBy > 0 && isset($graderRole) && $graderRole === 'teacher') {
+        $teacherUserId = $gradedBy;
+    }
+    $eligibleStudents = getCourseEnrolledStudents($pdo, $schoolId, (int)$assessment['course_id'], $teacherUserId);
+    $eligibleIds = array_map('intval', array_column($eligibleStudents, 'id'));
+    if (!in_array($studentId, $eligibleIds, true)) {
         return false;
     }
 
@@ -681,18 +1007,19 @@ function recordMark(PDO $pdo, int $schoolId, int $assessmentId, int $studentId, 
         return false;
     }
 
-    $stmt = $pdo->prepare("INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, remarks, graded_by, graded_at)
-        VALUES (?,?,?,?,?,?,NOW())
-        ON DUPLICATE KEY UPDATE marks_obtained=VALUES(marks_obtained), remarks=VALUES(remarks), graded_by=VALUES(graded_by), graded_at=NOW(), updated_at=NOW()");
-    return $stmt->execute([$schoolId, $assessmentId, $studentId, $marks, $remarks, $gradedBy]);
+    $stmt = $pdo->prepare(
+        "INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, remarks, graded_by, graded_at)
+         VALUES (?,?,?,?,?,?,NOW())
+         ON DUPLICATE KEY UPDATE marks_obtained=VALUES(marks_obtained), remarks=VALUES(remarks),
+             graded_by=VALUES(graded_by), graded_at=NOW(), updated_at=NOW()"
+    );
+    return $stmt->execute([$schoolId, $assessmentId, $studentId, $marks, $remarks, $gradedBy > 0 ? $gradedBy : null]);
 }
 
-function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId): array
+function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId, ?int $teacherUserId = null): array
 {
     $assessments = getAssessmentsByCourse($pdo, $schoolId, $courseId);
-    $stmt = $pdo->prepare("SELECT st.id, st.full_name, st.student_number FROM students st JOIN enrollments e ON e.student_id = st.id WHERE e.course_id = ? AND e.status = 'Enrolled' AND st.school_id = ? AND e.school_id = ? ORDER BY st.full_name ASC");
-    $stmt->execute([$courseId, $schoolId, $schoolId]);
-    $students = $stmt->fetchAll();
+    $students = getCourseEnrolledStudents($pdo, $schoolId, $courseId, $teacherUserId);
     $marks = [];
     if ($assessments) {
         $ids = implode(',', array_map('intval', array_column($assessments, 'id')));
@@ -705,13 +1032,98 @@ function getCourseGradebook(PDO $pdo, int $schoolId, int $courseId): array
     return ['assessments' => $assessments, 'students' => $students, 'marks' => $marks];
 }
 
-function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId): array
+function getDefaultGradeScale(): array
 {
-    $stmt = $pdo->prepare("SELECT a.title, a.assessment_type, a.max_marks, a.weight, a.due_date, c.course_name, c.course_code, sm.marks_obtained, sm.remarks
+    return [
+        ['min_percent' => 80, 'max_percent' => 100, 'letter_grade' => 'A', 'grade_point' => 4.0, 'remark' => 'Excellent'],
+        ['min_percent' => 70, 'max_percent' => 79.99, 'letter_grade' => 'B', 'grade_point' => 3.0, 'remark' => 'Good'],
+        ['min_percent' => 60, 'max_percent' => 69.99, 'letter_grade' => 'C', 'grade_point' => 2.0, 'remark' => 'Satisfactory'],
+        ['min_percent' => 50, 'max_percent' => 59.99, 'letter_grade' => 'D', 'grade_point' => 1.0, 'remark' => 'Pass'],
+        ['min_percent' => 0,  'max_percent' => 49.99, 'letter_grade' => 'F', 'grade_point' => 0.0, 'remark' => 'Fail'],
+    ];
+}
+
+function getGradeScale(PDO $pdo, int $schoolId): array
+{
+    try {
+        $stmt = $pdo->prepare("SELECT min_percent, max_percent, letter_grade, grade_point, remark FROM grade_scales WHERE school_id = ? ORDER BY min_percent DESC, sort_order ASC, id ASC");
+        $stmt->execute([$schoolId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        $rows = [];
+    }
+    if (empty($rows)) {
+        return getDefaultGradeScale();
+    }
+    return array_map(static function ($r) {
+        return [
+            'min_percent' => (float)$r['min_percent'],
+            'max_percent' => (float)$r['max_percent'],
+            'letter_grade' => (string)$r['letter_grade'],
+            'grade_point' => $r['grade_point'] !== null ? (float)$r['grade_point'] : null,
+            'remark' => (string)($r['remark'] ?? ''),
+        ];
+    }, $rows);
+}
+
+function calculateLetterGrade(float $percent, array $scale): array
+{
+    foreach ($scale as $row) {
+        if ($percent >= (float)$row['min_percent'] && $percent <= (float)$row['max_percent']) {
+            return $row;
+        }
+    }
+    // fallback
+    $last = end($scale);
+    return is_array($last) ? $last : ['letter_grade' => 'F', 'grade_point' => 0.0, 'remark' => 'Fail', 'min_percent' => 0, 'max_percent' => 0];
+}
+
+function saveGradeScaleRow(PDO $pdo, int $schoolId, array $row, ?int $id = null): int
+{
+    $min = (float)($row['min_percent'] ?? -1);
+    $max = (float)($row['max_percent'] ?? -1);
+    $letter = trim((string)($row['letter_grade'] ?? ''));
+    $remark = trim((string)($row['remark'] ?? ''));
+    $gp = $row['grade_point'] !== '' && $row['grade_point'] !== null ? (float)$row['grade_point'] : null;
+    $sort = (int)($row['sort_order'] ?? 0);
+    if ($letter === '' || $min < 0 || $max > 100 || $min > $max) {
+        throw new InvalidArgumentException('Invalid grade scale row.');
+    }
+    if ($id) {
+        $stmt = $pdo->prepare("UPDATE grade_scales SET min_percent=?, max_percent=?, letter_grade=?, grade_point=?, remark=?, sort_order=? WHERE id=? AND school_id=?");
+        $stmt->execute([$min, $max, $letter, $gp, $remark !== '' ? $remark : null, $sort, $id, $schoolId]);
+        return $id;
+    }
+    $stmt = $pdo->prepare("INSERT INTO grade_scales (school_id, min_percent, max_percent, letter_grade, grade_point, remark, sort_order) VALUES (?,?,?,?,?,?,?)");
+    $stmt->execute([$schoolId, $min, $max, $letter, $gp, $remark !== '' ? $remark : null, $sort]);
+    return (int)$pdo->lastInsertId();
+}
+
+function deleteGradeScaleRow(PDO $pdo, int $schoolId, int $id): void
+{
+    $stmt = $pdo->prepare("DELETE FROM grade_scales WHERE id = ? AND school_id = ?");
+    $stmt->execute([$id, $schoolId]);
+}
+
+function setAssessmentPublished(PDO $pdo, int $schoolId, int $assessmentId, bool $published, ?int $actorId = null): bool
+{
+    $stmt = $pdo->prepare("UPDATE assessments SET is_published = ?, published_at = " . ($published ? "NOW()" : "NULL") . ", updated_at = NOW() WHERE id = ? AND school_id = ?");
+    $stmt->execute([$published ? 1 : 0, $assessmentId, $schoolId]);
+    $ok = $stmt->rowCount() >= 0;
+    if ($ok) {
+        logActivity($pdo, (int)($actorId ?? ($_SESSION['user_id'] ?? 0)), $published ? 'publish_result' : 'unpublish_result', 'assessment', $assessmentId, ($published ? 'Published' : 'Unpublished') . " assessment #$assessmentId");
+    }
+    return $ok;
+}
+
+function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId, bool $publishedOnly = false): array
+{
+    $publishedSql = $publishedOnly ? " AND a.is_published = 1" : "";
+    $stmt = $pdo->prepare("SELECT a.title, a.assessment_type, a.max_marks, a.weight, a.due_date, a.is_published, c.course_name, c.course_code, sm.marks_obtained, sm.remarks
         FROM student_marks sm
-        JOIN assessments a ON a.id = sm.assessment_id
-        JOIN courses c ON c.id = a.course_id
-        WHERE sm.student_id = ? AND sm.school_id = ?
+        JOIN assessments a ON a.id = sm.assessment_id AND a.school_id = sm.school_id
+        JOIN courses c ON c.id = a.course_id AND c.school_id = a.school_id
+        WHERE sm.student_id = ? AND sm.school_id = ?{$publishedSql}
         ORDER BY c.course_name, a.due_date");
     $stmt->execute([$studentId, $schoolId]);
     $rows = $stmt->fetchAll();
@@ -724,7 +1136,9 @@ function getStudentGradeSummary(PDO $pdo, int $schoolId, int $studentId): array
         $totalWeight += $w;
     }
     $avg = $totalWeight > 0 ? round($totalWeighted / $totalWeight, 1) : 0;
-    return ['rows' => $rows, 'average' => $avg];
+    $scale = getGradeScale($pdo, $schoolId);
+    $grade = calculateLetterGrade((float)$avg, $scale);
+    return ['rows' => $rows, 'average' => $avg, 'grade' => $grade, 'scale' => $scale];
 }
 
 /* =========================================================================
@@ -818,8 +1232,13 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
         }
 
         $invAmount = (float)$invoice['amount'];
-        $paidStmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = ? AND school_id = ?");
-        $paidStmt->execute([$invoiceId, $schoolId]);
+        $paidStmt = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $paidStmt->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
         $alreadyPaid = (float)$paidStmt->fetchColumn();
         $outstanding = round($invAmount - $alreadyPaid, 2);
         if ($outstanding <= 0 || $amount > $outstanding + 0.005) {
@@ -830,8 +1249,13 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
         $ins = $pdo->prepare("INSERT INTO payments (school_id, invoice_id, amount, payment_date, method, reference, received_by, notes) VALUES (?,?,?,?,?,?,?,?)");
         $ins->execute([$schoolId, $invoiceId, $amount, $date, $method, $reference, $receivedBy, $notes]);
 
-        $paidStmt2 = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = ? AND school_id = ?");
-        $paidStmt2->execute([$invoiceId, $schoolId]);
+        $paidStmt2 = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $paidStmt2->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
         $totalPaid = (float)$paidStmt2->fetchColumn();
         if ($totalPaid >= $invAmount - 0.005) {
             $pdo->prepare("UPDATE invoices SET status='paid', paid_at=NOW(), payment_method=?, transaction_ref=? WHERE id=? AND school_id=?")
@@ -849,13 +1273,265 @@ function recordPayment(PDO $pdo, int $schoolId, int $invoiceId, float $amount, s
     }
 }
 
+
+function getPaymentRefundTotal(PDO $pdo, int $schoolId, int $paymentId): float
+{
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(amount), 0)
+         FROM payment_refunds WHERE school_id = ? AND payment_id = ?"
+    );
+    $stmt->execute([$schoolId, $paymentId]);
+    return (float)$stmt->fetchColumn();
+}
+
+function getInvoiceRefunds(PDO $pdo, int $schoolId, int $invoiceId): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT r.*, u.full_name AS processed_by_name
+         FROM payment_refunds r
+         LEFT JOIN users u ON u.id = r.processed_by AND u.school_id = r.school_id
+         WHERE r.school_id = ? AND r.invoice_id = ?
+         ORDER BY r.refund_date DESC, r.id DESC"
+    );
+    $stmt->execute([$schoolId, $invoiceId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Refund a payment safely.
+ *
+ * The invoice row is locked first (the same lock order as recordPayment),
+ * then the original payment. requestKey makes browser retries idempotent.
+ */
+function recordRefund(
+    PDO $pdo,
+    int $schoolId,
+    int $paymentId,
+    float $amount,
+    string $refundDate,
+    ?string $method,
+    string $reason,
+    ?int $processedBy,
+    string $requestKey
+): bool {
+    $method = $method === null ? null : strtolower(trim($method));
+    $methodAliases = ['bank transfer' => 'bank', 'bank_transfer' => 'bank', 'credit card' => 'card'];
+    if ($method !== null) $method = $methodAliases[$method] ?? $method;
+
+    $validMethods = ['cash', 'bank', 'card', 'online', 'cheque'];
+    $reason = trim($reason);
+    if ($schoolId <= 0 || $paymentId <= 0
+        || $amount <= 0 || abs($amount - round($amount, 2)) > 0.00001
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $refundDate)
+        || !checkdate((int)substr($refundDate, 5, 2), (int)substr($refundDate, 8, 2), (int)substr($refundDate, 0, 4))
+        || !isOnOrBeforeToday($refundDate)
+        || ($method !== null && !in_array($method, $validMethods, true))
+        || $reason === '' || mb_strlen($reason) > 500
+        || !preg_match('/^[a-f0-9]{64}$/', $requestKey)) {
+        return false;
+    }
+
+    // Enforce the caller boundary in the shared helper too: a request must not
+    // be attributed to a teacher, inactive account, or administrator from
+    // another tenant. Platform super-admins may act on a tenant explicitly.
+    if ($processedBy !== null) {
+        if ($processedBy <= 0) {
+            return false;
+        }
+        $actorStmt = $pdo->prepare(
+            "SELECT 1 FROM users
+             WHERE id = ? AND is_active = 1
+               AND role IN ('super_admin', 'school_admin', 'admin')
+               AND (school_id = ? OR role = 'super_admin')
+             LIMIT 1"
+        );
+        $actorStmt->execute([$processedBy, $schoolId]);
+        if (!$actorStmt->fetchColumn()) {
+            return false;
+        }
+    }
+
+    $matchesExisting = static function (array $row) use ($paymentId, $amount, $refundDate, $method, $reason): bool {
+        return (int)$row['payment_id'] === $paymentId
+            && abs((float)$row['amount'] - $amount) < 0.005
+            && (string)$row['refund_date'] === $refundDate
+            && (string)($row['method'] ?? '') === (string)($method ?? '')
+            && (string)$row['reason'] === $reason;
+    };
+
+    $existingStmt = $pdo->prepare(
+        "SELECT payment_id, amount, refund_date, method, reason
+         FROM payment_refunds WHERE school_id = ? AND request_key = ? LIMIT 1"
+    );
+    $existingStmt->execute([$schoolId, $requestKey]);
+    $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+    if ($existing) {
+        return $matchesExisting($existing);
+    }
+
+    $lookup = $pdo->prepare("SELECT invoice_id FROM payments WHERE id = ? AND school_id = ? LIMIT 1");
+    $lookup->execute([$paymentId, $schoolId]);
+    $invoiceId = (int)$lookup->fetchColumn();
+    if ($invoiceId <= 0) {
+        return false;
+    }
+
+    $ownsTransaction = !$pdo->inTransaction();
+    $savepoint = 'record_refund_sp';
+    try {
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        } else {
+            $pdo->exec("SAVEPOINT {$savepoint}");
+        }
+
+        $invoiceStmt = $pdo->prepare(
+            "SELECT amount, due_date, status
+             FROM invoices WHERE id = ? AND school_id = ? LIMIT 1 FOR UPDATE"
+        );
+        $invoiceStmt->execute([$invoiceId, $schoolId]);
+        $invoice = $invoiceStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$invoice || (string)$invoice['status'] === 'cancelled') {
+            throw new RuntimeException('Invoice not refundable.');
+        }
+
+        // Recheck the idempotency key after obtaining the invoice lock. This
+        // closes the race where a duplicate browser retry began before the
+        // first request committed and would otherwise see an exhausted balance.
+        $lockedExistingStmt = $pdo->prepare(
+            "SELECT payment_id, amount, refund_date, method, reason
+             FROM payment_refunds WHERE school_id = ? AND request_key = ? LIMIT 1 FOR UPDATE"
+        );
+        $lockedExistingStmt->execute([$schoolId, $requestKey]);
+        $lockedExisting = $lockedExistingStmt->fetch(PDO::FETCH_ASSOC);
+        if ($lockedExisting) {
+            $sameRequest = $matchesExisting($lockedExisting);
+            if ($ownsTransaction) {
+                $pdo->commit();
+            } else {
+                $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+            }
+            return $sameRequest;
+        }
+
+        $paymentStmt = $pdo->prepare(
+            "SELECT id, amount FROM payments
+             WHERE id = ? AND invoice_id = ? AND school_id = ? LIMIT 1 FOR UPDATE"
+        );
+        $paymentStmt->execute([$paymentId, $invoiceId, $schoolId]);
+        $payment = $paymentStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$payment) {
+            throw new RuntimeException('Payment not found.');
+        }
+
+        $refundTotalStmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(amount), 0)
+             FROM payment_refunds WHERE school_id = ? AND payment_id = ?"
+        );
+        $refundTotalStmt->execute([$schoolId, $paymentId]);
+        $alreadyRefunded = (float)$refundTotalStmt->fetchColumn();
+        $refundable = round((float)$payment['amount'] - $alreadyRefunded, 2);
+        if ($refundable <= 0 || $amount > $refundable + 0.005) {
+            throw new RuntimeException('Refund exceeds the remaining refundable payment amount.');
+        }
+
+        $insert = $pdo->prepare(
+            "INSERT INTO payment_refunds
+                (school_id, invoice_id, payment_id, request_key, amount, refund_date, method, reason, processed_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        $insert->execute([
+            $schoolId,
+            $invoiceId,
+            $paymentId,
+            $requestKey,
+            $amount,
+            $refundDate,
+            $method,
+            $reason,
+            $processedBy,
+        ]);
+
+        $netPaidStmt = $pdo->prepare(
+            "SELECT GREATEST(0,
+                COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ? AND p.school_id = ?), 0)
+                - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.invoice_id = ? AND r.school_id = ?), 0)
+            )"
+        );
+        $netPaidStmt->execute([$invoiceId, $schoolId, $invoiceId, $schoolId]);
+        $netPaid = (float)$netPaidStmt->fetchColumn();
+        $invoiceAmount = (float)$invoice['amount'];
+
+        if ($netPaid >= $invoiceAmount - 0.005) {
+            $pdo->prepare(
+                "UPDATE invoices SET status = 'paid', paid_at = COALESCE(paid_at, NOW())
+                 WHERE id = ? AND school_id = ?"
+            )->execute([$invoiceId, $schoolId]);
+        } else {
+            $newStatus = !empty($invoice['due_date']) && (string)$invoice['due_date'] < date('Y-m-d')
+                ? 'overdue'
+                : 'unpaid';
+            $pdo->prepare(
+                "UPDATE invoices SET status = ?, paid_at = NULL
+                 WHERE id = ? AND school_id = ?"
+            )->execute([$newStatus, $invoiceId, $schoolId]);
+        }
+
+        if ($ownsTransaction) {
+            $pdo->commit();
+        } else {
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+
+        if ($processedBy !== null && $processedBy > 0) {
+            logActivity($pdo, $processedBy, 'refund', 'payment', $paymentId, 'Refunded ' . number_format($amount, 2) . ' against invoice ' . $invoiceId);
+        }
+        return true;
+    } catch (PDOException $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+
+        // A concurrent retry with the same request key may win the unique insert.
+        if ((int)($e->errorInfo[1] ?? 0) === 1062) {
+            $existingStmt->execute([$schoolId, $requestKey]);
+            $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+            return $existing ? $matchesExisting($existing) : false;
+        }
+        error_log('recordRefund failed: ' . $e->getMessage());
+        return false;
+    } catch (RuntimeException $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+        // Expected business-rule rejections (cancelled invoice, exhausted
+        // balance, missing payment) are normal user outcomes, not app errors.
+        return false;
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        } elseif (!$ownsTransaction && $pdo->inTransaction()) {
+            $pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $pdo->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+        error_log('recordRefund failed unexpectedly: ' . $e->getMessage());
+        return false;
+    }
+}
+
 function getInvoices(PDO $pdo, int $schoolId, ?int $studentId = null, ?string $status = null): array
 {
     $where = "i.school_id = ?";
     $params = [$schoolId];
     if ($studentId) { $where .= " AND i.student_id = ?"; $params[] = $studentId; }
     if ($status) { $where .= " AND i.status = ?"; $params[] = $status; }
-    $sql = "SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id WHERE $where ORDER BY i.issued_at DESC";
+    $sql = "SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id AND st.school_id = i.school_id WHERE $where ORDER BY i.issued_at DESC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll();
@@ -889,6 +1565,36 @@ function getStudentFeeSummary(PDO $pdo, int $schoolId, int $studentId): array
     }
     return $out;
 }
+function getInvoicePayments(PDO $pdo, int $schoolId, int $invoiceId): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT p.*, u.full_name AS received_by_name,
+                COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.school_id = p.school_id AND r.payment_id = p.id), 0) AS refunded_amount
+         FROM payments p
+         LEFT JOIN users u ON u.id = p.received_by AND u.school_id = p.school_id
+         WHERE p.school_id = ? AND p.invoice_id = ?
+         ORDER BY p.payment_date DESC, p.id DESC"
+    );
+    $stmt->execute([$schoolId, $invoiceId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getPaymentReceipt(PDO $pdo, int $schoolId, int $paymentId): ?array
+{
+    $stmt = $pdo->prepare("SELECT p.*,
+            COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.school_id = p.school_id AND r.payment_id = p.id), 0) AS refunded_amount,
+            i.invoice_number, i.title AS invoice_title, i.amount AS invoice_amount, i.status AS invoice_status, i.student_id, s.full_name AS student_name, s.student_number, u.full_name AS received_by_name
+        FROM payments p
+        JOIN invoices i ON i.id = p.invoice_id AND i.school_id = p.school_id
+        JOIN students s ON s.id = i.student_id AND s.school_id = i.school_id
+        LEFT JOIN users u ON u.id = p.received_by
+        WHERE p.id = ? AND p.school_id = ?
+        LIMIT 1");
+    $stmt->execute([$paymentId, $schoolId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
+}
+
 function getBasePath() {
     $scriptDir = dirname($_SERVER['SCRIPT_FILENAME']);
     $projectRoot = dirname(__DIR__);
@@ -983,10 +1689,28 @@ function setFlashMessage($type, $message) {
 function logActivity($pdo, $userId, $action, $entityType = null, $entityId = null, $description = null) {
     try {
         $schoolId = isset($_SESSION['school_id']) ? (int)$_SESSION['school_id'] : null;
+        $actorId = is_numeric($userId) && (int)$userId > 0 ? (int)$userId : null;
+
+        // Audit events must never fail because a stale/deleted actor ID violates
+        // the users FK. Preserve the event and school scope, but use a NULL actor
+        // when the supplied user is missing or belongs to another tenant.
+        if ($actorId !== null) {
+            $actorStmt = $pdo->prepare("SELECT id, school_id, role FROM users WHERE id = ? LIMIT 1");
+            $actorStmt->execute([$actorId]);
+            $actor = $actorStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$actor) {
+                $actorId = null;
+            } elseif ($schoolId !== null
+                && (int)($actor['school_id'] ?? 0) !== $schoolId
+                && (string)($actor['role'] ?? '') !== 'super_admin') {
+                $actorId = null;
+            }
+        }
+
         $stmt = $pdo->prepare("INSERT INTO activity_logs (school_id, user_id, action, entity_type, entity_id, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([
             $schoolId,
-            $userId,
+            $actorId,
             $action,
             $entityType,
             $entityId,

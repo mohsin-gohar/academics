@@ -34,9 +34,9 @@ $stmt->execute($params);
 $total = $stmt->fetch()['total'];
 $pagination = getPagination($total, $perPage, $page);
 
-$stmt = $pdo->prepare("SELECT c.*, u.full_name as instructor_name, (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'Enrolled') as enrolled_count 
+$stmt = $pdo->prepare("SELECT c.*, u.full_name as instructor_name, (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.school_id = c.school_id AND e.status = 'Enrolled') as enrolled_count 
     FROM courses c 
-    LEFT JOIN users u ON c.instructor_id = u.id 
+    LEFT JOIN users u ON c.instructor_id = u.id AND u.school_id = c.school_id 
     WHERE $whereClause ORDER BY c.created_at DESC LIMIT ? OFFSET ?");
 $params[] = $perPage;
 $params[] = $offset;

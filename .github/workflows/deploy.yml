@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - repair/test-integrity-20261202
   pull_request:
     branches:
       - main
@@ -52,6 +53,14 @@ jobs:
           until mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent; do
             sleep 1
           done
+      - name: Verify migration dry-run is read-only
+        run: |
+          php database/migrate.php up --dry-run
+          existing_schema_table=$(mysql --host=127.0.0.1 --user=root --password=root --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='edusphere_test' AND TABLE_NAME='schema_migrations'")
+          test "$existing_schema_table" -eq 0
+          APP_ENV=test DB_NAME_TEST=edusphere_dryrun_missing DB_NAME=edusphere_dryrun_missing DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASS=root php database/migrate.php up --dry-run
+          missing_database=$(mysql --host=127.0.0.1 --user=root --password=root --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='edusphere_dryrun_missing'")
+          test "$missing_database" -eq 0
       - name: Run migrations
         run: php database/migrate.php up
       - name: Verify upgrade from the legacy single-school schema
@@ -94,11 +103,13 @@ jobs:
           migrated_rows=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names -e "SELECT (SELECT COUNT(*) FROM edusphere.users u JOIN edusphere.schools s ON s.id=u.school_id WHERE u.email='legacy.teacher@example.test') + (SELECT COUNT(*) FROM edusphere.students st JOIN edusphere.schools s ON s.id=st.school_id WHERE st.email='legacy.student@example.test') + (SELECT COUNT(*) FROM edusphere.courses c JOIN edusphere.schools s ON s.id=c.school_id WHERE c.course_code='LEGACY-101') + (SELECT COUNT(*) FROM edusphere.tasks t JOIN edusphere.schools s ON s.id=t.school_id WHERE t.title='Legacy Task') + (SELECT COUNT(*) FROM edusphere.enrollments e JOIN edusphere.schools s ON s.id=e.school_id)")
           test "$migrated_rows" -ge 5
       - name: PHP syntax check
-        run: find . -type f -name '*.php' -not -path './storage/cache/*' -exec php -l {} \;
+        run: find . -type f -name '*.php' -not -path './storage/cache/*' -print0 | xargs -0 -r -n1 php -l
       - name: Run automated tests
         run: php tests/run_tests.php
       - name: Payment concurrency across two processes
         run: php tests/concurrency_payment_test.php
+      - name: Refund concurrency across two processes
+        run: php tests/concurrency_refund_test.php
       - name: Start PHP web server for portal smoke tests
         run: |
           php -S 127.0.0.1:8090 > /tmp/academics-php-server.log 2>&1 &

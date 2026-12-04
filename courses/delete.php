@@ -45,7 +45,7 @@ try {
     }
 
     // Keep tasks but remove their optional reference to this course.
-    $pdo->prepare("UPDATE tasks SET course_id = NULL WHERE course_id = ?")->execute([$id]);
+    $pdo->prepare("UPDATE tasks SET course_id = NULL WHERE course_id = ? AND school_id = ?")->execute([$id, (int)$course['school_id']]);
     $pdo->prepare("DELETE FROM courses WHERE id = ? AND school_id <=> ?")->execute([$id, $course['school_id']]);
     $pdo->commit();
 

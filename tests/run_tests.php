@@ -9,6 +9,7 @@ ini_set('display_errors', '1');
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/academic.php';
 startSecureSession();
 require_once __DIR__ . '/../config/db.php';
 
@@ -26,6 +27,10 @@ require_once __DIR__ . '/SaasTest.php';
 require_once __DIR__ . '/TenantIsolationTest.php';
 require_once __DIR__ . '/ExpandedTenantIsolationTest.php';
 require_once __DIR__ . '/HardeningTest.php';
+require_once __DIR__ . '/AcademicTest.php';
+require_once __DIR__ . '/AdmissionsTest.php';
+require_once __DIR__ . '/GradebookPhase5Test.php';
+require_once __DIR__ . '/PaymentRefundTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -57,6 +62,10 @@ $suites = [
     'Multi-school tenant isolation' => new TenantIsolationTest($pdo),
     'Expanded Tenant Isolation (11 Sensitive Modules)' => new ExpandedTenantIsolationTest($pdo),
     'Production hardening regressions' => new HardeningTest($pdo),
+    'Academic Foundation (years, terms, classes, enrollments, promotions)' => new AcademicTest($pdo),
+    'Admissions & Student Lifecycle (Phase 4)' => new AdmissionsTest($pdo),
+    'Exams & Gradebook (Phase 5)' => new GradebookPhase5Test($pdo),
+    'Payment Refunds (Phase 6)' => new PaymentRefundTest($pdo),
 ];
 
 $totalTests = 0;
