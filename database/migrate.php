@@ -174,10 +174,30 @@ function apply_migration(PDO $pdo, string $version, string $sql): bool
                     // no-op so fresh legacy upgrades can complete without editing
                     // already-applied migration checksums.
                     $msg = $e->getMessage();
-                    $isMissingIndex = strpos($msg, '1091') !== false || stripos($msg, "Can't DROP") !== false;
-                    $isDropIndex = preg_match('/^\s*ALTER\s+TABLE\s+.+\s+DROP\s+INDEX\s+/i', $stmt) === 1;
-                    if ($isMissingIndex && $isDropIndex) {
-                        echo "[compat: missing index ignored] ";
+                    $mysqlErrorCode = (int)($e->errorInfo[1] ?? 0);
+
+                    // split_sql_statements intentionally keeps leading SQL comments.
+                    // Compare the normalized statement exactly so unrelated DDL errors
+                    // are never swallowed by this legacy compatibility exception.
+                    $normalizedStatement = trim($stmt);
+                    do {
+                        $before = $normalizedStatement;
+                        $normalizedStatement = preg_replace(
+                            '/^\s*(?:--[^\r\n]*(?:\r?\n|$)|\#[^\r\n]*(?:\r?\n|$)|\/\*.*?\*\/)\s*/s',
+                            '',
+                            $normalizedStatement
+                        );
+                    } while ($normalizedStatement !== $before);
+                    $normalizedStatement = preg_replace('/\s+/', ' ', trim($normalizedStatement));
+
+                    $isSpecificLegacyIndexDrop = preg_match(
+                        '/^ALTER\s+TABLE\s+`?enrollments`?\s+DROP\s+INDEX\s+`?uq_enrollment`?$/i',
+                        $normalizedStatement
+                    ) === 1;
+                    $isMissingIndex = $mysqlErrorCode === 1091 || strpos($msg, '1091') !== false;
+
+                    if ($isMissingIndex && $isSpecificLegacyIndexDrop) {
+                        echo "[compat: legacy uq_enrollment index already absent; ignored] ";
                         continue;
                     }
                     throw $e;
