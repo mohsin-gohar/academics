@@ -9,10 +9,10 @@ require_once __DIR__ . '/../includes/tenant.php';
 startSecureSession();
 require_once __DIR__ . '/../config/db.php';
 requireAuth();
-// C4 + H6: the teachers directory is internal — require staff and validate the
-// live session; never widen with `OR school_id IS NULL`.
+// C4 + H6: the teachers directory is internal — require school management
+// and validate the live session; never widen with `OR school_id IS NULL`.
 enforceSession($pdo);
-requireStaff();
+requireSchoolManagement();
 
 $schoolId = currentSchoolId();
 if (!$schoolId) { header('Location: ../dashboard.php'); exit; }

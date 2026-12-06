@@ -108,11 +108,6 @@ function isStudent() {
     return hasRole('student');
 }
 
-// Check if user is staff (admin or teacher)
-function isStaff() {
-    return isAdmin() || hasRole('teacher');
-}
-
 // Check if user is super admin
 function isSuperAdmin() {
     return hasRole('super_admin');
@@ -911,16 +906,6 @@ function requireAuth() {
 function requireRole($role) {
     requireAuth();
     if (!hasRole($role)) {
-        http_response_code(403);
-        header('Location: ' . getBasePath() . 'errors/403.php');
-        exit;
-    }
-}
-
-// Require staff (admin or teacher)
-function requireStaff() {
-    requireAuth();
-    if (!isStaff()) {
         http_response_code(403);
         header('Location: ' . getBasePath() . 'errors/403.php');
         exit;

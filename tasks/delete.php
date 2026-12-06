@@ -3,7 +3,7 @@ require_once '../includes/functions.php';
 require_once '../includes/tenant.php';
 require_once '../config/db.php';
 requireAuth();
-requireStaff();
+requireAdmin();
 requirePost();
 
 $user_id = $_SESSION['user_id'];

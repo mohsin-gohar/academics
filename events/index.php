@@ -8,7 +8,7 @@ require_once '../includes/header.php';
 requireAuth();
 
 $typeFilter = trim($_GET['type'] ?? '');
-$isStaff = isStaff();
+$canManage = isAdmin();
 
 $where = ["status != 'Cancelled'"];
 $params = [];
@@ -61,7 +61,7 @@ $meetingCount = $countFor("AND event_type = 'Meeting'");
         <a href="../public_events.php" target="_blank" class="btn btn-outline-info btn-sm">
             <i class="fas fa-globe me-1"></i> Public Calendar View
         </a>
-        <?php if ($isStaff): ?>
+        <?php if (isAdmin()): ?>
         <a href="create.php" class="btn btn-primary btn-sm">
             <i class="fas fa-plus me-1"></i> Add Event / Holiday
         </a>
@@ -94,7 +94,7 @@ $meetingCount = $countFor("AND event_type = 'Meeting'");
             <i class="fas fa-calendar-times fa-3x text-muted mb-3 opacity-50"></i>
             <h5 class="text-dark">No Events Found</h5>
             <p class="text-muted small mb-3">There are no school events matching the selected category.</p>
-            <?php if ($isStaff): ?>
+            <?php if (isAdmin()): ?>
                 <a href="create.php" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i> Add First Event</a>
             <?php endif; ?>
         </div>
@@ -154,7 +154,7 @@ $meetingCount = $countFor("AND event_type = 'Meeting'");
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($isStaff): ?>
+                    <?php if (isAdmin()): ?>
                     <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
                         <small class="text-muted">By: <?php echo e($ev['author_name'] ?: 'Staff'); ?></small>
                         <div class="d-flex gap-1">

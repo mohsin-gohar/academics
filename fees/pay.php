@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="mb-3">
                 <label class="form-label fw-semibold">Method</label>
                 <select name="method" class="form-select">
-                    <?php foreach (['cash' => 'Cash', 'bank' => 'Bank Transfer', 'card' => 'Card', 'online' => 'Online', 'cheque' => 'Cheque'] as $k => $v): ?>
+                    <?php foreach (['cash' => 'Cash', 'bank' => 'Bank Transfer', 'cheque' => 'Cheque'] as $k => $v): ?>
                         <option value="<?php echo e($k); ?>" <?php echo $old['method'] === $k ? 'selected' : ''; ?>><?php echo e($v); ?></option>
                     <?php endforeach; ?>
                 </select>

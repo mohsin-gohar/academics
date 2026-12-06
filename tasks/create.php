@@ -2,7 +2,7 @@
 $page_title = 'Create Task';
 require_once '../includes/header.php';
 requireAuth();
-if (!isStaff() && !isStudent()) {
+if (!isAdmin() && !isTeacher() && !isStudent()) {
     header('Location: ../errors/403.php');
     exit;
 }
