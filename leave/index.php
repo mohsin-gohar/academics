@@ -24,7 +24,7 @@ if ($role === 'parent') {
     $where[] = 'EXISTS (
         SELECT 1 FROM parent_student ps
         JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
-        WHERE st.user_id = lr.user_id AND ps.parent_id = ? AND ps.school_id = lr.school_id
+        WHERE st.user_id = lr.user_id AND ps.parent_id = ?
     )';
     $params[] = $userId;
 }
