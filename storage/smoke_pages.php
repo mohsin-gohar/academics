@@ -122,6 +122,21 @@ foreach ([
     'super school detail' => '/super-admin/school.php?id=1',
 ] as $label => $path) page($label, $path, $super);
 
+$superStudents = http($base . '/students/index.php', $super);
+$superSearch = http($base . '/search.php?q=' . rawurlencode('sch002'), $super);
+$superEvents = http($base . '/events/index.php', $super);
+$platformLeak = str_contains($superStudents['body'], 'student@sch002.com')
+    || str_contains($superSearch['body'], 'student@sch002.com')
+    || str_contains($superSearch['body'], 'Second School Student')
+    || str_contains($superEvents['body'], 'Second School Event');
+$platformOk = !$platformLeak
+    && $superStudents['code'] === 200
+    && $superSearch['code'] === 200
+    && $superEvents['code'] === 200;
+if ($platformOk) $pass++; else $fail++;
+$rows[] = ($platformOk ? 'PASS ' : 'FAIL ') . str_pad('super admin operational pages stay inside no school', 42)
+    . ' students=' . $superStudents['code'] . ' search=' . $superSearch['code'] . ' events=' . $superEvents['code'];
+
 $schoolAdmin = login('schooladmin@sch001.com', 'School@123');
 foreach ([
     'school admin dashboard' => '/school-admin/dashboard.php',

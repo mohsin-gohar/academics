@@ -21,7 +21,9 @@ try {
         header('Location: users.php?error=' . urlencode('User not found.'));
         exit;
     }
-    require_record_school($target);
+    if (!isSuperAdmin()) {
+        require_record_school($target);
+    }
 
     $newStatus = (int)$target['is_active'] === 1 ? 0 : 1;
     if ($target['role'] === 'super_admin' && $newStatus === 0) {
@@ -44,7 +46,7 @@ try {
         }
     }
 
-    $update = $pdo->prepare("UPDATE users SET is_active = ?, updated_at = NOW() WHERE id = ?");
+    $update = $pdo->prepare("UPDATE users SET is_active = ?, session_version = session_version + 1, updated_at = NOW() WHERE id = ?");
     $update->execute([$newStatus, $id]);
 
     // Keep student profile visibility aligned with account approval/activation.

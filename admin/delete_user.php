@@ -22,7 +22,9 @@ try {
         header('Location: users.php?error=' . urlencode('User not found.'));
         exit;
     }
-    require_record_school($target);
+    if (!isSuperAdmin()) {
+        require_record_school($target);
+    }
 
     if ($target['role'] === 'super_admin' && (int)$target['is_active'] === 1) {
         $admins = $pdo->query("SELECT id FROM users WHERE role = 'super_admin' AND is_active = 1 FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
@@ -44,6 +46,37 @@ try {
         }
     }
 
+    // Discover every ON DELETE CASCADE reference to users so future modules
+    // cannot silently lose business records when an account is removed.
+    $cascadeRefs = $pdo->prepare(
+        "SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME
+         FROM information_schema.KEY_COLUMN_USAGE kcu
+         JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
+           ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
+          AND rc.TABLE_NAME = kcu.TABLE_NAME
+          AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+         WHERE kcu.REFERENCED_TABLE_SCHEMA = DATABASE()
+           AND kcu.REFERENCED_TABLE_NAME = 'users'
+           AND kcu.REFERENCED_COLUMN_NAME = 'id'
+           AND rc.DELETE_RULE = 'CASCADE'
+           AND kcu.TABLE_NAME NOT IN ('students', 'user_redis_cache', 'notifications', 'push_subscriptions')"
+    );
+    $cascadeRefs->execute();
+    foreach ($cascadeRefs->fetchAll(PDO::FETCH_ASSOC) as $reference) {
+        $table = (string)$reference['TABLE_NAME'];
+        $column = (string)$reference['COLUMN_NAME'];
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+            throw new RuntimeException('Unexpected foreign-key identifier while checking account history.');
+        }
+        $historyStmt = $pdo->prepare("SELECT COUNT(*) FROM `{$table}` WHERE `{$column}` = ?");
+        $historyStmt->execute([$id]);
+        if ((int)$historyStmt->fetchColumn() > 0) {
+            $pdo->rollBack();
+            header('Location: users.php?error=' . urlencode('This account is linked to school records. Deactivate it instead of permanently deleting it.'));
+            exit;
+        }
+    }
+
     $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ? FOR UPDATE");
     $stmt->execute([$id]);
     $student = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -54,7 +87,8 @@ try {
             "SELECT COUNT(*) FROM student_marks WHERE student_id = ?",
             "SELECT COUNT(*) FROM invoices WHERE student_id = ?",
             "SELECT COUNT(*) FROM enrollments WHERE student_id = ?",
-            "SELECT COUNT(*) FROM tasks WHERE student_id = ?"
+            "SELECT COUNT(*) FROM tasks WHERE student_id = ?",
+            "SELECT COUNT(*) FROM parent_student WHERE student_id = ?"
         ] as $historySql) {
             $historyStmt = $pdo->prepare($historySql);
             $historyStmt->execute([$studentId]);
