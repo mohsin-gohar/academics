@@ -91,7 +91,7 @@ $graduatingStudents = $stmt->fetchAll();
 // Get graduation history
 $graduationHistory = [];
 $stmt = $pdo->prepare(
-    "SELECT * FROM graduation_records WHERE school_id = ORDER BY graduation_date DESC LIMIT 10"
+    "SELECT * FROM graduation_records WHERE school_id = ? ORDER BY graduation_date DESC LIMIT 10"
 );
 $stmt->execute([$schoolId]);
 $graduationHistory = $stmt->fetchAll();

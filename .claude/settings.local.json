@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"F:/Xampp/mysql/bin/mysql.exe\" -uroot -h127.0.0.1 -P3307 -e \"show databases;\")",
+      "Bash(php tests/run_tests.php)",
+      "Bash(wc -l includes/*.php config/*.php auth/*.php dashboard.php index.php register.php ajax/*.php)",
+      "Bash(\"F:/Xampp/mysql/bin/mysql.exe\" -uroot -h127.0.0.1 -P3307 edusphere -e \"show tables;\")",
+      "Bash(\"F:/Xampp/mysql/bin/mysql.exe\" -uroot -h127.0.0.1 -P3307 edusphere -e \"select version, applied_at from schema_migrations;\")",
+      "Bash(\"F:/Xampp/mysql/bin/mysql.exe\" -uroot -h127.0.0.1 -P3307 edusphere -e \"select id,school_id,email,role,is_active from users limit 20; select id,school_name,school_code,subdomain,status,plan from schools;\")"
+    ]
+  }
+}

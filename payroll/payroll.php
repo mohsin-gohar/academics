@@ -302,7 +302,6 @@ $employees = $empStmt->fetchAll();
                         <?php if ($canManage): ?>
                         <a href="?section=details&record=<?php echo (int)$r['id']; ?>" class="btn btn-sm btn-outline-primary" title="Details"><i class="fas fa-eye"></i></a>
                         <?php endif; ?>
-                        <?php endforeach; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>

@@ -142,9 +142,9 @@ $results = $stmt->fetchAll();
             <div class="mb-3">
                 <label class="form-label small fw-medium">Marks Obtained</label>
                 <input type="number" name="marks_obtained" class="form-control" min="0" step="1" required>
-                <small class="text-muted">Enter marks obtained (max: <?php echo $r['max_marks'] ?? '—'; ?>)</small>
+                <small class="text-muted">Enter marks obtained (max: <?php echo isset($results[0]['max_marks']) ? $results[0]['max_marks'] : 100; ?>)</small>
             </div>
-            <input type="hidden" name="max_marks" value="<?php echo $r['max_marks'] ?? 100; ?>">
+            <input type="hidden" name="max_marks" value="<?php echo isset($results[0]['max_marks']) ? $results[0]['max_marks'] : 100; ?>">
             <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Update Marks</button>
             <a href="examinations/index.php" class="btn btn-outline-secondary">Cancel</a>
         </form>
