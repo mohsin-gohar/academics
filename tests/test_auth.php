@@ -81,30 +81,30 @@ class TestAuthSuite {
         ];
 
         // 9. Password reset token creation and consumption
-        $resetEmail = 'admin@edusphere.com';
+        $resetEmail = 'auth-reset-' . bin2hex(random_bytes(8)) . '@example.test';
+        $this->pdo->prepare("INSERT INTO users (full_name, email, password, role, is_active) VALUES (?, ?, ?, 'admin', 1)")
+            ->execute(['Password Reset Test User', $resetEmail, hashPassword('Admin@123')]);
+
         $resetToken = createPasswordResetToken($this->pdo, $resetEmail);
         $results[] = [
             'name' => 'createPasswordResetToken generates valid reset token',
-            'pass' => !empty($resetToken)
+            'pass' => is_string($resetToken) && $resetToken !== ''
         ];
 
-        $validatedEmail = validatePasswordResetToken($this->pdo, $resetToken);
+        $validatedEmail = is_string($resetToken) ? validatePasswordResetToken($this->pdo, $resetToken) : null;
         $results[] = [
-            'name' => 'validatePasswordResetToken returns matching email address',
+            'name' => 'validatePasswordResetToken returns matching test account email',
             'pass' => ($validatedEmail === $resetEmail)
         ];
 
-        $consumed = consumePasswordResetToken($this->pdo, $resetToken, 'NewPass@123');
+        $consumed = is_string($resetToken) && consumePasswordResetToken($this->pdo, $resetToken, 'NewPass@123');
         $results[] = [
-            'name' => 'consumePasswordResetToken updates user password successfully',
+            'name' => 'consumePasswordResetToken updates test account password successfully',
             'pass' => $consumed === true
         ];
 
-        // Restore admin password
-        $this->pdo->prepare("UPDATE users SET password = ? WHERE email = ?")->execute([
-            hashPassword('Admin@123'),
-            $resetEmail
-        ]);
+        $this->pdo->prepare("DELETE FROM password_resets WHERE email = ?")->execute([$resetEmail]);
+        $this->pdo->prepare("DELETE FROM users WHERE email = ?")->execute([$resetEmail]);
 
         return $results;
     }

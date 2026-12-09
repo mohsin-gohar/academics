@@ -20,34 +20,33 @@ class AuthTest {
             'pass' => password_verify($plain, $hash) && !password_verify('WrongPassword', $hash)
         ];
 
-        // 2. Demo User Passwords in Database
+        // 2. Authentication fixtures are created explicitly; production demo accounts are not a test prerequisite.
+        $fixtureKey = bin2hex(random_bytes(8));
+        $accounts = [
+            'admin' => ['email' => "auth-admin-$fixtureKey@example.test", 'password' => 'Admin@123', 'name' => 'Test Admin'],
+            'teacher' => ['email' => "auth-teacher-$fixtureKey@example.test", 'password' => 'Teacher@123', 'name' => 'Test Teacher'],
+            'student' => ['email' => "auth-student-$fixtureKey@example.test", 'password' => 'Student@123', 'name' => 'Test Student'],
+        ];
+        $insert = $this->pdo->prepare("INSERT INTO users (full_name, email, password, role, is_active) VALUES (?, ?, ?, ?, 1)");
+        foreach ($accounts as $role => $account) {
+            $insert->execute([$account['name'], $account['email'], password_hash($account['password'], PASSWORD_DEFAULT), $role]);
+        }
+
         $stmt = $this->pdo->prepare("SELECT email, password FROM users WHERE email = ?");
-        $stmt->execute(['admin@edusphere.com']);
-        $admin = $stmt->fetch();
-        $results[] = [
-            'name' => 'Admin demo account authenticates with Admin@123',
-            'pass' => $admin && password_verify('Admin@123', $admin['password'])
-        ];
-
-        $stmt->execute(['teacher@edusphere.com']);
-        $teacher = $stmt->fetch();
-        $results[] = [
-            'name' => 'Teacher demo account authenticates with Teacher@123',
-            'pass' => $teacher && password_verify('Teacher@123', $teacher['password'])
-        ];
-
-        $stmt->execute(['student@edusphere.com']);
-        $student = $stmt->fetch();
-        $results[] = [
-            'name' => 'Student demo account authenticates with Student@123',
-            'pass' => $student && password_verify('Student@123', $student['password'])
-        ];
+        foreach ($accounts as $role => $account) {
+            $stmt->execute([$account['email']]);
+            $user = $stmt->fetch();
+            $results[] = [
+                'name' => ucfirst($role) . ' test fixture authenticates with its password',
+                'pass' => $user && password_verify($account['password'], $user['password'])
+            ];
+        }
 
         // 3. Duplicate Email Rejection
         $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
-        $stmt->execute(['admin@edusphere.com']);
+        $stmt->execute([$accounts['admin']['email']]);
         $results[] = [
-            'name' => 'Existing email recognized for duplicate registration rejection',
+            'name' => 'Existing test email recognized for duplicate registration rejection',
             'pass' => ((int)$stmt->fetchColumn() >= 1)
         ];
 
@@ -79,6 +78,9 @@ class AuthTest {
             'name' => 'validateCsrfToken rejects forged or tampered token',
             'pass' => !validateCsrfToken('forged_token_value_xyz123')
         ];
+
+        $delete = $this->pdo->prepare("DELETE FROM users WHERE email IN (?, ?, ?)");
+        $delete->execute(array_column($accounts, 'email'));
 
         return $results;
     }
