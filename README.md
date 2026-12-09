@@ -319,13 +319,13 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=academics
 DB_USER=academics_app
-DB_PASS=change-me
+DB_PASS=<your-db-password>
 
 MAIL_HOST=smtp.example.com
 MAIL_PORT=587
 MAIL_ENCRYPTION=tls
 MAIL_USERNAME=mailer@your-domain.com
-MAIL_PASSWORD=change-me
+MAIL_PASSWORD=<your-smtp-password>
 MAIL_FROM_ADDRESS=noreply@your-domain.com
 MAIL_FROM_NAME=Academics
 ```

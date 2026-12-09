@@ -15,9 +15,7 @@
         // Each role lands on its own dashboard. Super admins use the dedicated
         // "Platform Overview" item below instead of a second dashboard link.
         $selfPath = str_replace('\\', '/', $_SERVER['PHP_SELF'] ?? '');
-        $dashFile = isParent()
-            ? 'parent/dashboard.php'
-            : (isSchoolAdmin() ? 'school-admin/dashboard.php' : 'dashboard.php');
+        $dashFile = tenant_home_for_role(getUserRole());
         $dashActive = substr($selfPath, -strlen('/' . $dashFile)) === '/' . $dashFile;
         ?>
         <?php if (!isSuperAdmin()): ?>
@@ -71,6 +69,33 @@
 
         <?php $showSchoolNav = !isSuperAdmin() || currentSchoolId() !== null; ?>
         <?php if ($showSchoolNav): ?>
+        <?php
+        // Specialist staff workspaces (server-side permission checks still enforce access).
+        $workspaceLinks = [
+            'principal'         => ['principal/index.php', 'fa-user-tie', 'Oversight & Approvals'],
+            'accountant'        => ['accountant/index.php', 'fa-calculator', 'Finance Desk'],
+            'hr_manager'        => ['hr/index.php', 'fa-users-gear', 'Human Resources'],
+            'librarian'         => ['library/index.php', 'fa-book', 'Library'],
+            'transport_manager' => ['transport/index.php', 'fa-bus', 'Transport'],
+        ];
+        $visibleWorkspaces = [];
+        foreach ($workspaceLinks as $wsRole => [$href, $icon, $label]) {
+            if (hasRole($wsRole) || isSchoolManagement()) {
+                $visibleWorkspaces[] = [$href, $icon, $label];
+            }
+        }
+        ?>
+        <?php if ($visibleWorkspaces): ?>
+        <div class="nav-section mt-2">Workspaces</div>
+        <?php foreach ($visibleWorkspaces as [$href, $icon, $label]): ?>
+        <div class="nav-item">
+            <a href="<?php echo $base . $href; ?>" class="nav-link <?php echo strpos($_SERVER['PHP_SELF'], $href) !== false ? 'active' : ''; ?>">
+                <i class="fas <?php echo $icon; ?>"></i>
+                <span><?php echo e($label); ?></span>
+            </a>
+        </div>
+        <?php endforeach; ?>
+        <?php endif; ?>
         <?php if (isStaff()): ?>
         <div class="nav-item">
             <a href="<?php echo $base; ?>attendance/mark.php" class="nav-link <?php echo strpos($_SERVER['PHP_SELF'], 'attendance/') !== false ? 'active' : ''; ?>">

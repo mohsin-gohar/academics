@@ -74,7 +74,7 @@ To ensure maximum security and prevent direct web access to configuration files,
    DB_HOST=localhost
    DB_PORT=3306
    DB_USER=cpaneluser_academics
-   DB_PASS=Your_Complex_Production_Password_123!
+   DB_PASS=<set-a-strong-unique-password>
    DB_NAME=cpaneluser_academics_db
    DB_NAME_TEST=
 
@@ -82,7 +82,7 @@ To ensure maximum security and prevent direct web access to configuration files,
    MAIL_HOST=smtp.yourdomain.com
    MAIL_PORT=587
    MAIL_USERNAME=support@yourdomain.com
-   MAIL_PASSWORD=Your_SMTP_Password_123!
+   MAIL_PASSWORD=<smtp-app-password>
    MAIL_ENCRYPTION=tls
    MAIL_FROM_ADDRESS=support@yourdomain.com
    MAIL_FROM_NAME="Academics Platform"

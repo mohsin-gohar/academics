@@ -30,7 +30,7 @@ DB_HOST="127.0.0.1"
 DB_PORT="3306"
 DB_NAME="academics_prod"
 DB_USER="academics_dbuser"
-DB_PASS="SECURE_RANDOM_PASSWORD_HERE"
+DB_PASS="<secure-random-password>"
 
 FIXTURE_DB_ALLOWLIST=""
 ```

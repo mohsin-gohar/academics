@@ -68,6 +68,11 @@ function ensureTestFixture(PDO $pdo): void
             [8, 'Second School Admin', 'schooladmin@sch002.com', 'School@123', 'school_admin', 2],
             [9, 'Second School Student', 'student@sch002.com', 'Student@123', 'student', 2],
             [10, 'Test Campus Admin', 'admin@sch001.com', 'Admin@123', 'admin', 1],
+            [11, 'Test Principal', 'principal@sch001.com', 'Principal@123', 'principal', 1],
+            [12, 'Test Accountant', 'accountant@sch001.com', 'Accountant@123', 'accountant', 1],
+            [13, 'Test HR Manager', 'hr@sch001.com', 'HrManager@123', 'hr_manager', 1],
+            [14, 'Test Librarian', 'librarian@sch001.com', 'Librarian@123', 'librarian', 1],
+            [15, 'Test Transport Manager', 'transport@sch001.com', 'Transport@123', 'transport_manager', 1],
         ];
         $userStmt = $pdo->prepare(
             "INSERT INTO users

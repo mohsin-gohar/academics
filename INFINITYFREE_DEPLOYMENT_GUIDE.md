@@ -25,12 +25,12 @@ DB_HOST=your-hosting-mysql-host
 DB_PORT=3306
 DB_NAME=your_database_name
 DB_USER=your_database_user
-DB_PASS=your_database_password
+DB_PASS=<database-password>
 
 MAIL_HOST=smtp.your-email-provider.example
 MAIL_PORT=587
 MAIL_USERNAME=your_smtp_username
-MAIL_PASSWORD=your_smtp_password
+MAIL_PASSWORD=<smtp-password>
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS=no-reply@your-domain.example
 MAIL_FROM_NAME="Academics"

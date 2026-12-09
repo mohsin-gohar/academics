@@ -108,9 +108,47 @@ function isStudent() {
     return hasRole('student');
 }
 
-// Check if user is staff (admin or teacher)
+// Check if user is staff (admin, teacher, or any specialist staff role)
 function isStaff() {
-    return isAdmin() || hasRole('teacher');
+    return isAdmin() || isTeacher() || isPrincipal() || isAccountant()
+        || isHRManager() || isLibrarian() || isTransportManager();
+}
+
+// --- Enterprise specialist roles -------------------------------------------
+function isPrincipal() {
+    return hasRole('principal');
+}
+
+function isAccountant() {
+    return hasRole('accountant');
+}
+
+function isHRManager() {
+    return hasRole('hr_manager');
+}
+
+function isLibrarian() {
+    return hasRole('librarian');
+}
+
+function isTransportManager() {
+    return hasRole('transport_manager');
+}
+
+// True when the signed-in user holds at least one of the given roles.
+function hasAnyRole(array $roles) {
+    $role = getUserRole();
+    return in_array($role, $roles, true);
+}
+
+// Require at least one of the given roles.
+function requireAnyRole(array $roles) {
+    requireAuth();
+    if (!hasAnyRole($roles)) {
+        http_response_code(403);
+        header('Location: ' . getBasePath() . 'errors/403.php');
+        exit;
+    }
 }
 
 // Check if user is super admin
@@ -125,7 +163,7 @@ function isSchoolAdmin() {
 
 // Check if user is super admin or school admin (school-level management)
 function isSchoolManagement() {
-    return isSuperAdmin() || isSchoolAdmin() || isAdmin();
+    return isSuperAdmin() || isSchoolAdmin() || isAdmin() || isPrincipal();
 }
 
 // Require super admin
@@ -1369,7 +1407,7 @@ function enforceSession(?PDO $pdo = null): void
     }
 
     // 2. Role must be one the codebase actually knows about
-    $validRoles = ['super_admin', 'school_admin', 'admin', 'teacher', 'student', 'parent'];
+    $validRoles = ['super_admin', 'school_admin', 'admin', 'principal', 'accountant', 'hr_manager', 'librarian', 'transport_manager', 'teacher', 'student', 'parent'];
     if (!in_array((string)$_SESSION['user_role'], $validRoles, true)) {
         $fail('invalid_role', $isAjax);
     }
@@ -1405,7 +1443,7 @@ function enforceSession(?PDO $pdo = null): void
     }
 
     // School-scoped roles must have a live, non-suspended, non-expired school.
-    $schoolScoped = in_array((string)$user['role'], ['school_admin', 'admin', 'teacher', 'student', 'parent'], true);
+    $schoolScoped = in_array((string)$user['role'], ['school_admin', 'admin', 'principal', 'accountant', 'hr_manager', 'librarian', 'transport_manager', 'teacher', 'student', 'parent'], true);
     if ($schoolScoped) {
         if (empty($user['school_id'])) {
             $fail('school_id_missing', $isAjax);
@@ -1550,6 +1588,88 @@ function consumeUserInvite(PDO $pdo, string $token): bool
     $hash = hash('sha256', $token);
     $stmt = $pdo->prepare("UPDATE user_invites SET used = 1 WHERE token_hash = ?");
     return $stmt->execute([$hash]);
+}
+
+/* =========================================================================
+   Central permission engine (Phase B: role and permission architecture)
+   ========================================================================= */
+
+/**
+ * The canonical permission matrix.
+ *
+ * Permissions are capability strings grouped by domain. The matrix is the
+ * single source of truth for authorization; pages must call can() /
+ * requirePermission() instead of comparing role strings inline.
+ */
+function permission_matrix(): array
+{
+    $all = ['*'];
+    $schoolAll = [
+        'school.manage', 'academic.manage', 'students.manage', 'teachers.manage',
+        'attendance.manage', 'exams.manage', 'grades.enter', 'fees.manage',
+        'payments.record', 'expenses.manage', 'expenses.approve', 'leave.approve',
+        'hr.manage', 'payroll.manage', 'library.manage', 'transport.manage',
+        'reports.view', 'announcements.manage',
+    ];
+    return [
+        'super_admin'       => array_merge($all, ['platform.manage']),
+        'school_admin'      => $schoolAll,
+        'admin'             => $schoolAll,
+        'principal'         => [
+            'academic.manage', 'students.manage', 'teachers.manage',
+            'attendance.manage', 'exams.manage', 'grades.enter',
+            'expenses.approve', 'leave.approve', 'reports.view', 'announcements.manage',
+        ],
+        'accountant'        => [
+            'fees.manage', 'payments.record', 'expenses.manage', 'reports.view',
+        ],
+        'hr_manager'        => [
+            'hr.manage', 'payroll.manage', 'leave.approve', 'teachers.manage', 'reports.view',
+        ],
+        'librarian'         => ['library.manage', 'reports.view'],
+        'transport_manager' => ['transport.manage', 'reports.view'],
+        'teacher'           => ['attendance.manage', 'grades.enter', 'reports.view'],
+        'student'           => [],
+        'parent'            => [],
+    ];
+}
+
+/**
+ * Server-side permission check. Never trusts a role posted by the browser;
+ * the role always comes from the validated session.
+ */
+function can(string $permission): bool
+{
+    $role = getUserRole();
+    $matrix = permission_matrix();
+    $granted = $matrix[$role] ?? [];
+    if (in_array('*', $granted, true)) {
+        return true;
+    }
+    return in_array($permission, $granted, true);
+}
+
+/** Require a capability or respond 403. */
+function requirePermission(string $permission): void
+{
+    requireAuth();
+    if (!can($permission)) {
+        http_response_code(403);
+        header('Location: ' . getBasePath() . 'errors/403.php');
+        exit;
+    }
+}
+
+/** Roles allowed to enter the accountant workspace. */
+function isFinanceRole(): bool
+{
+    return isAccountant() || isSchoolManagement();
+}
+
+/** Roles allowed to enter the HR workspace. */
+function isHrRole(): bool
+{
+    return isHRManager() || isSchoolManagement();
 }
 
 

@@ -176,20 +176,23 @@ class HardeningTest
 
         /* ------------------------------------------------- fixture guards */
         $currentDb = defined('DB_NAME') ? (string)DB_NAME : 'edusphere';
+        // Use the port this test run is actually connected to; MySQL is not
+        // always on 3306 (e.g. a second local instance on 3308).
+        $currentPort = defined('DB_PORT') ? (int)DB_PORT : 3306;
 
-        $productionProbe = $this->runFixtureProbe('production', $currentDb, '127.0.0.1', 3306, $currentDb);
+        $productionProbe = $this->runFixtureProbe('production', $currentDb, '127.0.0.1', $currentPort, $currentDb);
         $add('Fixtures refuse to load when APP_ENV is not test',
             str_starts_with($productionProbe, 'REFUSED:') && str_contains($productionProbe, 'APP_ENV'));
 
-        $foreignDbProbe = $this->runFixtureProbe('test', $currentDb . '_foreign_copy', '127.0.0.1', 3306, $currentDb);
+        $foreignDbProbe = $this->runFixtureProbe('test', $currentDb . '_foreign_copy', '127.0.0.1', $currentPort, $currentDb);
         $add('Fixtures refuse a test run against a non-allowlisted database',
             str_starts_with($foreignDbProbe, 'REFUSED:') && str_contains($foreignDbProbe, 'allowlist'));
 
-        $nonLoopbackProbe = $this->runFixtureProbe('test', $currentDb, '192.168.1.50', 3306, $currentDb);
+        $nonLoopbackProbe = $this->runFixtureProbe('test', $currentDb, '192.168.1.50', $currentPort, $currentDb);
         $add('Fixtures refuse a non-loopback test database host',
             str_starts_with($nonLoopbackProbe, 'REFUSED:') && str_contains($nonLoopbackProbe, 'not loopback'));
 
-        $positiveProbe = $this->runFixtureProbe('test', $currentDb, '127.0.0.1', 3306, $currentDb);
+        $positiveProbe = $this->runFixtureProbe('test', $currentDb, '127.0.0.1', $currentPort, $currentDb);
         $add('Fixtures load from the explicitly allowlisted loopback test database',
             str_starts_with($positiveProbe, 'LOADED'));
 

@@ -78,7 +78,7 @@ function requireParent(): void {
 
 /** Roles that are scoped to a single school. */
 function tenant_scoped_roles(): array {
-    return ['school_admin', 'teacher', 'student', 'parent', 'admin'];
+    return ['school_admin', 'principal', 'accountant', 'hr_manager', 'librarian', 'transport_manager', 'teacher', 'student', 'parent', 'admin'];
 }
 
 /**
@@ -128,9 +128,24 @@ function tenant_home_for_role(string $role): string {
         case 'super_admin':
             return 'dashboard.php';
         case 'school_admin':
+        case 'admin':
             return 'school-admin/dashboard.php';
+        case 'principal':
+            return 'dashboard/principal.php';
+        case 'accountant':
+            return 'dashboard/accountant.php';
+        case 'hr_manager':
+            return 'dashboard/hr-manager.php';
+        case 'librarian':
+            return 'dashboard/librarian.php';
+        case 'transport_manager':
+            return 'dashboard/transport-manager.php';
         case 'parent':
             return 'parent/dashboard.php';
+        case 'teacher':
+            return 'dashboard/teacher.php';
+        case 'student':
+            return 'dashboard/student.php';
         default:
             return 'dashboard.php';
     }
@@ -147,6 +162,11 @@ function tenant_role_label(string $role): string {
         'super_admin' => 'Super Admin',
         'school_admin' => 'School Admin',
         'admin' => 'Administrator',
+        'principal' => 'Principal',
+        'accountant' => 'Accountant',
+        'hr_manager' => 'HR Manager',
+        'librarian' => 'Librarian',
+        'transport_manager' => 'Transport Manager',
         'teacher' => 'Teacher',
         'student' => 'Student',
         'parent' => 'Parent / Guardian',

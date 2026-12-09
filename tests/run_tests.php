@@ -26,6 +26,7 @@ require_once __DIR__ . '/SaasTest.php';
 require_once __DIR__ . '/TenantIsolationTest.php';
 require_once __DIR__ . '/ExpandedTenantIsolationTest.php';
 require_once __DIR__ . '/HardeningTest.php';
+require_once __DIR__ . '/EnterpriseRolesTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -57,6 +58,7 @@ $suites = [
     'Multi-school tenant isolation' => new TenantIsolationTest($pdo),
     'Expanded Tenant Isolation (11 Sensitive Modules)' => new ExpandedTenantIsolationTest($pdo),
     'Production hardening regressions' => new HardeningTest($pdo),
+    'Enterprise roles, permissions & module schema' => new EnterpriseRolesTest($pdo),
 ];
 
 $totalTests = 0;
