@@ -1,0 +1,18 @@
+{
+  "services": {
+    "academics": {
+      "runtime": "container",
+      "framework": "container",
+      "root": ".",
+      "entrypoint": "Dockerfile.vercel"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "academics"
+      }
+    }
+  ]
+}

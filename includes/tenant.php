@@ -3,11 +3,7 @@
  * Academics Multi-Tenant Core
  * ---------------------------
  * School context, cross-tenant isolation guards, role helpers,
- * Redis-compatible cache and secure auto-login tokens.
- *
- * Redis is used automatically when the phpredis extension + server are
- * available. Otherwise an encrypted file cache under /storage/cache is used,
- * so the platform works on stock XAMPP with zero extra setup.
+ * database-backed cache and secure auto-login tokens.
  */
 
 require_once __DIR__ . '/functions.php';
@@ -159,121 +155,10 @@ function tenant_role_label(string $role): string {
 }
 
 /* -------------------------------------------------------------------------
- * Redis-compatible cache (Redis when available, encrypted files otherwise)
+ * Database-backed cache for multi-instance deployments
  * ---------------------------------------------------------------------- */
 
-final class TenantCache
-{
-    private static ?object $redis = null;
-    private static bool $redisChecked = false;
-    private static ?string $key = null;
-
-    private static function redis(): ?object
-    {
-        if (self::$redisChecked) return self::$redis;
-        self::$redisChecked = true;
-        if (!class_exists('Redis')) return null;
-        $host = getenv('REDIS_HOST') ?: '127.0.0.1';
-        $port = (int)(getenv('REDIS_PORT') ?: 6379);
-        $pass = getenv('REDIS_PASSWORD') ?: null;
-        try {
-            $r = new Redis();
-            if (!@$r->connect($host, $port, 0.4)) return null;
-            if ($pass) @$r->auth($pass);
-            @$r->select((int)(getenv('REDIS_DB') ?: 0));
-            return self::$redis = $r;
-        } catch (Throwable $e) {
-            return null;
-        }
-    }
-
-    public static function usingRedis(): bool
-    {
-        return self::redis() instanceof Redis;
-    }
-
-    private static function dir(): string
-    {
-        $dir = dirname(__DIR__) . '/storage/cache';
-        if (!is_dir($dir)) @mkdir($dir, 0700, true);
-        return $dir;
-    }
-
-    private static function encKey(): string
-    {
-        if (self::$key !== null) return self::$key;
-        $file = dirname(__DIR__) . '/storage/.cache_key';
-        if (!is_file($file)) {
-            @mkdir(dirname($file), 0700, true);
-            file_put_contents($file, bin2hex(random_bytes(32)), LOCK_EX);
-            @chmod($file, 0600);
-        }
-        return self::$key = trim((string)file_get_contents($file));
-    }
-
-    private static function path(string $key): string
-    {
-        return self::dir() . '/' . hash('sha256', $key) . '.cache';
-    }
-
-    public static function set(string $key, $value, int $ttl = 604800): bool
-    {
-        $payload = json_encode(['expires' => time() + $ttl, 'value' => $value], JSON_UNESCAPED_UNICODE);
-        $r = self::redis();
-        if ($r) {
-            try { return (bool)$r->setex('edu:' . $key, max(1, $ttl), $payload); }
-            catch (Throwable $e) { /* fall through to file */ }
-        }
-        $keyHex = self::encKey();
-        $iv = random_bytes(12);
-        $tag = '';
-        $cipher = openssl_encrypt($payload, 'aes-256-gcm', hex2bin($keyHex), OPENSSL_RAW_DATA, $iv, $tag);
-        if ($cipher === false) return false;
-        $blob = base64_encode($iv . $tag . $cipher);
-        return file_put_contents(self::path($key), $blob, LOCK_EX) !== false;
-    }
-
-    public static function get(string $key)
-    {
-        $r = self::redis();
-        if ($r) {
-            try {
-                $raw = $r->get('edu:' . $key);
-                if ($raw !== false && $raw !== null) {
-                    $decoded = json_decode($raw, true);
-                    if (is_array($decoded) && ($decoded['expires'] ?? 0) >= time()) {
-                        return $decoded['value'] ?? null;
-                    }
-                    return null;
-                }
-            } catch (Throwable $e) { /* fall through */ }
-        }
-        $file = self::path($key);
-        if (!is_file($file)) return null;
-        $blob = base64_decode((string)file_get_contents($file), true);
-        if ($blob === false || strlen($blob) < 29) return null;
-        $iv = substr($blob, 0, 12);
-        $tag = substr($blob, 12, 16);
-        $cipher = substr($blob, 28);
-        $plain = openssl_decrypt($cipher, 'aes-256-gcm', hex2bin(self::encKey()), OPENSSL_RAW_DATA, $iv, $tag);
-        if ($plain === false) return null;
-        $decoded = json_decode($plain, true);
-        if (!is_array($decoded) || ($decoded['expires'] ?? 0) < time()) {
-            @unlink($file);
-            return null;
-        }
-        return $decoded['value'] ?? null;
-    }
-
-    public static function forget(string $key): void
-    {
-        $r = self::redis();
-        if ($r) {
-            try { $r->del('edu:' . $key); } catch (Throwable $e) {}
-        }
-        @unlink(self::path($key));
-    }
-}
+require_once __DIR__ . '/tenant_cache.php';
 
 function cache_set(string $key, $value, int $ttl = 604800): bool { return TenantCache::set($key, $value, $ttl); }
 function cache_get(string $key) { return TenantCache::get($key); }

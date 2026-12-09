@@ -7,10 +7,11 @@ ob_start();
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/tenant.php';
 require_once __DIR__ . '/../includes/saas.php';
-startSecureSession();
+require_once __DIR__ . '/../includes/vercel_analytics.php';
 
-// Include database connection
+// Include database connection before starting a database-backed session.
 require_once __DIR__ . '/../config/db.php';
+startSecureSession();
 
 // Resolve a school subdomain (e.g. greenvalley.academics.com) when present.
 $schoolContext = saas_bootstrap_school_context($pdo);
@@ -34,6 +35,7 @@ $is_public_events = ($current_page === 'public_events.php');
 $is_error_page = (strpos($current_script, '/errors/') !== false) || in_array($current_page, ['403.php', '404.php', '500.php']);
 
 $is_public = $is_public_home || $is_public_contact || $is_public_events || $is_error_page;
+$is_analytics_page = $is_public_home || $is_public_contact || $is_public_events;
 
 // Redirect to login if not authenticated on internal pages
 if (!$is_auth && !$is_public) {
@@ -87,6 +89,7 @@ $csrf_token = generateCsrfToken();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php if ($is_analytics_page) renderVercelAnalytics(); ?>
     <?php if ($is_public): ?>
     <meta name="description" content="<?php echo e($page_description ?? 'Academics — modern school management platform for students, teachers, parents and administrators.'); ?>">
     <link rel="canonical" href="<?php echo e((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')); ?>">

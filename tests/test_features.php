@@ -13,12 +13,46 @@ class TestFeaturesSuite {
     public function run(): array {
         $results = [];
 
-        // 1. Attendance marking & retrieval
+        // Use isolated records instead of assuming fixed database IDs.
         $schoolId = 1;
-        $studentId = 1;
-        $today = date('Y-m-d');
+        $schoolExists = $this->pdo->prepare("SELECT id FROM schools WHERE id = ?");
+        $schoolExists->execute([$schoolId]);
+        if (!$schoolExists->fetchColumn()) {
+            $this->pdo->prepare("INSERT INTO schools (id, school_name, school_code, school_email, owner_name, status, plan, is_active) VALUES (?, 'Feature Test School', 'FEAT001', 'features@test.example', 'Test Admin', 'active', 'pro', 1)")
+                ->execute([$schoolId]);
+        }
 
-        $marked = markAttendance($this->pdo, $schoolId, $studentId, $today, 'present', 'On time', 1);
+        $fixtureKey = bin2hex(random_bytes(8));
+        $fixtureRoles = ['admin' => 'admin', 'teacher' => 'teacher', 'student' => 'student'];
+        $fixtureIds = [];
+        $insertUser = $this->pdo->prepare("INSERT INTO users (full_name, email, password, role, is_active) VALUES (?, ?, ?, ?, 1)");
+        foreach ($fixtureRoles as $role => $roleName) {
+            $insertUser->execute([
+                ucfirst($role) . ' Feature Test',
+                "feature-$role-$fixtureKey@example.test",
+                password_hash('FeatureTest@123', PASSWORD_DEFAULT),
+                $roleName,
+            ]);
+            $fixtureIds[$role] = (int)$this->pdo->lastInsertId();
+        }
+
+        $studentEmail = "feature-student-$fixtureKey@example.test";
+        $studentNumber = 'STU-FEATURE-' . strtoupper(substr($fixtureKey, 0, 8));
+        $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, ?, 'Feature Test Student', ?, CURDATE(), 'Active')")
+            ->execute([$schoolId, $fixtureIds['student'], $studentNumber, $studentEmail]);
+        $studentId = (int)$this->pdo->lastInsertId();
+
+        $courseCode = 'FEAT' . strtoupper(substr($fixtureKey, 0, 8));
+        $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Feature Test Course', 3, 'Active', ?)")
+            ->execute([$schoolId, $courseCode, $fixtureIds['admin']]);
+        $courseId = (int)$this->pdo->lastInsertId();
+        $today = date('Y-m-d');
+        $this->pdo->prepare("INSERT INTO enrollments (school_id, student_id, course_id, enrollment_date, status) VALUES (?, ?, ?, CURDATE(), 'Enrolled')")
+            ->execute([$schoolId, $studentId, $courseId]);
+
+        // 1. Attendance marking & retrieval
+
+        $marked = markAttendance($this->pdo, $schoolId, $studentId, $today, 'present', 'On time', $fixtureIds['admin']);
         $results[] = [
             'name' => 'Attendance: Mark daily attendance for student',
             'pass' => $marked === true
@@ -31,13 +65,13 @@ class TestFeaturesSuite {
         ];
 
         // 2. Gradebook & Assessments
-        $assessmentId = createAssessment($this->pdo, $schoolId, 1, 'Unit 1 Examination', 'exam', 100.0, 1.0, $today, 'Midterm exam', 1);
+        $assessmentId = createAssessment($this->pdo, $schoolId, $courseId, 'Unit 1 Examination', 'exam', 100.0, 1.0, $today, 'Midterm exam', $fixtureIds['admin']);
         $results[] = [
             'name' => 'Gradebook: Create course assessment successfully',
             'pass' => $assessmentId > 0
         ];
 
-        $markRecorded = recordMark($this->pdo, $schoolId, $assessmentId, $studentId, 95.0, 'Excellent performance', 1);
+        $markRecorded = recordMark($this->pdo, $schoolId, $assessmentId, $studentId, 95.0, 'Excellent performance', $fixtureIds['admin']);
         $results[] = [
             'name' => 'Gradebook: Record student assessment score',
             'pass' => $markRecorded === true
@@ -56,13 +90,13 @@ class TestFeaturesSuite {
             'pass' => (bool)preg_match('/^INV-\d{3,4}-\d{5}$/', $invoiceNum)
         ];
 
-        $invoiceId = createInvoice($this->pdo, $schoolId, $studentId, null, 'Term 1 Tuition Fee', 500.00, date('Y-m-d', strtotime('+30 days')), 1);
+        $invoiceId = createInvoice($this->pdo, $schoolId, $studentId, null, 'Term 1 Tuition Fee', 500.00, date('Y-m-d', strtotime('+30 days')), $fixtureIds['admin']);
         $results[] = [
             'name' => 'Fees: Create tuition invoice for student',
             'pass' => $invoiceId > 0
         ];
 
-        $payRecorded = recordPayment($this->pdo, $schoolId, $invoiceId, 500.00, $today, 'Bank Transfer', 'TXN-998877', 1, 'Paid in full');
+        $payRecorded = recordPayment($this->pdo, $schoolId, $invoiceId, 500.00, $today, 'Bank Transfer', 'TXN-998877', $fixtureIds['admin'], 'Paid in full');
         $results[] = [
             'name' => 'Fees: Record payment and mark invoice as paid',
             'pass' => $payRecorded === true
@@ -76,8 +110,8 @@ class TestFeaturesSuite {
 
         // 4. Timetable Scheduling & Conflict Detection
         $insTt = $this->pdo->prepare("INSERT INTO timetables (school_id, teacher_id, course_id, day_of_week, start_time, end_time, room, status)
-                                      VALUES (?, 2, 1, 'Monday', '09:00:00', '10:30:00', 'Lab 1', 'Active')");
-        $insTt->execute([$schoolId]);
+                                      VALUES (?, ?, ?, 'Monday', '09:00:00', '10:30:00', 'Lab 1', 'Active')");
+        $insTt->execute([$schoolId, $fixtureIds['teacher'], $courseId]);
         $ttId = (int)$this->pdo->lastInsertId();
         $results[] = [
             'name' => 'Timetable: Create scheduled class slot for course and teacher',
@@ -86,9 +120,9 @@ class TestFeaturesSuite {
 
         // Conflict check query test
         $conflictStmt = $this->pdo->prepare("SELECT COUNT(*) FROM timetables
-            WHERE teacher_id = 2 AND day_of_week = 'Monday' AND status = 'Active'
+            WHERE teacher_id = ? AND day_of_week = 'Monday' AND status = 'Active'
             AND ((start_time < '10:00:00' AND end_time > '09:00:00'))");
-        $conflictStmt->execute();
+        $conflictStmt->execute([$fixtureIds['teacher']]);
         $conflicts = (int)$conflictStmt->fetchColumn();
         $results[] = [
             'name' => 'Timetable: Accurately identifies overlapping schedule conflicts',
@@ -97,8 +131,8 @@ class TestFeaturesSuite {
 
         // 5. Messages: Send internal message between users
         $insMsg = $this->pdo->prepare("INSERT INTO messages (school_id, sender_id, receiver_id, content, type, read_status)
-                                       VALUES (?, 1, 2, 'Automated test message', 'System', 0)");
-        $insMsg->execute([$schoolId]);
+                                       VALUES (?, ?, ?, 'Automated test message', 'System', 0)");
+        $insMsg->execute([$schoolId, $fixtureIds['admin'], $fixtureIds['teacher']]);
         $msgId = (int)$this->pdo->lastInsertId();
         $results[] = [
             'name' => 'Messages: Send internal message between users',
@@ -116,22 +150,22 @@ class TestFeaturesSuite {
 
         // 6. Leave Requests Workflow
         $insLeave = $this->pdo->prepare("INSERT INTO leave_requests (school_id, user_id, leave_type, start_date, end_date, reason, status)
-                                         VALUES (?, 2, 'Sick', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'Doctor appointment', 'Pending')");
-        $insLeave->execute([$schoolId]);
+                                         VALUES (?, ?, 'Sick', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'Doctor appointment', 'Pending')");
+        $insLeave->execute([$schoolId, $fixtureIds['teacher']]);
         $leaveId = (int)$this->pdo->lastInsertId();
         $results[] = [
             'name' => 'Leave Requests: Submit leave request with dates and type',
             'pass' => $leaveId > 0
         ];
 
-        $updLeave = $this->pdo->prepare("UPDATE leave_requests SET status = 'Approved', approved_by = 1 WHERE id = ?");
-        $updLeave->execute([$leaveId]);
+        $updLeave = $this->pdo->prepare("UPDATE leave_requests SET status = 'Approved', approved_by = ? WHERE id = ?");
+        $updLeave->execute([$fixtureIds['admin'], $leaveId]);
         $chkLeave = $this->pdo->prepare("SELECT status, approved_by FROM leave_requests WHERE id = ?");
         $chkLeave->execute([$leaveId]);
         $leaveRow = $chkLeave->fetch(PDO::FETCH_ASSOC);
         $results[] = [
             'name' => 'Leave Requests: Admin approval sets status and approver ID',
-            'pass' => ($leaveRow['status'] === 'Approved' && (int)$leaveRow['approved_by'] === 1)
+            'pass' => ($leaveRow['status'] === 'Approved' && (int)$leaveRow['approved_by'] === $fixtureIds['admin'])
         ];
 
         // 7. System Settings Key-Value Store (application_settings is canonical)
@@ -154,6 +188,9 @@ class TestFeaturesSuite {
         $this->pdo->prepare("DELETE FROM invoices WHERE id = ?")->execute([$invoiceId]);
         $this->pdo->prepare("DELETE FROM student_marks WHERE assessment_id = ?")->execute([$assessmentId]);
         $this->pdo->prepare("DELETE FROM assessments WHERE id = ?")->execute([$assessmentId]);
+        $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$studentId]);
+        $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
+        $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?, ?)")->execute(array_values($fixtureIds));
 
         return $results;
     }

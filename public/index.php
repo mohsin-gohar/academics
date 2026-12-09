@@ -5,8 +5,8 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/tenant.php';
-startSecureSession();
 require_once __DIR__ . '/../config/db.php';
+startSecureSession();
 
 $q = trim($_GET['q'] ?? '');
 $sql = "SELECT s.*,

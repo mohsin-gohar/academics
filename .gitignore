@@ -58,3 +58,5 @@ storage/cache/
 storage/.cache_key
 .rnd
 
+.vercel
+.env*

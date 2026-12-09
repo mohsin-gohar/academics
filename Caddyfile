@@ -1,0 +1,28 @@
+{
+	admin off
+}
+
+:80 {
+	root * /app
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Strict-Transport-Security "max-age=63072000"
+	}
+
+	route {
+		@private path /config/* /database/* /includes/* /storage/* /tests/* /.git/* /.vercel/*
+		respond @private 404
+
+		@sensitive path_regexp sensitive (?i)^/(\.env[^/]*|\.git[^/]*|\.htaccess|.*\.(sql|log|md|bak))$
+		respond @sensitive 404
+
+		php_server
+		file_server
+	}
+}
