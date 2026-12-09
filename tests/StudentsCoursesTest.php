@@ -16,6 +16,24 @@ class StudentsCoursesTest {
         // Ensure test school exists
         $this->ensureTestSchool();
 
+        $fixtureKey = bin2hex(random_bytes(8));
+        $fixtureUsers = [
+            'student' => ['name' => 'Student Fixture', 'role' => 'student'],
+            'duplicate' => ['name' => 'Duplicate Fixture', 'role' => 'student'],
+            'creator' => ['name' => 'Course Creator Fixture', 'role' => 'admin'],
+        ];
+        $insertUser = $this->pdo->prepare("INSERT INTO users (full_name, email, password, role, is_active) VALUES (?, ?, ?, ?, 1)");
+        $userIds = [];
+        foreach ($fixtureUsers as $key => $fixture) {
+            $insertUser->execute([
+                $fixture['name'],
+                "students-test-$key-$fixtureKey@example.test",
+                password_hash('TestPassword@123', PASSWORD_DEFAULT),
+                $fixture['role'],
+            ]);
+            $userIds[$key] = (int)$this->pdo->lastInsertId();
+        }
+
         // 1. Unique Student Number Generation
         $num1 = generateStudentNumber($this->pdo);
         $results[] = [
@@ -24,10 +42,10 @@ class StudentsCoursesTest {
         ];
 
         // 2. Student CRUD & Unique Constraints
-        $testEmail = 'student_test_' . uniqid() . '@edusphere.com';
-        $testNum = 'STU-TEST-' . rand(10000, 99999);
-        $ins = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, 2, ?, 'Test Student', ?, CURDATE(), 'Active')");
-        $ins->execute([$this->schoolId, $testNum, $testEmail]);
+        $testEmail = "student-test-$fixtureKey@example.test";
+        $testNum = 'STU-TEST-' . strtoupper(substr($fixtureKey, 0, 8));
+        $ins = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, ?, 'Test Student', ?, CURDATE(), 'Active')");
+        $ins->execute([$this->schoolId, $userIds['student'], $testNum, $testEmail]);
         $stuId = (int)$this->pdo->lastInsertId();
 
         $results[] = [
@@ -38,8 +56,8 @@ class StudentsCoursesTest {
         // Unique student email constraint check (school-scoped)
         $dupCaught = false;
         try {
-            $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, 3, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
-            $insDup->execute([$this->schoolId, $testEmail]);
+            $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
+            $insDup->execute([$this->schoolId, $userIds['duplicate'], $testEmail]);
         } catch (PDOException $e) {
             $dupCaught = true;
         }
@@ -49,9 +67,9 @@ class StudentsCoursesTest {
         ];
 
         // 3. Course CRUD & Unique Code Constraint (school-scoped)
-        $testCode = 'TEST' . rand(100, 999);
-        $insCourse = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Test Course Engineering', 3, 'Active', 1)");
-        $insCourse->execute([$this->schoolId, $testCode]);
+        $testCode = 'TEST' . strtoupper(substr($fixtureKey, 0, 8));
+        $insCourse = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Test Course Engineering', 3, 'Active', ?)");
+        $insCourse->execute([$this->schoolId, $testCode, $userIds['creator']]);
         $courseId = (int)$this->pdo->lastInsertId();
 
         $results[] = [
@@ -61,8 +79,8 @@ class StudentsCoursesTest {
 
         $dupCourseCodeCaught = false;
         try {
-            $insCourseDup = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Duplicate Course', 3, 'Active', 1)");
-            $insCourseDup->execute([$this->schoolId, $testCode]);
+            $insCourseDup = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Duplicate Course', 3, 'Active', ?)");
+            $insCourseDup->execute([$this->schoolId, $testCode, $userIds['creator']]);
         } catch (PDOException $e) {
             $dupCourseCodeCaught = true;
         }
@@ -98,6 +116,7 @@ class StudentsCoursesTest {
         $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$enrId]);
         $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$stuId]);
         $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
+        $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?, ?)")->execute(array_values($userIds));
 
         return $results;
     }
