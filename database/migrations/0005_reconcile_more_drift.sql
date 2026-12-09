@@ -7,8 +7,3 @@ SET @s = (SELECT IF(
     'ALTER TABLE messages MODIFY COLUMN body TEXT NULL',
     'SELECT 1'));
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- assessments: max_score vs max_marks both exist; leave as is. No action.
-
--- students: legacy columns possibly NOT NULL without default. Make any that the
--- app omits nullable is handled per crash. (placeholder)
