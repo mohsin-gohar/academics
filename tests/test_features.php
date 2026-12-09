@@ -47,6 +47,8 @@ class TestFeaturesSuite {
             ->execute([$schoolId, $courseCode, $fixtureIds['admin']]);
         $courseId = (int)$this->pdo->lastInsertId();
         $today = date('Y-m-d');
+        $this->pdo->prepare("INSERT INTO enrollments (school_id, student_id, course_id, enrollment_date, status) VALUES (?, ?, ?, CURDATE(), 'Enrolled')")
+            ->execute([$schoolId, $studentId, $courseId]);
 
         // 1. Attendance marking & retrieval
 
