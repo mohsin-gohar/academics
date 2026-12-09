@@ -103,7 +103,7 @@ $stmt->execute([$user['id']]);
 // Log activity
 logActivity($pdo, $user['id'], 'login', 'user', $user['id'], 'User logged in');
 
-// Keep the Redis-compatible user cache warm for auto-login links.
+// Keep the shared user cache warm for auto-login links.
 try {
     tenant_user_cache_upsert($pdo, $user);
 } catch (Throwable $e) {

@@ -4,37 +4,79 @@
  * Academics Student Management System
  */
 
-// Start session with secure settings
+// Start a secure session using shared database storage when a database is available.
 function startSecureSession() {
-    if (session_status() === PHP_SESSION_NONE) {
-        $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
-            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
-            || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+    if (session_status() !== PHP_SESSION_NONE) {
+        return;
+    }
 
-        ini_set('session.cookie_httponly', 1);
-        ini_set('session.cookie_samesite', 'Strict');
-        ini_set('session.use_strict_mode', 1);
-        if ($isHttps) {
-            ini_set('session.cookie_secure', 1);
-        }
-        session_start();
+    global $pdo;
+    if (!$pdo instanceof PDO) {
+        require_once __DIR__ . '/../config/db.php';
+    }
 
-        // Idle timeout (default 30 minutes) to protect unattended sessions.
-        $lifetime = (int)(getenv('SESSION_LIFETIME') ?: 1800);
-        if ($lifetime > 0) {
-            $now = time();
-            if (!empty($_SESSION['last_activity']) && ($now - (int)$_SESSION['last_activity']) > $lifetime) {
-                $_SESSION = [];
-                if (ini_get('session.use_cookies')) {
-                    $params = session_get_cookie_params();
-                    setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
-                }
-                session_destroy();
-                session_start();
-                session_regenerate_id(true);
+    $isProduction = defined('IS_PRODUCTION') && IS_PRODUCTION;
+    if ($pdo instanceof PDO) {
+        require_once __DIR__ . '/database_session_handler.php';
+        try {
+            if (!session_set_save_handler(new DatabaseSessionHandler($pdo), true)) {
+                throw new RuntimeException('Unable to register the database session handler.');
             }
-            $_SESSION['last_activity'] = $now;
+        } catch (Throwable $exception) {
+            error_log('Unable to register persistent session storage: ' . $exception->getMessage());
+            http_response_code(503);
+            exit('Session storage is unavailable.');
         }
+    } elseif ($isProduction) {
+        error_log('Persistent sessions require a configured database connection.');
+        http_response_code(503);
+        exit('Session storage is unavailable.');
+    }
+
+    $forwardedProto = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    $isHttps = getenv('VERCEL') === '1'
+        || (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+        || $forwardedProto === 'https'
+        || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Strict');
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', (string)max(86400, (int)(getenv('SESSION_LIFETIME') ?: 1800)));
+    if ($isHttps) {
+        ini_set('session.cookie_secure', '1');
+    }
+
+    if (!session_start()) {
+        if ($isProduction) {
+            error_log('Unable to start the persistent session.');
+            http_response_code(503);
+            exit('Session storage is unavailable.');
+        }
+        return;
+    }
+
+    // Idle timeout (default 30 minutes) to protect unattended sessions.
+    $lifetime = (int)(getenv('SESSION_LIFETIME') ?: 1800);
+    if ($lifetime > 0) {
+        $now = time();
+        if (!empty($_SESSION['last_activity']) && ($now - (int)$_SESSION['last_activity']) > $lifetime) {
+            $_SESSION = [];
+            if (ini_get('session.use_cookies')) {
+                $params = session_get_cookie_params();
+                setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+            }
+            session_destroy();
+            if (!session_start()) {
+                if ($isProduction) {
+                    http_response_code(503);
+                    exit('Session storage is unavailable.');
+                }
+                return;
+            }
+            session_regenerate_id(true);
+        }
+        $_SESSION['last_activity'] = $now;
     }
 }
 

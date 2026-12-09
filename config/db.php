@@ -52,7 +52,8 @@ date_default_timezone_set(APP_TIMEZONE);
 // Environment detection
 if (!defined('APP_ENV')) {
     $appEnv = getenv('APP_ENV');
-    define('APP_ENV', $appEnv !== false && trim((string)$appEnv) !== '' ? strtolower(trim((string)$appEnv)) : 'local');
+    $defaultAppEnv = getenv('VERCEL') === '1' ? 'production' : 'local';
+    define('APP_ENV', $appEnv !== false && trim((string)$appEnv) !== '' ? strtolower(trim((string)$appEnv)) : $defaultAppEnv);
 }
 $requestHost = strtolower((string)parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'), PHP_URL_HOST));
 $isLocalDev = (APP_ENV === 'local' || APP_ENV === 'development')
@@ -80,7 +81,7 @@ if (!defined('DB_NAME')) {
 
 if (!defined('DB_USER')) define('DB_USER', getenv('DB_USER') ?: 'root');
 
-// Production / InfinityFree Direct Connection
+// Production / Remote MySQL Direct Connection
 if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
     $options = [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -93,7 +94,7 @@ if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
     try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
     } catch (PDOException $e) {
-        error_log("InfinityFree DB Connection Error: " . $e->getMessage());
+        error_log("Production MySQL connection error: " . $e->getMessage());
         http_response_code(503);
         ?>
         <!DOCTYPE html>

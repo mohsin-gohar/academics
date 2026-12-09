@@ -9,8 +9,8 @@ ini_set('display_errors', '1');
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../includes/functions.php';
-startSecureSession();
 require_once __DIR__ . '/../config/db.php';
+startSecureSession();
 
 // Core suites
 require_once __DIR__ . '/AuthTest.php';
@@ -22,6 +22,7 @@ require_once __DIR__ . '/SaasTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
+require_once __DIR__ . '/test_runtime_persistence.php';
 require_once __DIR__ . '/test_security.php';
 require_once __DIR__ . '/test_models.php';
 require_once __DIR__ . '/test_features.php';
@@ -38,6 +39,7 @@ echo "--------------------------------------------------------------------\n\n";
 $suites = [
     'Authentication & Session Security' => new AuthTest($pdo),
     'Auth Deep-Dive Suite (test_auth)' => new TestAuthSuite($pdo),
+    'Durable Sessions & Cache' => new TestRuntimePersistenceSuite($pdo),
     'Mandatory Tasks Module & Lifecycle' => new TasksTest($pdo),
     'Students, Courses & Enrollments'   => new StudentsCoursesTest($pdo),
     'Database Models & Constraints (test_models)' => new TestModelsSuite($pdo),

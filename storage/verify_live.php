@@ -172,8 +172,8 @@ check('Auto-login session works', bodyHas($auto, 'Ayesha Malik'));
 $auto2 = http("$base/auth/auto_login.php?token=" . urlencode($token), tempnam($tmp, 'edu_auto2_'));
 check('Auto-login token is single-use', strpos($auto2['url'], 'login.php') !== false, $auto2['url']);
 
-// ---------- Redis/file cache ----------
-check('TenantCache using Redis?', true, TenantCache::usingRedis() ? 'Redis' : 'Encrypted file fallback');
+// ---------- Shared database cache ----------
+check('TenantCache using shared MySQL storage?', true, TenantCache::usingDatabase() ? 'MySQL' : 'Unavailable');
 
 echo implode(PHP_EOL, $results) . PHP_EOL;
 echo str_repeat('-', 70) . PHP_EOL;

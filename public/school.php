@@ -4,10 +4,11 @@
  * URL: /public/school.php?code=SCH001
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/vercel_analytics.php';
 require_once __DIR__ . '/../includes/tenant.php';
 require_once __DIR__ . '/../includes/saas.php';
-startSecureSession();
 require_once __DIR__ . '/../config/db.php';
+startSecureSession();
 
 $code = strtoupper(trim($_GET['code'] ?? ''));
 $contextSchool = saas_bootstrap_school_context($pdo);
@@ -65,6 +66,7 @@ $activeAlert = getActiveEmergencyAlert($pdo, (int)$school['id']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php renderVercelAnalytics(); ?>
     <link rel="icon" type="image/svg+xml" href="../assets/img/academics-mark.svg">
     <title><?php echo e($school['school_name']); ?> — Official Website</title>
     <meta name="description" content="<?php echo e($school['public_page_description'] ?: $school['school_name'] . ' official public portal'); ?>">
