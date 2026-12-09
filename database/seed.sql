@@ -20,9 +20,50 @@ ON DUPLICATE KEY UPDATE
     plan = VALUES(plan),
     is_active = 1;
 
+-- Additional clearly fictional schools for the public directory. These are
+-- keyed by stable school codes so re-running the seed never creates duplicates.
+INSERT INTO `schools`
+    (`school_name`, `school_code`, `subdomain`, `school_email`, `school_phone`,
+     `school_address`, `owner_name`, `status`, `plan`, `subscription_plan`,
+     `is_active`, `primary_color`, `secondary_color`, `motto`, `website`)
+VALUES
+    ('Northstar Demo Academy', 'DEMO02', 'northstar-demo', 'info@northstar-demo.example', '+92 300 0000002',
+     'Model Town, Lahore, Pakistan', 'Demo Principal Two', 'active', 'basic', 'basic',
+     1, '#0f766e', '#f59e0b', 'Learn with purpose, lead with empathy.', 'https://northstar-demo.example'),
+    ('Cedar Grove Demo School', 'DEMO03', 'cedar-grove-demo', 'info@cedargrove-demo.example', '+92 300 0000003',
+     'Clifton, Karachi, Pakistan', 'Demo Principal Three', 'active', 'basic', 'basic',
+     1, '#1d4ed8', '#0f766e', 'Curiosity grows into confidence.', 'https://cedargrove-demo.example'),
+    ('Riverside Demo Campus', 'DEMO04', 'riverside-demo', 'info@riverside-demo.example', '+92 300 0000004',
+     'Gulberg, Islamabad, Pakistan', 'Demo Principal Four', 'active', 'basic', 'basic',
+     1, '#334155', '#1d4ed8', 'Every student, a brighter tomorrow.', 'https://riverside-demo.example')
+ON DUPLICATE KEY UPDATE
+    school_name = VALUES(school_name),
+    school_email = VALUES(school_email),
+    school_phone = VALUES(school_phone),
+    school_address = VALUES(school_address),
+    owner_name = VALUES(owner_name),
+    status = 'active',
+    plan = VALUES(plan),
+    subscription_plan = VALUES(subscription_plan),
+    is_active = 1,
+    primary_color = VALUES(primary_color),
+    secondary_color = VALUES(secondary_color),
+    motto = VALUES(motto),
+    website = VALUES(website);
+
 -- School settings (public portal defaults)
 INSERT INTO `school_settings` (`school_id`, `public_page_title`, `public_page_description`, `allow_parent_auto_login`, `session_timeout_minutes`)
 VALUES (1, 'Demo School — Official Portal', 'Welcome to Demo School. Explore our events, achievements and academic programs.', 1, 30)
+ON DUPLICATE KEY UPDATE
+    public_page_title = VALUES(public_page_title),
+    public_page_description = VALUES(public_page_description);
+
+INSERT INTO `school_settings` (`school_id`, `public_page_title`, `public_page_description`)
+SELECT s.id,
+       CONCAT(s.school_name, ' — Official Portal'),
+       CONCAT('Sample portal profile for ', s.school_name, '. All details are fictional demo data.')
+FROM `schools` s
+WHERE s.school_code IN ('DEMO02', 'DEMO03', 'DEMO04')
 ON DUPLICATE KEY UPDATE
     public_page_title = VALUES(public_page_title),
     public_page_description = VALUES(public_page_description);
