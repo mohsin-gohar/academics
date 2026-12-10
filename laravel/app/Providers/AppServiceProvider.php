@@ -21,16 +21,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Build permission matrix.
         $matrix = $this->permissionMatrix();
 
+        // Track which gates have been defined to avoid last-writer-wins.
+        $definedGates = [];
+
+        // Define gates for each role's permissions, but only if not already defined.
         foreach ($matrix as $role => $permissions) {
             foreach ($permissions as $permission) {
-                Gate::define($permission, fn (User $user) => $user->hasRole($role));
+                // Only define the gate if it hasn't been defined yet.
+                if (! in_array($permission, $definedGates, true)) {
+                    Gate::define($permission, fn (User $user) => $user->hasRole($role));
+                    $definedGates[] = $permission;
+                }
             }
         }
 
-        // Super admin holds every permission.
-        Gate::define('*', fn (User $user) => $user->isSuperAdmin());
+        // Super admin holds every permission — also define '*' gate.
+        if (! in_array('*', $definedGates)) {
+            Gate::define('*', fn (User $user) => $user->isSuperAdmin());
+        }
 
         // Convenience: a user may always view their own record.
         Gate::define('view-own', fn (User $user, $model) =>

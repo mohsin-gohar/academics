@@ -8,6 +8,7 @@ use App\Models\LibraryCopy;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class LibraryIssuesController extends Controller
 {

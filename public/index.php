@@ -548,7 +548,7 @@
             $schools = $stmt->fetchAll();
             ?>
 
-            <?php if $schools: ?>
+            <?php if (!empty($schools)): ?>
             <?php foreach ($schools as $s): ?>
             <div class="col-md-6 col-lg-4">
                 <div class="ac-school-card">
@@ -570,7 +570,7 @@
             <?php endforeach; ?>
             <?php endif; ?>
 
-            <?php if !$schools: ?>
+            <?php if (empty($schools)): ?>
             <div class="col-12">
                 <div class="ac-school-card text-center py-5">
                     <h4>No schools found</h4>

@@ -9,6 +9,7 @@ use App\Models\TransportRoute;
 use App\Models\TransportStop;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class TransportAllocationsController extends Controller
 {

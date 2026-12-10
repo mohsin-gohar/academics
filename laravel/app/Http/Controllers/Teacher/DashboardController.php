@@ -9,6 +9,7 @@ use App\Models\Attendance;
 use App\Models\Assignment;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
@@ -118,7 +119,7 @@ class DashboardController extends Controller
         return back()->with('success', 'Assignment created successfully.');
     }
 
-    public assignmentSubmit(Request $request): \Illuminate\Http\RedirectResponse
+    public function assignmentSubmit(Request $request): \Illuminate\Http\RedirectResponse
     {
         $user = Auth::user();
         $schoolId = $user->school_id;

@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Parent;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
-use App\Models\Student::class;
 use App\Models\Grade;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class ParentController extends Controller
 {
@@ -25,35 +25,12 @@ class ParentController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        // Get announcements for this school
-        $announcements = \App\Models\Announcement::where('school_id', $schoolId)
-            ->where('is_active', true)
-            ->orderBy('created_at', 'desc')
-            ->get();
+        return view('parent.dashboard', compact('user', 'linkedStudents'));
+    }
 
-        // Get student attendance summaries
-        $attendanceData = [];
-        foreach ($linkedStudents as $student) {
-            $attendanceData[$student->id] = [
-                'present' => $student->attendances?->where('status', 'Present')->count() ?? 0,
-                'absent' => $student->attendances?->where('status', 'Absent')->count() ?? 0,
-                'total' => $student->attendances?->count() ?? 0,
-            ];
-        }
-
-        // Get grades for linked students
-        $gradesData = [];
-        foreach ($linkedStudents as $student) {
-            $gradesData[$student->id] = $student->grades?->sortByDesc('created_at')->take(5) ?? collect();
-        }
-
-        // Get fees/invoices
-        $invoices = \App\Models\Invoice::where('school_id', $schoolId)
-            ->whereIn('status', ['unpaid', 'overdue'])
-            ->with('student')
-            ->get();
-
-        return view('parent.dashboard', compact('user', 'linkedStudents', 'attendanceData', 'gradesData', 'announcements', 'invoices'));
+    public function index(): View
+    {
+        return $this->__invoke();
     }
 
     public function child(string $studentId): View
