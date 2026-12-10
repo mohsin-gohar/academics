@@ -1,0 +1,60 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="container-fluid">
+    <h2 class="mt-4">Announcements</h2>
+
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Announcements</h5>
+            <a href="{{ route('announcements.create') }}" class="btn btn-primary btn-sm">
+                <i class="fas fa-plus me-1"></i> Post Announcement
+            </a>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Title</th>
+                            <th>Target Audience</th>
+                            <th>Priority</th>
+                            <th>Created By</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($announcements as $index => $announcement)
+                        <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $announcement->title }}</td>
+                            <td>
+                                <span class="badge bg-{{ match($announcement->target_roles, ['all' => 'info', 'student' => 'success', 'parent' => 'warning', 'teacher' => 'danger']) }}">
+                                    {{ ucfirst($announcement->target_roles) }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ match($announcement->priority, ['Low' => 'secondary', 'Normal' => 'info', 'High' => 'warning', 'Urgent' => 'danger']) }}">
+                                    {{ $announcement->priority }}
+                                </span>
+                            </td>
+                            <td>{{ $announcement->createdBy ? $announcement->createdBy->full_name : '—' }}</td>
+                            <td>{{ $announcement->created_at ? $announcement->created_at->format('M d, Y') : '—' }}</td>
+                            <td>
+                                @if ($announcement->is_active)
+                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-secondary">Active</a>
+                                @else
+                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-danger">Inactive</a>
+                                @endif
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

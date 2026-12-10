@@ -44,7 +44,16 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('hr')->name('hr.')->group(function () {
         Route::get('/', \App\Http\Controllers\Hr\DashboardController::class)->name('dashboard');
-        Route::get('/employees', \App\Http\Controllers\Hr\EmployeeController::class)->name('employees');
+
+        Route::middleware(['auth', 'enforce.session'])->group(function () {
+            Route::get('/employees', \App\Http\Controllers\Hr\EmployeeController::class . '@__invoke')->name('employees');
+            Route::get('/employees/create', [\App\Http\Controllers\Hr\EmployeeController::class, 'create'])->name('employees.create');
+            Route::post('/employees', [\App\Http\Controllers\Hr\EmployeeController::class, 'store'])->name('employees.store');
+            Route::get('/employees/{id}/edit', [\App\Http\Controllers\Hr\EmployeeController::class, 'edit'])->name('employees.edit');
+            Route::put('/employees/{id}', [\App\Http\Controllers\Hr\EmployeeController::class, 'update'])->name('employees.update');
+            Route::delete('/employees/{id}', [\App\Http\Controllers\Hr\EmployeeController::class, 'destroy'])->name('employees.destroy');
+        });
+
         Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->name('leave');
         Route::post('/leave/decide', \App\Http\Controllers\Hr\LeaveController::class . '@decide')->name('leave.decide');
         Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->name('payroll');
@@ -71,6 +80,10 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
         Route::middleware(['auth', 'enforce.session'])->group(function () {
             Route::resource('courses', \App\Http\Controllers\Teacher\CoursesController::class);
+
+            Route::post('/take-attendance', [\App\Http\Controllers\Teacher\DashboardController::class, 'takeAttendance'])->name('teacher.take-attendance');
+            Route::post('/assignment-create', [\App\Http\Controllers\Teacher\DashboardController::class, 'assignmentCreate'])->name('teacher.assignment-create');
+            Route::post('/assignment-submit', [\App\Http\Controllers\Teacher\DashboardController::class, 'assignmentSubmit'])->name('teacher.assignment-submit');
         });
     });
 
@@ -84,6 +97,38 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('parent')->name('parent.')->group(function () {
         Route::get('/', \App\Http\Controllers\Parent\DashboardController::class)->name('dashboard');
+
+        Route::middleware(['auth', 'enforce.session'])->group(function () {
+            Route::get('/children', [\App\Http\Controllers\Parent\ParentController::class, 'index'])->name('children');
+            Route::get('/children/{studentId}', [\App\Http\Controllers\Parent\ParentController::class, 'child'])->name('child');
+            Route::get('/attendance', [\App\Http\Controllers\Parent\ParentController::class, 'attendance'])->name('attendance');
+            Route::get('/grades', [\App\Http\Controllers\Parent\ParentController::class, 'grades'])->name('grades');
+            Route::get('/fees', [\App\Http\Controllers\Parent\ParentController::class, 'fees'])->name('fees');
+            Route::get('/leave-requests', [\App\Http\Controllers\Parent\ParentController::class, 'leaveRequests'])->name('leave-requests');
+            Route::get('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'messages'])->name('messages');
+            Route::post('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'sendMessage'])->name('messages.send');
+        });
+    });
+
+    Route::prefix('parent')->name('parent.')->group(function () {
+        Route::get('/', \App\Http\Controllers\Parent\DashboardController::class)->name('dashboard');
+
+        Route::middleware(['auth', 'enforce.session'])->group(function () {
+            Route::get('/children', [\App\Http\Controllers\Parent\ParentController::class, 'index'])->name('children');
+            Route::get('/children/{studentId}', [\App\Http\Controllers\Parent\ParentController::class, 'child'])->name('child');
+            Route::get('/attendance', [\App\Http\Controllers\Parent\ParentController::class, 'attendance'])->name('attendance');
+            Route::get('/grades', [\App\Http\Controllers\Parent\ParentController::class, 'grades'])->name('grades');
+            Route::get('/fees', [\App\Http\Controllers\Parent\ParentController::class, 'fees'])->name('fees');
+            Route::get('/leave-requests', [\App\Http\Controllers\Parent\ParentController::class, 'leaveRequests'])->name('leave-requests');
+            Route::get('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'messages'])->name('messages');
+            Route::post('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'sendMessage'])->name('messages.send');
+        });
+    });
+
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Notifications\NotificationsController::class, 'index'])->name('index');
+        Route::post('/mark-read/{id}', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAsRead'])->name('mark-read');
+        Route::post('/mark-all-read', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAllAsRead'])->name('mark-all-read');
     });
 
     Route::prefix('super-admin')->name('super-admin.')->group(function () {
@@ -92,5 +137,11 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('school-admin')->name('school-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SchoolAdmin\DashboardController::class)->name('dashboard');
+
+        Route::middleware(['auth', 'enforce.session'])->group(function () {
+            Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->name('announcements');
+            Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->name('announcements.create');
+            Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->name('announcements.store');
+        });
     });
 });

@@ -1,13 +1,4 @@
-<?php
-/**
- * Shared public marketing footer.
- */
-$supportEmail = defined('APP_SUPPORT_EMAIL') ? APP_SUPPORT_EMAIL : 'support@academics.app';
-?>
 <footer class="ac-footer">
-    <span class="ac-footer-orb ac-footer-orb-one" aria-hidden="true"></span>
-    <span class="ac-footer-orb ac-footer-orb-two" aria-hidden="true"></span>
-
     <div class="container position-relative">
         <div class="ac-footer-cta">
             <div class="ac-footer-cta-copy">
@@ -34,9 +25,9 @@ $supportEmail = defined('APP_SUPPORT_EMAIL') ? APP_SUPPORT_EMAIL : 'support@acad
                 </p>
 
                 <div class="ac-footer-contact">
-                    <a href="mailto:<?php echo e($supportEmail); ?>">
+                    <a href="mailto:support@academics.app">
                         <i class="fas fa-envelope"></i>
-                        <span><?php echo e($supportEmail); ?></span>
+                        <span>support@academics.app</span>
                     </a>
                     <span>
                         <i class="fas fa-clock"></i>
@@ -65,7 +56,7 @@ $supportEmail = defined('APP_SUPPORT_EMAIL') ? APP_SUPPORT_EMAIL : 'support@acad
                 <ul class="ac-footer-links">
                     <li><a href="register.php">Start free month</a></li>
                     <li><a href="auth/login.php">Sign in</a></li>
-                    <li><a href="auth/register.php">Create user account</a></li>
+                    <li><a href="auth/register.php">Create account</a></li>
                     <li><a href="contact.php">Contact us</a></li>
                 </ul>
             </div>
@@ -74,7 +65,7 @@ $supportEmail = defined('APP_SUPPORT_EMAIL') ? APP_SUPPORT_EMAIL : 'support@acad
                 <div class="ac-footer-note">
                     <span class="ac-footer-note-icon"><i class="fas fa-comments"></i></span>
                     <h6>What happens after the trial?</h6>
-                    <p>We&rsquo;ll talk to your team and tailor a plan around your school. No automatic charges, ever.</p>
+                    <p>We'll talk to your team and tailor a plan around your school. No automatic charges, ever.</p>
                     <a href="contact.php">Talk to our team <i class="fas fa-arrow-up-right-from-square"></i></a>
                 </div>
             </div>
