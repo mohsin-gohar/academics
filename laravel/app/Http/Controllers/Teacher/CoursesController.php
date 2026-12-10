@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers\Teacher;
+
+use App\Http\Controllers\Controller;
+use App\Models\Course;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class CoursesController extends Controller
+{
+    public function __invoke(): View
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+
+        $courses = Course::where('school_id', $schoolId)
+            ->with('instructor')
+            ->orderBy('course_name')
+            ->get();
+
+        return view('teacher.courses.index', compact('user', 'courses'));
+    }
+
+    public function create(): View
+    {
+        $user = Auth::user();
+        return view('teacher.courses.create', compact('user'));
+    }
+
+    public function store(Request $request)
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+
+        $request->validate([
+            'course_code' => ['required', 'string', 'max:50', 'unique:courses,course_code'],
+            'course_name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'credits' => ['required', 'integer', 'min:1'],
+            'instructor_id' => ['nullable', 'exists:users,id'],
+            'schedule' => ['nullable', 'string', 'max:100'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'capacity' => ['required', 'integer', 'min:1'],
+            'status' => ['required', 'in:Active,Inactive'],
+        ]);
+
+        $instructorId = $request->instructor_id;
+
+        $course = Course::create([
+            'school_id' => $schoolId,
+            'course_code' => $request->course_code,
+            'course_name' => $request->course_name,
+            'description' => $request->description,
+            'credits' => $request->credits,
+            'instructor_id' => $instructorId,
+            'schedule' => $request->schedule,
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
+            'capacity' => $request->capacity,
+            'status' => $request->status,
+            'created_by' => $user->id,
+        ]);
+
+        return back()->with('success', 'Course created successfully.');
+    }
+
+    public function edit(string $id): View
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+
+        $course = Course::where('school_id', $schoolId)
+            ->where('id', $id)
+            ->with('instructor')
+            ->firstOrFail();
+
+        return view('teacher.courses.edit', compact('user', 'course'));
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+
+        $course = Course::where('school_id', $schoolId)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $request->validate([
+            'course_code' => ['required', 'string', 'max:50', "unique:courses,course_code,{$course->id}"],
+            'course_name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'credits' => ['required', 'integer', 'min:1'],
+            'instructor_id' => ['nullable', 'exists:users,id'],
+            'schedule' => ['nullable', 'string', 'max:100'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'capacity' => ['required', 'integer', 'min:1'],
+            'status' => ['required', 'in:Active,Inactive'],
+        ]);
+
+        $instructorId = $request->instructor_id;
+
+        $course->update([
+            'course_code' => $request->course_code,
+            'course_name' => $request->course_name,
+            'description' => $request->description,
+            'credits' => $request->credits,
+            'instructor_id' => $instructorId,
+            'schedule' => $request->schedule,
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
+            'capacity' => $request->capacity,
+            'status' => $request->status,
+        ]);
+
+        return back()->with('success', 'Course updated successfully.');
+    }
+
+    public function destroy(string $id)
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+
+        $course = Course::where('school_id', $schoolId)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $course->delete();
+
+        return back()->with('success', 'Course deleted successfully.');
+    }
+}
