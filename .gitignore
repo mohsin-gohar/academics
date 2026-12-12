@@ -27,9 +27,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Database Backups / Dumps
+# Database Backups & Deployment Archives
 *.sql.gz
 *.sql.bak
+*.zip
 database/backups/
 
 # Dependency directories

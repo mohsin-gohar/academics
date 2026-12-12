@@ -31,12 +31,29 @@ $pages = [
     'errors/403.php',
     'errors/404.php',
     'errors/500.php',
+    'dashboard/principal.php',
+    'dashboard/accountant.php',
+    'dashboard/hr-manager.php',
+    'dashboard/librarian.php',
+    'dashboard/transport-manager.php',
+    'principal/index.php',
+    'accountant/index.php',
+    'hr/index.php',
+    'hr/leave.php',
+    'hr/payroll.php',
+    'library/index.php',
+    'transport/index.php',
 ];
 
 $roles = [
     'admin' => ['email' => 'admin@edusphere.com', 'password' => 'Admin@123'],
     'teacher' => ['email' => 'teacher@edusphere.com', 'password' => 'Teacher@123'],
     'student' => ['email' => 'student@edusphere.com', 'password' => 'Student@123'],
+    'principal' => ['email' => 'principal@sch001.com', 'password' => 'Principal@123'],
+    'accountant' => ['email' => 'accountant@sch001.com', 'password' => 'Accountant@123'],
+    'hr_manager' => ['email' => 'hr@sch001.com', 'password' => 'HrManager@123'],
+    'librarian' => ['email' => 'librarian@sch001.com', 'password' => 'Librarian@123'],
+    'transport_manager' => ['email' => 'transport@sch001.com', 'password' => 'Transport@123'],
 ];
 
 echo "====================================================================\n";

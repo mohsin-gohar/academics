@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers\Academic;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Academic\StoreSectionRequest;
+use App\Http\Requests\Academic\UpdateSectionRequest;
+use App\Models\Section;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class SectionsController extends Controller
+{
+    private const WRITE_ROLES = ['super_admin', 'admin', 'principal'];
+
+    public function index(Request $request): View
+    {
+        $user = Auth::user();
+        $query = Section::whereHas('classModel', function ($q) use ($user) {
+            $q->where('classModel.school_id', $user->school_id);
+        });
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('section_code', 'like', '%' . $search . '%')
+                    ->orWhere('section_name', 'like', '%' . $search . '%');
+            });
+        }
+
+        if ($request->filled('class_id')) {
+            $query->where('class_id', $request->input('class_id'));
+        }
+
+        $sections = $query->orderBy('section_name')->paginate(15)->withQueryString();
+
+        return view('academic.sections.index', compact('sections'));
+    }
+
+    public function create(): View
+    {
+        $this->authorizeWrite();
+
+        $user = Auth::user();
+        $classes = \App\Models\Class::where('school_id', $user->school_id)
+            ->orderBy('class_name')
+            ->get();
+
+        return view('academic.sections.create', compact('classes'));
+    }
+
+    public function store(StoreSectionRequest $request): \Illuminate\Http\RedirectResponse
+    {
+        $this->authorizeWrite();
+
+        $section = Section::create(array_merge($request->validated(), [
+            'class_id' => $request->input('class_id'),
+        ]));
+
+        return redirect()->route('sections.index')->with('success', 'Section created successfully.');
+    }
+
+    public function edit(string $id): View
+    {
+        $this->authorizeWrite();
+
+        $section = $this->scopedSection($id);
+
+        $classes = \App\Models\Class::where('school_id', Auth::user()->school_id)
+            ->orderBy('class_name')
+            ->get();
+
+        return view('academic.sections.edit', compact('section', 'classes'));
+    }
+
+    public function update(UpdateSectionRequest $request, string $id): \Illuminate\Http\RedirectResponse
+    {
+        $this->authorizeWrite();
+
+        $section = $this->scopedSection($id);
+
+        $section->update($request->validated());
+
+        return redirect()->route('sections.index')->with('success', 'Section updated successfully.');
+    }
+
+    public function destroy(string $id)
+    {
+        $this->authorizeWrite();
+
+        $section = $this->scopedSection($id);
+
+        $section->delete();
+
+        return redirect()->route('sections.index')->with('success', 'Section deleted successfully.');
+    }
+
+    private function scopedSection(string $id): Section
+    {
+        $user = Auth::user();
+
+        return Section::whereHas('classModel', function ($q) use ($user) {
+            $q->where('classModel.school_id', $user->school_id);
+        })->where('id', $id)->firstOrFail();
+    }
+
+    private function authorizeWrite(): void
+    {
+        $user = Auth::user();
+
+        if (! in_array($user->role, self::WRITE_ROLES, true)) {
+            abort(403, 'You do not have permission to perform this action.');
+        }
+    }
+}

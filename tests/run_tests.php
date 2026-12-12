@@ -12,13 +12,21 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/db.php';
 startSecureSession();
 
+// Seed deterministic data only for the isolated CI/test database.
+require_once __DIR__ . '/fixtures.php';
+
 // Core suites
 require_once __DIR__ . '/AuthTest.php';
 require_once __DIR__ . '/TasksTest.php';
 require_once __DIR__ . '/StudentsCoursesTest.php';
+require_once __DIR__ . '/LeaveTest.php';
 require_once __DIR__ . '/SecurityTest.php';
 require_once __DIR__ . '/EventsAlertsTest.php';
 require_once __DIR__ . '/SaasTest.php';
+require_once __DIR__ . '/TenantIsolationTest.php';
+require_once __DIR__ . '/ExpandedTenantIsolationTest.php';
+require_once __DIR__ . '/HardeningTest.php';
+require_once __DIR__ . '/EnterpriseRolesTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -42,12 +50,17 @@ $suites = [
     'Durable Sessions & Cache' => new TestRuntimePersistenceSuite($pdo),
     'Mandatory Tasks Module & Lifecycle' => new TasksTest($pdo),
     'Students, Courses & Enrollments'   => new StudentsCoursesTest($pdo),
+    'Leave Requests & Parent Scope'     => new LeaveTest($pdo),
     'Database Models & Constraints (test_models)' => new TestModelsSuite($pdo),
     'Security, SQLi, XSS & Injection'   => new SecurityTest($pdo),
     'Security Hardening & RBAC (test_security)' => new TestSecuritySuite($pdo),
     'School Events, Holidays & Alerts'  => new EventsAlertsTest($pdo),
     'Advanced Features: Attendance, Grades, Fees, Timetable (test_features)' => new TestFeaturesSuite($pdo),
     'SaaS Plans, Trials & Subscriptions' => new SaasTest($pdo),
+    'Multi-school tenant isolation' => new TenantIsolationTest($pdo),
+    'Expanded Tenant Isolation (11 Sensitive Modules)' => new ExpandedTenantIsolationTest($pdo),
+    'Production hardening regressions' => new HardeningTest($pdo),
+    'Enterprise roles, permissions & module schema' => new EnterpriseRolesTest($pdo),
 ];
 
 $totalTests = 0;

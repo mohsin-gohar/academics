@@ -2,7 +2,7 @@
 /**
  * Verification of All Web Routes
  */
-$baseUrl = 'http://localhost/student-task-manager';
+$baseUrl = rtrim((string)(getenv('ACADEMICS_BASE') ?: 'http://localhost/student-task-manager'), '/');
 
 $routes = [
     '/index.php' => 200,

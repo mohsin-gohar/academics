@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class RegisterRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'school_name' => ['required', 'string', 'max:150'],
+            'school_code' => ['required', 'string', 'max:20', 'unique:schools,school_code'],
+            'subdomain' => ['nullable', 'string', 'max:50', 'alpha_dash', 'unique:schools,subdomain'],
+            'school_email' => ['required', 'email', 'max:150', 'unique:schools,school_email'],
+            'school_phone' => ['nullable', 'string', 'max:20'],
+            'school_address' => ['nullable', 'string', 'max:500'],
+            'owner_name' => ['required', 'string', 'max:100'],
+            'admin_email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:10', 'confirmed'],
+        ];
+    }
+}

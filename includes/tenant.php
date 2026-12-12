@@ -74,24 +74,21 @@ function requireParent(): void {
 
 /** Roles that are scoped to a single school. */
 function tenant_scoped_roles(): array {
-    return ['school_admin', 'teacher', 'student', 'parent', 'admin'];
+    return ['school_admin', 'principal', 'accountant', 'hr_manager', 'librarian', 'transport_manager', 'teacher', 'student', 'parent', 'admin'];
 }
 
 /**
  * Build a SQL scope fragment for a school-owned column.
- * Super admins see everything (1=1); school users only their school.
+ * No signed-in school means no rows. Platform admins do not inherit every tenant.
  *
  * @return array{0:string,1:array}
  */
 function school_scope(string $column, ?PDO $pdo = null): array {
-    if (isSuperAdmin()) {
-        return ['1=1', []];
-    }
     $sid = currentSchoolId();
-    if ($sid === null) {
+    if ($sid === null || (int)$sid <= 0) {
         return ['1=0', []];
     }
-    return ["$column = ?", [$sid]];
+    return ["$column = ?", [(int)$sid]];
 }
 
 /**
@@ -107,9 +104,8 @@ function apply_school_scope(array &$where, array &$params, string $column, ?PDO 
  * Stop cross-school access to a single record.
  */
 function require_record_school(array $record, string $column = 'school_id'): void {
-    if (isSuperAdmin()) return;
-    $recordSchool = isset($record[$column]) ? (int)$record[$column] : null;
-    if ($recordSchool === null || $recordSchool !== currentSchoolId()) {
+    $recordSchool = isset($record[$column]) ? (int)$record[$column] : 0;
+    if (!can_access_school($recordSchool > 0 ? $recordSchool : null)) {
         http_response_code(403);
         header('Location: ' . getBasePath() . 'errors/403.php');
         exit;
@@ -118,8 +114,8 @@ function require_record_school(array $record, string $column = 'school_id'): voi
 
 /** True when the record belongs to the current actor's school. */
 function can_access_school(?int $schoolId): bool {
-    if (isSuperAdmin()) return true;
-    return $schoolId !== null && $schoolId === currentSchoolId();
+    $sid = currentSchoolId();
+    return $schoolId !== null && $sid !== null && (int)$schoolId === (int)$sid;
 }
 
 /** Role-aware post-login destination. */
@@ -128,9 +124,24 @@ function tenant_home_for_role(string $role): string {
         case 'super_admin':
             return 'dashboard.php';
         case 'school_admin':
+        case 'admin':
             return 'school-admin/dashboard.php';
+        case 'principal':
+            return 'dashboard/principal.php';
+        case 'accountant':
+            return 'dashboard/accountant.php';
+        case 'hr_manager':
+            return 'dashboard/hr-manager.php';
+        case 'librarian':
+            return 'dashboard/librarian.php';
+        case 'transport_manager':
+            return 'dashboard/transport-manager.php';
         case 'parent':
             return 'parent/dashboard.php';
+        case 'teacher':
+            return 'dashboard/teacher.php';
+        case 'student':
+            return 'dashboard/student.php';
         default:
             return 'dashboard.php';
     }
@@ -147,6 +158,11 @@ function tenant_role_label(string $role): string {
         'super_admin' => 'Super Admin',
         'school_admin' => 'School Admin',
         'admin' => 'Administrator',
+        'principal' => 'Principal',
+        'accountant' => 'Accountant',
+        'hr_manager' => 'HR Manager',
+        'librarian' => 'Librarian',
+        'transport_manager' => 'Transport Manager',
         'teacher' => 'Teacher',
         'student' => 'Student',
         'parent' => 'Parent / Guardian',
