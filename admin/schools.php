@@ -18,6 +18,8 @@ $statusOptions = ['active' => 'Active', 'trial' => 'Trial', 'suspended' => 'Susp
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $errors[] = 'Invalid security token. Please refresh and try again.';
+    } elseif (demoSensitiveActionBlocked('manage schools')) {
+        $errors[] = 'School management is read-only in the demo environment.';
     } else {
         $action = $_POST['action'] ?? '';
         $id = (int)($_POST['id'] ?? 0);

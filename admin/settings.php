@@ -18,6 +18,8 @@ $errors  = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $errors[] = 'Invalid security token. Please refresh and try again.';
+    } elseif (demoSensitiveActionBlocked('change settings')) {
+        $errors[] = 'Settings are read-only in the demo environment.';
     } else {
         $section = $_POST['section'] ?? ($schoolId ? 'school' : 'platform');
 

@@ -34,7 +34,7 @@ class Examination extends Model
 
     public function classModel(): BelongsTo
     {
-        return $this->belongsTo(Class::class);
+        return $this->belongsTo(SchoolClass::class);
     }
 
     public function subject(): BelongsTo

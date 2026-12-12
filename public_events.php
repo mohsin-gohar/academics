@@ -276,6 +276,7 @@
             .filter-pills .btn{white-space:nowrap;padding:0.2rem 0.4rem;font-size:0.55rem}
         }
     </style>
+    <link rel="stylesheet" href="assets/css/public-premium.css">
 </head>
 <body>
 

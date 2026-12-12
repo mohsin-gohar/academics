@@ -5,6 +5,11 @@ require_once '../config/db.php';
 requireAdmin();
 requirePost();
 
+if (demoSensitiveActionBlocked('delete user')) {
+    header('Location: users.php?error=' . urlencode('User deletion is disabled in the demo environment.'));
+    exit;
+}
+
 $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT) ?: 0;
 if ($id <= 0 || $id === (int)($_SESSION['user_id'] ?? 0) || !validateCsrfToken($_POST['csrf_token'] ?? '')) {
     header('Location: users.php?error=' . urlencode('Invalid request or security token.'));

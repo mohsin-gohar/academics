@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Academic\StoreClassRequest;
 use App\Http\Requests\Academic\UpdateClassRequest;
-use App\Models\Class;
+use App\Models\SchoolClass;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -17,7 +17,7 @@ class ClassesController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $query = Class::where('school_id', $user->school_id);
+        $query = SchoolClass::where('school_id', $user->school_id);
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -47,7 +47,7 @@ class ClassesController extends Controller
     {
         $this->authorizeWrite();
 
-        $class = Class::create(array_merge($request->validated(), [
+        $class = SchoolClass::create(array_merge($request->validated(), [
             'school_id' => $this->user()->school_id,
             'created_by' => $this->user()->id,
         ]));
@@ -59,7 +59,7 @@ class ClassesController extends Controller
     {
         $this->authorizeWrite();
 
-        $class = $this->scopedClass($id);
+        $class = $this->scopedSchoolClass($id);
 
         return view('academic.classes.edit', compact('class'));
     }
@@ -68,7 +68,7 @@ class ClassesController extends Controller
     {
         $this->authorizeWrite();
 
-        $class = $this->scopedClass($id);
+        $class = $this->scopedSchoolClass($id);
 
         $class->update($request->validated());
 
@@ -79,7 +79,7 @@ class ClassesController extends Controller
     {
         $this->authorizeWrite();
 
-        $class = $this->scopedClass($id);
+        $class = $this->scopedSchoolClass($id);
 
         // Delete dependent sections first (transactional safety).
         $class->sections()->delete();
@@ -89,11 +89,11 @@ class ClassesController extends Controller
         return redirect()->route('classes.index')->with('success', 'Class deleted successfully.');
     }
 
-    private function scopedClass(string $id): Class
+    private function scopedSchoolClass(string $id): SchoolClass
     {
         $user = Auth::user();
 
-        return Class::where('school_id', $user->school_id)
+        return SchoolClass::where('school_id', $user->school_id)
             ->where('id', $id)
             ->firstOrFail();
     }

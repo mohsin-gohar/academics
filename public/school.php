@@ -118,6 +118,7 @@ $activeAlert = getActiveEmergencyAlert($pdo, (int)$school['id']);
         @media (max-width: 520px) { .nav-actions .btn-ghost { display: none; } .hero h1 { font-size: 2rem; } .stat-grid { grid-template-columns: 1fr 1fr; } .brand-name { font-size: .92rem; } }
     </style>
     <link rel="stylesheet" href="../assets/css/edustudy-theme.css">
+    <link rel="stylesheet" href="../assets/css/public-premium.css">
 </head>
 <body class="school-public-page">
     <nav class="pub-nav">

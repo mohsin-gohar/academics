@@ -4,6 +4,8 @@
  * Academics Student Management System
  */
 
+require_once __DIR__ . '/demo.php';
+
 // Start a secure session using shared database storage when a database is available.
 function startSecureSession() {
     if (session_status() !== PHP_SESSION_NONE) {
@@ -537,6 +539,13 @@ function sendPasswordResetEmail(string $email, string $token): bool
 {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[a-f0-9]{64}$/', $token)) {
         return false;
+    }
+
+    // Demo environment: never deliver real email. The generic UI message is
+    // preserved; the suppressed message is only written to the server log.
+    if (demoMailSuppressed()) {
+        error_log('Demo mode: password reset email suppressed for ' . $email);
+        return true;
     }
 
     // Reset links sent by email must be absolute and point to /auth/reset_password.php.

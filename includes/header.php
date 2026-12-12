@@ -104,6 +104,9 @@ $csrf_token = generateCsrfToken();
     <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo $base; ?>assets/css/style.css">
     <link rel="stylesheet" href="<?php echo $base; ?>assets/css/edustudy-theme.css">
+    <?php if ($is_public): ?>
+    <link rel="stylesheet" href="<?php echo $base; ?>assets/css/public-premium.css">
+    <?php endif; ?>
     <?php if (function_exists('isLoggedIn') && isLoggedIn()): ?>
     <?php
         require_once __DIR__ . '/push.php';
@@ -132,6 +135,7 @@ $csrf_token = generateCsrfToken();
     <meta name="csrf-token" content="<?php echo $csrf_token; ?>">
 </head>
 <body>
+    <?php if (isLoggedIn() && !$is_auth && !$is_public): echo demoBannerHtml(); endif; ?>
     <?php 
     // Wrap with ERP floating sidebar and main content canvas on all internal pages when logged in
     if (isLoggedIn() && !$is_auth && !$is_public): 

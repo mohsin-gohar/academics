@@ -18,7 +18,7 @@ function load_env(?string $path = null): void
         if (strpos($line, '=') === false) continue;
         [$key, $value] = array_map('trim', explode('=', $line, 2));
         $value = trim($value, "\"' ");
-        if (!array_key_exists($key, $_SERVER) && !array_key_exists($key, $_ENV)) {
+        if (getenv($key) === false && !array_key_exists($key, $_SERVER) && !array_key_exists($key, $_ENV)) {
             putenv("$key=$value");
             $_ENV[$key] = $value;
             $_SERVER[$key] = $value;

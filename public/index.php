@@ -65,6 +65,7 @@ p.lead{color:#64748b;max-width:620px;margin:0}
 .empty{text-align:center;padding:70px 20px;color:#64748b}
 </style>
 <link rel="stylesheet" href="../assets/css/edustudy-theme.css">
+<link rel="stylesheet" href="../assets/css/public-premium.css">
 </head>
 <body>
 <header class="top"><div class="wrap">

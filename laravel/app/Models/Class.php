@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Class extends Model
+class SchoolClass extends Model
 {
     use HasFactory;
+
+    protected $table = 'classes';
 
     protected $fillable = [
         'school_id',
