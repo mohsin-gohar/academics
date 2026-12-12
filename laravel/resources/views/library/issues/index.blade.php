@@ -33,7 +33,7 @@
                             <td>{{ $issue->issued_at ? $issue->issued_at->format('M d, Y') : '—' }}</td>
                             <td>{{ $issue->due_date ? $issue->due_date->format('M d, Y') : '—' }}</td>
                             <td>
-                                <span class="badge bg-{{ match($issue->status, ['active' => 'warning', 'returned' => 'success', 'lost' => 'danger']) }}">
+                                <span class="badge bg-{{ match($issue->status) { 'active' => 'warning', 'returned' => 'success', 'lost' => 'danger', default => 'secondary' } }}">
                                     {{ ucfirst($issue->status) }}
                                 </span>
                             </td>

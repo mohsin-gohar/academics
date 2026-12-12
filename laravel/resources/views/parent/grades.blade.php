@@ -20,7 +20,7 @@
                 @foreach ($gradesData->grades as $grade)
                 <tr>
                     <td>{{ optional($grade->course)->course_name ?? 'N/A' }}</td>
-                    <td>{{ optional($grade->grade_letter ?? $grade->grade)' ?? 'N/A' }}</td>
+                    <td>{{ $grade->grade_letter ?? $grade->grade ?? 'N/A' }}</td>
                     <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
                 </tr>
                 @endforeach

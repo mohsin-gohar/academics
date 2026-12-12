@@ -576,7 +576,10 @@
                     <h4>No schools found</h4>
                     <p>Try a different search term below.</p>
                     <div class="ac-school-stats mt-3">
-                        <input type="text" class="form-control form-control-sm" placeholder="Search by school name or code..." style="border-radius: 6px; border: 1px solid var(--border); margin-top: 0.5rem;">
+                        <form method="get" action="index.php" class="mb-0">
+                            <input type="text" name="q" class="form-control form-control-sm" placeholder="Search by school name or code..." style="border-radius: 6px; border: 1px solid var(--border);">
+                            <button type="submit" class="btn btn-sm btn-primary mt-2">Search</button>
+                        </form>
                     </div>
                 </div>
             </div>

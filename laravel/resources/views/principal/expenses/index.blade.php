@@ -32,12 +32,12 @@
                             <td>{{ $expense->expense_date->format('M d, Y') }}</td>
                             <td>{{ $expense->category ?? '—' }}</td>
                             <td>
-                                <span class="badge bg-{{ match($expense->payment_method, ['cash' => 'success', 'bank' => 'info', 'cheque' => 'warning']) }}">
+                                <span class="badge bg-{{ match($expense->payment_method) { 'cash' => 'success', 'bank' => 'info', 'cheque' => 'warning', default => 'secondary' } }}">
                                     {{ ucfirst($expense->payment_method) }}
                                 </span>
                             </td>
                             <td>
-                                <span class="badge bg-{{ match($expense->status, ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger', 'paid' => 'secondary']) }}">
+                                <span class="badge bg-{{ match($expense->status) { 'pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger', 'paid' => 'secondary', default => 'secondary' } }}">
                                     {{ ucfirst($expense->status) }}
                                 </span>
                             </td>

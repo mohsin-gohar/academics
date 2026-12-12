@@ -52,7 +52,7 @@
                         <h5 class="mb-1">{{ $student->full_name }}</h5>
                         <small>{{ $student->student_number }}</small>
                     </div>
-                    <p class="mb-1">{{ ucfirst($student->attendances->where('status', 'Present')->count() ?? 0)) }} present / {{ $student->attendances->where('status', 'Absent')->count() ?? 0)) }} absent</p>
+                    <p class="mb-1">{{ optional($student->attendances)->where('status', 'present')->count() ?? 0 }} present / {{ optional($student->attendances)->where('status', 'absent')->count() ?? 0 }} absent</p>
                 </a>
                 @endforeach
                 @if (count($linkedStudents) == 0)
@@ -72,7 +72,7 @@
                     <a href="{{ route('parent.messages') }}" class="btn btn-link text-primary stretched-link">Messages</a>
                 </div>
                 <div class="col-6">
-                    <a href="{{ route('parent.leaveRequests') }}" class="btn btn-link text-primary stretched-link">Leave Requests</a>
+                    <a href="{{ route('parent.leave-requests') }}" class="btn btn-link text-primary stretched-link">Leave Requests</a>
                 </div>
                 <div class="col-6">
                     <a href="{{ route('parent.messages') . '?type=sent' }}" class="btn btn-link text-primary stretched-link">Send Message</a>

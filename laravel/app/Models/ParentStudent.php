@@ -10,6 +10,8 @@ class ParentStudent extends Model
 {
     use HasFactory;
 
+    protected $table = 'parent_student';
+
     protected $fillable = [
         'school_id',
         'parent_id',

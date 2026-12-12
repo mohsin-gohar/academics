@@ -13,6 +13,16 @@ use Illuminate\Support\Facades\Auth;
 
 class TransportAllocationsController extends Controller
 {
+    public function index(): View
+    {
+        return $this->__invoke();
+    }
+
+    public function show(string $id): View
+    {
+        return $this->edit($id);
+    }
+
     public function __invoke(): View
     {
         $user = Auth::user();

@@ -7,7 +7,7 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Announcements</h5>
-            <a href="{{ route('announcements.create') }}" class="btn btn-primary btn-sm">
+            <a href="{{ route('school-admin.announcements.create') }}" class="btn btn-primary btn-sm">
                 <i class="fas fa-plus me-1"></i> Post Announcement
             </a>
         </div>
@@ -31,12 +31,12 @@
                             <td>{{ $index + 1 }}</td>
                             <td>{{ $announcement->title }}</td>
                             <td>
-                                <span class="badge bg-{{ match($announcement->target_roles, ['all' => 'info', 'student' => 'success', 'parent' => 'warning', 'teacher' => 'danger']) }}">
+                                <span class="badge bg-{{ match($announcement->target_roles) { 'all' => 'info', 'student' => 'success', 'parent' => 'warning', 'teacher' => 'danger', default => 'secondary' } }}">
                                     {{ ucfirst($announcement->target_roles) }}
                                 </span>
                             </td>
                             <td>
-                                <span class="badge bg-{{ match($announcement->priority, ['Low' => 'secondary', 'Normal' => 'info', 'High' => 'warning', 'Urgent' => 'danger']) }}">
+                                <span class="badge bg-{{ match(strtolower((string)$announcement->priority)) { 'low' => 'secondary', 'normal' => 'info', 'high' => 'warning', 'urgent' => 'danger', default => 'info' } }}">
                                     {{ $announcement->priority }}
                                 </span>
                             </td>

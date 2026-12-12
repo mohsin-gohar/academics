@@ -10,6 +10,8 @@ class TransportMaintenance extends Model
 {
     use HasFactory;
 
+    protected $table = 'transport_maintenance';
+
     protected $fillable = [
         'school_id',
         'vehicle_id',

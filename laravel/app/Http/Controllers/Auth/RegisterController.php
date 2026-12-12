@@ -25,13 +25,14 @@ class RegisterController extends Controller
         $school = School::create([
             'school_name' => $data['school_name'],
             'school_code' => Str::upper(Str::substr($data['school_code'], 0, 20)),
-            'subdomain' => Str::lower($data['subdomain']),
+            'subdomain' => ! empty($data['subdomain']) ? Str::lower($data['subdomain']) : null,
             'school_email' => $data['school_email'],
             'school_phone' => $data['school_phone'] ?? null,
             'school_address' => $data['school_address'] ?? null,
             'owner_name' => $data['owner_name'],
             'status' => 'trial',
             'plan' => 'basic',
+            'subscription_plan' => 'basic',
             'trial_ends_at' => now()->addDays(30),
             'is_active' => 1,
         ]);

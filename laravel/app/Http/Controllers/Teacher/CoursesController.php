@@ -4,12 +4,24 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class CoursesController extends Controller
 {
+    public function index(): View
+    {
+        return $this->__invoke();
+    }
+
+    public function show(string $id): View
+    {
+        return $this->edit($id);
+    }
+
     public function __invoke(): View
     {
         $user = Auth::user();
@@ -26,6 +38,10 @@ class CoursesController extends Controller
     public function create(): View
     {
         $user = Auth::user();
+
+        // Authorization: only teachers can access course creation
+        Gate::authorize('manage courses', $user);
+
         return view('teacher.courses.create', compact('user'));
     }
 
@@ -34,8 +50,11 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Authorization: only teachers can create courses
+        Gate::authorize('manage courses', $user);
+
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', 'unique:courses,course_code'],
+            'course_code' => ['required', 'string', 'max:50', 'unique:courses,course_code,NULL,school_id,'.$schoolId],
             'course_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
@@ -47,7 +66,12 @@ class CoursesController extends Controller
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
+        // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
+        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
+        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
+            abort(403, 'Instructor does not belong to your school.');
+        }
 
         $course = Course::create([
             'school_id' => $schoolId,
@@ -77,6 +101,9 @@ class CoursesController extends Controller
             ->with('instructor')
             ->firstOrFail();
 
+        // Authorization: only teacher who created the course or staff can edit
+        Gate::authorize('manage courses', $user);
+
         return view('teacher.courses.edit', compact('user', 'course'));
     }
 
@@ -89,8 +116,11 @@ class CoursesController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
+        // Authorization: only teacher who created the course or staff can update
+        Gate::authorize('manage courses', $user);
+
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', "unique:courses,course_code,{$course->id}"],
+            'course_code' => ['required', 'string', 'max:50', "unique:courses,course_code,{$course->id},school_id,".$schoolId],
             'course_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
@@ -102,7 +132,12 @@ class CoursesController extends Controller
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
+        // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
+        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
+        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
+            abort(403, 'Instructor does not belong to your school.');
+        }
 
         $course->update([
             'course_code' => $request->course_code,

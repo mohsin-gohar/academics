@@ -36,7 +36,7 @@
                             <td>{{ number_format($invoice->payments->sum('amount'), 2) }}</td>
                             <td>{{ number_format($invoice->balance, 2) }}</td>
                             <td>
-                                <span class="badge bg-{{ match($invoice->status, ['unpaid' => 'success', 'overdue' => 'danger', 'paid' => 'secondary']) }}">
+                                <span class="badge bg-{{ match($invoice->status) { 'unpaid' => 'warning', 'overdue' => 'danger', 'paid' => 'success', default => 'secondary' } }}">
                                     {{ ucfirst($invoice->status) }}
                                 </span>
                             </td>

@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Notifications;
 
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class NotificationsController extends Controller
@@ -14,37 +15,38 @@ class NotificationsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $notifications = Notification::where('school_id', $schoolId)
-            ->orWhereNull('school_id')
-            ->where(function ($query) {
-                $query->where('user_id', $user->id)
-                      ->orWhere(function ($query) {
-                          $query->whereNull('user_id');
-                      });
+        $notifications = Notification::where(function ($q) use ($schoolId) {
+                $q->where('school_id', $schoolId)->orWhereNull('school_id');
             })
-            ->orderBy('created_at', 'desc')
+            ->where(function ($query) use ($user) {
+                $query->where('user_id', $user->id)->orWhereNull('user_id');
+            })
+            ->orderByDesc('created_at')
             ->get();
 
         return view('notifications.index', compact('user', 'notifications'));
     }
 
-    public function markAsRead(string $id): \Illuminate\Http\RedirectResponse
+    public function markAsRead(string $id): RedirectResponse
     {
-        $notification = Notification::where('school_id', Auth::user()->school_id)
-            ->where('id', $id)
+        $user = Auth::user();
+        $notification = Notification::where('id', $id)
+            ->where(function ($q) use ($user) {
+                $q->where('school_id', $user->school_id)->orWhereNull('school_id');
+            })
             ->firstOrFail();
 
-        $notification->markAsRead();
+        $notification->update(['is_read' => true]);
 
         return back()->with('success', 'Notification marked as read.');
     }
 
-    public function markAllAsRead(): \Illuminate\Http\RedirectResponse
+    public function markAllAsRead(): RedirectResponse
     {
-        Notification::where('school_id', Auth::user()->school_id)
+        $user = Auth::user();
+        Notification::where('user_id', $user->id)
             ->where('is_read', false)
-            ->where('user_id', Auth::user()->id)
-            ->update(['is_read' => true, 'read_at' => now()]);
+            ->update(['is_read' => true]);
 
         return back()->with('success', 'All notifications marked as read.');
     }

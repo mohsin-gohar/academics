@@ -7,7 +7,7 @@
     <div class="card">
         <div class="card-header">Announcement Details</div>
         <div class="card-body">
-            <form method="POST" action="{{ route('announcements.store') }}">
+            <form method="POST" action="{{ route('school-admin.announcements.store') }}">
                 @csrf
 
                 <div class="row mb-3">

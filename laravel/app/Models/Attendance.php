@@ -10,6 +10,8 @@ class Attendance extends Model
 {
     use HasFactory;
 
+    protected $table = 'attendance';
+
     protected $fillable = [
         'school_id',
         'student_id',

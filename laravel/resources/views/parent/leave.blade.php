@@ -20,8 +20,8 @@
             <tbody>
                 @foreach ($leaveRequests as $leave)
                 <tr>
-                    <td>{{ optional($leave->leave_type ?? 'N/A') }}</td>
-                    <td><span class="badge bg-{{ match($leave->status, ['approved' => 'success', 'rejected' => 'danger', 'pending' => 'warning']) }}">{{ ucfirst($leave->status) }}</span></td>
+                    <td>{{ $leave->leave_type ?? 'N/A' }}</td>
+                    <td><span class="badge bg-{{ match(strtolower((string)$leave->status)) { 'approved' => 'success', 'rejected' => 'danger', 'pending' => 'warning', default => 'secondary' } }}">{{ ucfirst($leave->status) }}</span></td>
                     <td>{{ $leave->start_date->format('M d') }} - {{ optional($leave->end_date)->format('M d') }}</td>
                     <td>{{ optional($leave->created_at)->format('M d, Y') }}</td>
                 </tr>

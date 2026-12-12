@@ -30,7 +30,7 @@
                         <tr>
                             <td>{{ $invoice->invoice_number }}</td>
                             <td>{{ number_format($invoice->amount, 2) }}</td>
-                            <td><span class="badge bg-{{ match($invoice->status, ['unpaid' => 'danger', 'overdue' => 'warning', 'paid' => 'success']) }}">{{ ucfirst($invoice->status) }}</span></td>
+                            <td><span class="badge bg-{{ match($invoice->status) { 'unpaid' => 'danger', 'overdue' => 'warning', 'paid' => 'success', default => 'secondary' } }}">{{ ucfirst($invoice->status) }}</span></td>
                             <td>{{ $invoice->due_date->format('M d, Y') }}</td>
                         </tr>
                         @endforeach
