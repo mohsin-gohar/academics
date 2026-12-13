@@ -48,7 +48,9 @@ class AuthTest extends TestCase
 
         $response = $this->actingAs($user)->get('/dashboard');
 
-        $response->assertStatus(200);
+        // /dashboard is a role router: it redirects each role to its workspace.
+        $response->assertRedirect(route('teacher.dashboard'));
+        $this->actingAs($user)->get(route('teacher.dashboard'))->assertStatus(200);
     }
 
     /** @test */

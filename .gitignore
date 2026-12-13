@@ -65,3 +65,7 @@ FRIEND_DEMO_ACCESS.md
 
 .vercel
 .env*
+
+# Playwright artifacts
+test-results/
+playwright-report/

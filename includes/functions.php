@@ -1660,7 +1660,7 @@ function permission_matrix(): array
         'attendance.manage', 'exams.manage', 'grades.enter', 'fees.manage',
         'payments.record', 'expenses.manage', 'expenses.approve', 'leave.approve',
         'hr.manage', 'payroll.manage', 'library.manage', 'transport.manage',
-        'reports.view', 'announcements.manage',
+        'reports.view', 'announcements.manage', 'tasks.manage',
     ];
     return [
         'super_admin'       => array_merge($all, ['platform.manage']),
@@ -1670,6 +1670,7 @@ function permission_matrix(): array
             'academic.manage', 'students.manage', 'teachers.manage',
             'attendance.manage', 'exams.manage', 'grades.enter',
             'expenses.approve', 'leave.approve', 'reports.view', 'announcements.manage',
+            'tasks.manage',
         ],
         'accountant'        => [
             'fees.manage', 'payments.record', 'expenses.manage', 'reports.view',
@@ -1679,7 +1680,7 @@ function permission_matrix(): array
         ],
         'librarian'         => ['library.manage', 'reports.view'],
         'transport_manager' => ['transport.manage', 'reports.view'],
-        'teacher'           => ['attendance.manage', 'grades.enter', 'reports.view'],
+        'teacher'           => ['attendance.manage', 'grades.enter', 'reports.view', 'tasks.manage'],
         'student'           => [],
         'parent'            => [],
     ];

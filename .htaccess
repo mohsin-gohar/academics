@@ -33,14 +33,19 @@ AddDefaultCharset UTF-8
 </FilesMatch>
 
 # Block direct web access to server-side only directories.
+# `scratch/` holds local developer scripts (some destructive) and must never
+# be web-reachable; the Laravel internals below are server-side only while
+# laravel/public remains deployable.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(storage|tests|database|config|includes)/ - [F,L]
+    RewriteRule ^(storage|tests|database|config|includes|scratch)/ - [F,L]
+    RewriteRule ^laravel/(app|bootstrap/cache|config|database|node_modules|resources|routes|storage|tests|vendor)/ - [F,L]
 </IfModule>
 
 # Fallback for hosts without mod_rewrite: deny these directories outright.
 <IfModule !mod_rewrite.c>
-    RedirectMatch 403 ^/(storage|tests|database|config|includes)/
+    RedirectMatch 403 ^/(storage|tests|database|config|includes|scratch)/
+    RedirectMatch 403 ^/laravel/(app|bootstrap/cache|config|database|node_modules|resources|routes|storage|tests|vendor)/
 </IfModule>
 
 # Deny legacy debug / one-off scripts if they are ever re-added.

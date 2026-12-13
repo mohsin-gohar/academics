@@ -18,9 +18,7 @@ class SectionsController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $query = Section::whereHas('classModel', function ($q) use ($user) {
-            $q->where('classModel.school_id', $user->school_id);
-        });
+        $query = Section::where('school_id', $user->school_id);
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -57,7 +55,7 @@ class SectionsController extends Controller
 
         $user = Auth::user();
 
-        $section = Section::create(array_merge($request->validated(), [
+        Section::create(array_merge($request->validated(), [
             'class_id' => $request->input('class_id'),
             'school_id' => $user->school_id,
         ]));
@@ -86,7 +84,7 @@ class SectionsController extends Controller
 
         $section->update($request->validated());
 
-        return redirect()->route('sections.index')->with('success', 'Section updated successfully.');
+        return redirect()->route('academic.sections.index')->with('success', 'Section updated successfully.');
     }
 
     public function destroy(string $id)
@@ -100,13 +98,23 @@ class SectionsController extends Controller
         return redirect()->route('academic.sections.index')->with('success', 'Section deleted successfully.');
     }
 
+    /**
+     * Resolve a section for the current tenant (404 missing, 403 cross-tenant).
+     */
     private function scopedSection(string $id): Section
     {
         $user = Auth::user();
+        $section = Section::find($id);
 
-        return Section::whereHas('classModel', function ($q) use ($user) {
-            $q->where('classModel.school_id', $user->school_id);
-        })->where('id', $id)->firstOrFail();
+        if (! $section) {
+            abort(404);
+        }
+
+        if ((int) $section->school_id !== (int) $user->school_id) {
+            abort(403, 'You do not have permission to access this section.');
+        }
+
+        return $section;
     }
 
     private function authorizeWrite(): void
@@ -115,6 +123,10 @@ class SectionsController extends Controller
 
         if (! in_array($user->role, self::WRITE_ROLES, true)) {
             abort(403, 'You do not have permission to perform this action.');
+        }
+
+        if (! $user->school_id) {
+            abort(403, 'A school context is required for this action.');
         }
     }
 }

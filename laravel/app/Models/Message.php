@@ -14,6 +14,8 @@ class Message extends Model
         'school_id',
         'sender_id',
         'receiver_id',
+        'subject',
+        'receiver_type',
         'content',
         'type',
         'read_status',

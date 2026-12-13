@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Academic;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreSectionRequest extends FormRequest
 {
@@ -13,9 +14,18 @@ class StoreSectionRequest extends FormRequest
 
     public function rules(): array
     {
+        $schoolId = $this->user()?->school_id;
+
         return [
-            'class_id' => ['required', 'integer', 'exists:classes,id'],
-            'section_code' => ['required', 'string', 'max:20'],
+            // A section may only reference a class from the user's own school.
+            'class_id' => [
+                'required', 'integer',
+                Rule::exists('classes', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
+            'section_code' => [
+                'required', 'string', 'max:20',
+                Rule::unique('sections', 'section_code')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'section_name' => ['required', 'string', 'max:100'],
             'capacity' => ['nullable', 'integer', 'min:0'],
             'room' => ['nullable', 'string', 'max:100'],

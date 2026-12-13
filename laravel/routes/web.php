@@ -14,8 +14,10 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
     // ----- Role workspaces -----
     Route::prefix('principal')->name('principal.')->group(function () {
         Route::get('/', \App\Http\Controllers\Principal\DashboardController::class)->name('dashboard');
-        Route::get('/workspace', \App\Http\Controllers\Principal\WorkspaceController::class)->name('workspace');
-        Route::post('/workspace/decide', [\App\Http\Controllers\Principal\WorkspaceController::class, 'decide'])->name('workspace.decide');
+        Route::middleware('role.only:principal')->group(function () {
+            Route::get('/workspace', \App\Http\Controllers\Principal\WorkspaceController::class)->name('workspace');
+            Route::post('/workspace/decide', [\App\Http\Controllers\Principal\WorkspaceController::class, 'decide'])->name('workspace.decide');
+        });
 
         Route::middleware(['role'])->group(function () {
             Route::get('/expenses', \App\Http\Controllers\Principal\ExpensesController::class)->name('expenses');
@@ -31,8 +33,10 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('accountant')->name('accountant.')->group(function () {
         Route::get('/', \App\Http\Controllers\Accountant\DashboardController::class)->name('dashboard');
-        Route::get('/finance-desk', \App\Http\Controllers\Accountant\FinanceDeskController::class)->name('finance-desk');
-        Route::post('/payment', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'storePayment'])->name('payment.store');
+        Route::middleware('role.only:accountant,school_admin,admin,principal')->group(function () {
+            Route::get('/finance-desk', \App\Http\Controllers\Accountant\FinanceDeskController::class)->name('finance-desk');
+            Route::post('/payment', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'storePayment'])->name('payment.store');
+        });
 
         Route::middleware(['role'])->group(function () {
             Route::get('/fees/create', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'create'])->name('fees.create');
@@ -52,18 +56,20 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
             Route::delete('/employees/{id}', [\App\Http\Controllers\Hr\EmployeeController::class, 'destroy'])->name('employees.destroy');
         });
 
-        Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->name('leave');
-        Route::post('/leave/decide', [\App\Http\Controllers\Hr\LeaveController::class, 'decide'])->name('leave.decide');
-        Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->name('payroll');
+        Route::middleware('role.only:hr_manager,school_admin,admin,principal')->group(function () {
+            Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->name('leave');
+            Route::post('/leave/decide', [\App\Http\Controllers\Hr\LeaveController::class, 'decide'])->name('leave.decide');
+            Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->name('payroll');
+        });
     });
 
-    Route::prefix('library')->name('library.')->group(function () {
+    Route::prefix('library')->name('library.')->middleware('role.only:librarian,school_admin,admin,principal')->group(function () {
         Route::get('/', \App\Http\Controllers\Library\DashboardController::class)->name('dashboard');
         Route::post('/issues/{issue}/return', [\App\Http\Controllers\Library\LibraryIssuesController::class, 'returnBook'])->name('issues.return');
         Route::resource('issues', \App\Http\Controllers\Library\LibraryIssuesController::class);
     });
 
-    Route::prefix('transport')->name('transport.')->group(function () {
+    Route::prefix('transport')->name('transport.')->middleware('role.only:transport_manager,school_admin,admin,principal')->group(function () {
         Route::get('/', \App\Http\Controllers\Transport\DashboardController::class)->name('dashboard');
         Route::resource('allocations', \App\Http\Controllers\Transport\TransportAllocationsController::class);
     });
@@ -84,7 +90,7 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
         Route::resource('students', \App\Http\Controllers\Student\StudentsController::class);
     });
 
-    Route::prefix('parent')->name('parent.')->group(function () {
+    Route::prefix('parent')->name('parent.')->middleware('role.only:parent')->group(function () {
         Route::get('/', \App\Http\Controllers\Parent\DashboardController::class)->name('dashboard');
         Route::get('/children', [\App\Http\Controllers\Parent\ParentController::class, 'index'])->name('children');
         Route::get('/children/{studentId}', [\App\Http\Controllers\Parent\ParentController::class, 'child'])->name('child');
@@ -108,19 +114,21 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('school-admin')->name('school-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SchoolAdmin\DashboardController::class)->name('dashboard');
-        Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->name('announcements');
-        Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->name('announcements.create');
-        Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->name('announcements.store');
+        Route::middleware('role.only:school_admin,admin,principal')->group(function () {
+            Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->name('announcements');
+            Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->name('announcements.create');
+            Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->name('announcements.store');
+        });
     });
 
     // ----- Academic: Classes & Sections -----
-    // Read operations available to all authenticated users (school-scoped).
     Route::prefix('academic')->name('academic.')->group(function () {
-        Route::get('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'index'])->name('classes.index');
-        Route::get('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'index'])->name('sections.index');
-
-        // Write operations require an administrative role (not student/parent).
+        // Students and parents are not allowed into the academic administration
+        // screens (see AcademicClassesTest / AcademicSectionsTest).
         Route::middleware(['role'])->group(function () {
+            Route::get('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'index'])->name('classes.index');
+            Route::get('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'index'])->name('sections.index');
+
             Route::get('/classes/create', [\App\Http\Controllers\Academic\ClassesController::class, 'create'])->name('classes.create');
             Route::post('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'store'])->name('classes.store');
             Route::get('/classes/{id}/edit', [\App\Http\Controllers\Academic\ClassesController::class, 'edit'])->name('classes.edit');

@@ -258,13 +258,6 @@ To import the legacy full dump, use `database.sql` manually via phpMyAdmin.
 2. Click the **Import** tab on the top menu bar.
 3. Click **Choose File** and select `database.sql` from the project root.
 4. Click **Import** at the bottom of the page.
-MariaDB / MySQL will create the `edusphere` database with all 18 tables (tenants, subscriptions, contact messages, and the original academic modules) and sample seed records.
-
-#### Option B: Manual Import via phpMyAdmin
-1. Open your browser and navigate to `http://localhost/phpmyadmin/`.
-2. Click the **Import** tab on the top menu bar.
-3. Click **Choose File** and select `database.sql` from the project root.
-4. Click **Import** at the bottom of the page.
 5. MariaDB / MySQL will create the `edusphere` database with all 18 tables (tenants, subscriptions, contact messages, and the original academic modules) and sample seed records.
 
 > Upgrading an existing installation? Run the idempotent SaaS migration once:
@@ -551,6 +544,8 @@ When presenting this project to your instructor or examiner, highlight these key
 
 
 ## 5. Local setup, migrations and verification
+
+Current verified status, external blockers and environment variables are tracked in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 1. Copy `.env.example` to `.env` and configure the local MySQL connection.
 2. Create the database named by `DB_NAME` (default `edusphere`).

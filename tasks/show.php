@@ -18,12 +18,27 @@ $task = $stmt->fetch();
 if (!$task) { header('Location: index.php?error=' . urlencode('Task not found.')); exit; }
 require_record_school($task);
 
-// Permission check: staff can see own, admin all, student only assigned
+// Permission check: admin sees all, staff sees tasks they created,
+// parents see tasks for their children, students only their own tasks.
 if (isStudent()) {
     $stmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ?");
     $stmt->execute([$user_id]);
     $st = $stmt->fetch();
     if (!$st || $task['student_id'] != $st['id']) {
+        header('Location: ../errors/403.php'); exit;
+    }
+} elseif (!isAdmin()) {
+    $allowed = ((int)$task['user_id'] === (int)$user_id);
+    if (!$allowed && isParent()) {
+        $stmt = $pdo->prepare(
+            "SELECT 1 FROM parent_student ps
+             JOIN students s ON s.id = ps.student_id
+             WHERE ps.student_id = ? AND (ps.parent_id = ? OR s.user_id = ?) LIMIT 1"
+        );
+        $stmt->execute([$task['student_id'], $user_id, $user_id]);
+        $allowed = (bool)$stmt->fetchColumn();
+    }
+    if (!$allowed) {
         header('Location: ../errors/403.php'); exit;
     }
 }

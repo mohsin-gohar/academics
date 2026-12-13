@@ -47,19 +47,14 @@ class RoleMiddleware
             $user = Auth::user();
             $role = $user ? $user->role : '';
 
-            // Students and parents cannot access administrative actions.
-            if (in_array($role, ['student', 'parent'], true)) {
+            // Only known staff roles pass. Students, parents and any
+            // unrecognised role string are rejected (fail closed).
+            $allowedRoles = array_merge($this->adminRoles, $this->teacherRoles);
+            if (! in_array($role, $allowedRoles, true)) {
                 if ($request->expectsJson()) {
                     return response()->json(['message' => 'Forbidden.'], 403);
                 }
                 abort(403);
-            }
-
-            // Teachers can only access teacher-level operations,
-            // not finance or platform administration.
-            if (in_array($role, ['teacher'], true)) {
-                // Additional teacher checks could go here.
-                // Teachers are allowed but restricted to their scope.
             }
         }
 

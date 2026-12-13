@@ -263,12 +263,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <select name="school_id" class="form-select" required>
                             <option value="">Select a school</option>
                             <?php 
+                            // Only platform operators may see every tenant here.
                             $schools = [];
-                            try {
-                                $schoolStmt = $pdo->query("SELECT id, school_name, school_code FROM schools WHERE is_active = 1 ORDER BY school_name");
-                                $schools = $schoolStmt->fetchAll(PDO::FETCH_ASSOC);
-                            } catch (PDOException $e) {
-                                error_log("Failed to load schools: " . $e->getMessage());
+                            if (isSuperAdmin()) {
+                                try {
+                                    $schoolStmt = $pdo->query("SELECT id, school_name, school_code FROM schools WHERE is_active = 1 ORDER BY school_name");
+                                    $schools = $schoolStmt->fetchAll(PDO::FETCH_ASSOC);
+                                } catch (PDOException $e) {
+                                    error_log("Failed to load schools: " . $e->getMessage());
+                                }
                             }
                             foreach ($schools as $school): ?>
                                 <option value="<?php echo (int)$school['id']; ?>" <?php echo isset($form_data['school_id']) && $form_data['school_id'] === (int)$school['id'] ? 'selected' : ''; ?>><?php echo e($school['school_name'] . ' (' . $school['school_code'] . ')'); ?></option>

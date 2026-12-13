@@ -5,6 +5,7 @@
 $page_title = 'Enter Marks';
 require_once __DIR__ . '/../includes/header.php';
 requireStaff();
+requirePermission('grades.enter');
 
 $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }

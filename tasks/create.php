@@ -2,7 +2,8 @@
 $page_title = 'Create Task';
 require_once '../includes/header.php';
 requireAuth();
-if (!isStaff() && !isStudent()) {
+// Students may create tasks for themselves; staff need the task capability.
+if (!isStudent() && !can('tasks.manage')) {
     header('Location: ../errors/403.php');
     exit;
 }

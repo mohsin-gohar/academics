@@ -4,7 +4,7 @@
  */
 $page_title = 'Create Invoice';
 require_once __DIR__ . '/../includes/header.php';
-requireSchoolManagement();
+requirePermission('fees.manage');
 
 $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }

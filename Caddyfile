@@ -16,7 +16,7 @@
 	}
 
 	route {
-		@private path /config/* /database/* /includes/* /storage/* /tests/* /.git/* /.vercel/*
+		@private path /config/* /database/* /includes/* /storage/* /tests/* /scratch/* /.git/* /.vercel/* /laravel/app/* /laravel/bootstrap/cache/* /laravel/config/* /laravel/database/* /laravel/node_modules/* /laravel/resources/* /laravel/routes/* /laravel/storage/* /laravel/tests/* /laravel/vendor/*
 		respond @private 404
 
 		@sensitive path_regexp sensitive (?i)^/(\.env[^/]*|\.git[^/]*|\.htaccess|.*\.(sql|log|md|bak))$

@@ -54,6 +54,18 @@ class Course extends Model
         return $this->hasMany(Enrollment::class);
     }
 
+    public function students(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Student::class, 'enrollments')
+            ->withPivot(['status', 'grade'])
+            ->withTimestamps();
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class);
+    }
+
     public function assessments(): HasMany
     {
         return $this->hasMany(Assessment::class);

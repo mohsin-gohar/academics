@@ -1,4 +1,6 @@
 <?php
+// Developer utility: never expose database details over the web.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Test the seed.sql safety check mechanism
 $pdo = new PDO('mysql:host=localhost;dbname=edusphere_test', 'root', '');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

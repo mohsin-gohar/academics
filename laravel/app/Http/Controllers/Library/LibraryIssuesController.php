@@ -7,6 +7,7 @@ use App\Models\LibraryIssue;
 use App\Models\LibraryCopy;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -66,9 +67,10 @@ class LibraryIssuesController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            // Every referenced record must belong to the acting school.
+            'copy_id' => ['required', Rule::exists('library_copies', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'member_user_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'issued_by' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'due_date' => ['required', 'date'],
         ]);
 
@@ -148,9 +150,9 @@ class LibraryIssuesController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            'copy_id' => ['required', Rule::exists('library_copies', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'member_user_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'issued_by' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'due_date' => ['required', 'date'],
         ]);
 

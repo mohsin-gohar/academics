@@ -1,3 +1,84 @@
+<?php
+/**
+ * Public School Calendar & Events Portal
+ *
+ * Tenant safety: this page resolves exactly one school and scopes every query
+ * to that school's id. With no ?code= / ?school= / subdomain context it sends
+ * the visitor to the school directory instead of showing everyone's events.
+ */
+require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/tenant.php';
+require_once __DIR__ . '/includes/saas.php';
+startSecureSession();
+require_once __DIR__ . '/config/db.php';
+
+$code = strtoupper(trim($_GET['code'] ?? ($_GET['school'] ?? '')));
+$contextSchool = saas_bootstrap_school_context($pdo);
+$school = $code !== '' ? school_by_code($pdo, $code, false) : $contextSchool;
+
+if (!$school) {
+    // No tenant context: never fall back to an unscoped (cross-school) query.
+    http_response_code(200);
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<title>Public Academic Calendar</title></head><body style="font-family:system-ui;background:#F6F7F9">'
+        . '<div style="max-width:720px;margin:10vh auto;background:#fff;border-radius:16px;padding:48px;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,.08)">'
+        . '<h2 style="margin:0 0 8px">Choose a school</h2>'
+        . '<p style="color:#667085;margin:0 0 24px">Public academic calendars are published per school. Select a school to view its schedule.</p>'
+        . '<a href="public/index.php" style="display:inline-block;background:#14243B;color:#fff;text-decoration:none;padding:10px 22px;border-radius:999px;font-weight:600">Open school directory</a>'
+        . '</div></body></html>';
+    exit;
+}
+
+$accessState = saas_school_access_state($school);
+if (!$accessState['allowed']) {
+    http_response_code(403);
+    echo '<!doctype html><meta charset="utf-8"><title>School calendar unavailable</title>'
+        . '<div style="font-family:system-ui;padding:60px;text-align:center;max-width:560px;margin:0 auto">'
+        . '<h2>School calendar unavailable</h2><p style="color:#64748b">'
+        . e(saas_access_message($accessState['reason']))
+        . '</p><a href="public/index.php">Back to school directory</a></div>';
+    exit;
+}
+
+$schoolId = (int)$school['id'];
+$typeFilter = trim($_GET['type'] ?? '');
+
+$where = ["school_id = ?", "status != 'Cancelled'"];
+$params = [$schoolId];
+if ($typeFilter !== '') {
+    if ($typeFilter === 'Holiday') {
+        $where[] = 'is_holiday = 1';
+    } else {
+        $where[] = 'event_type = ?';
+        $params[] = $typeFilter;
+    }
+}
+
+$stmt = $pdo->prepare('SELECT * FROM school_events WHERE ' . implode(' AND ', $where) . ' ORDER BY event_date ASC');
+$stmt->execute($params);
+$events = $stmt->fetchAll();
+
+// Counts (always scoped to this school)
+$countStmt = $pdo->prepare("SELECT COUNT(*) FROM school_events WHERE school_id = ? AND status != 'Cancelled'");
+$countStmt->execute([$schoolId]);
+$totalCount = $countStmt->fetchColumn();
+
+$holidayStmt = $pdo->prepare("SELECT COUNT(*) FROM school_events WHERE school_id = ? AND is_holiday = 1 AND status != 'Cancelled'");
+$holidayStmt->execute([$schoolId]);
+$holidayCount = $holidayStmt->fetchColumn();
+
+$functionStmt = $pdo->prepare("SELECT COUNT(*) FROM school_events WHERE school_id = ? AND event_type = 'Function' AND status != 'Cancelled'");
+$functionStmt->execute([$schoolId]);
+$functionCount = $functionStmt->fetchColumn();
+
+$examStmt = $pdo->prepare("SELECT COUNT(*) FROM school_events WHERE school_id = ? AND event_type = 'Exam' AND status != 'Cancelled'");
+$examStmt->execute([$schoolId]);
+$examCount = $examStmt->fetchColumn();
+
+// Preserve the school code across filter links
+$filterBase = 'public_events.php?code=' . urlencode($school['school_code']);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

@@ -5,6 +5,7 @@
 $page_title = 'Mark Attendance';
 require_once __DIR__ . '/../includes/header.php';
 requireStaff();
+requirePermission('attendance.manage');
 
 $schoolId = (int)(currentSchoolId() ?? 0);
 if ($schoolId <= 0) {

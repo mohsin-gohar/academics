@@ -2,6 +2,7 @@
 $page_title = 'Add Course';
 require_once '../includes/header.php';
 requireStaff();
+requirePermission('academic.manage');
 
 $errors = [];
 $form_data = [];

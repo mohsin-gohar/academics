@@ -160,6 +160,8 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        \Illuminate\Support\Facades\Gate::authorize('manage courses', $user);
+
         $course = Course::where('school_id', $schoolId)
             ->where('id', $id)
             ->firstOrFail();

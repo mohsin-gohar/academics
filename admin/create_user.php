@@ -13,12 +13,15 @@ $errors = [];
 $form_data = [];
 $schools = [];
 
-// Load available schools for school-scoped admins
-try {
-    $schoolStmt = $pdo->query("SELECT id, school_name, school_code FROM schools WHERE is_active = 1 ORDER BY school_name");
-    $schools = $schoolStmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
-    error_log("Failed to load schools: " . $e->getMessage());
+// Only platform operators may pick an arbitrary school; school admins are
+// pinned to their own tenant and never receive the full school list.
+if (isSuperAdmin()) {
+    try {
+        $schoolStmt = $pdo->query("SELECT id, school_name, school_code FROM schools WHERE is_active = 1 ORDER BY school_name");
+        $schools = $schoolStmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Failed to load schools: " . $e->getMessage());
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

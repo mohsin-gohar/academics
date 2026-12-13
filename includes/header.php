@@ -90,9 +90,58 @@ $csrf_token = generateCsrfToken();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <?php if ($is_analytics_page) renderVercelAnalytics(); ?>
+    <?php
+    $metaDescription = $page_description ?? 'Academics — modern school management platform for students, teachers, parents and administrators.';
+    $requestHost = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (!preg_match('/^[a-z0-9.-]+(?::[0-9]{1,5})?$/i', $requestHost)) {
+        $requestHost = 'localhost';
+    }
+    $requestScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    if (getenv('VERCEL') === '1') { $requestScheme = 'https'; }
+    $canonicalUrl = $requestScheme . '://' . $requestHost . ($_SERVER['REQUEST_URI'] ?? '/');
+    // $base is empty at the web root, so normalise before building absolute URLs.
+    $absoluteBase = $requestScheme . '://' . $requestHost . rtrim($base, '/');
+    $socialTitle = (isset($page_title) ? $page_title . ' | ' : '') . APP_NAME;
+    ?>
     <?php if ($is_public): ?>
-    <meta name="description" content="<?php echo e($page_description ?? 'Academics — modern school management platform for students, teachers, parents and administrators.'); ?>">
-    <link rel="canonical" href="<?php echo e((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')); ?>">
+    <meta name="description" content="<?php echo e($metaDescription); ?>">
+    <link rel="canonical" href="<?php echo e($canonicalUrl); ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="<?php echo e(APP_NAME); ?>">
+    <meta property="og:title" content="<?php echo e($socialTitle); ?>">
+    <meta property="og:description" content="<?php echo e($metaDescription); ?>">
+    <meta property="og:url" content="<?php echo e($canonicalUrl); ?>">
+    <meta property="og:image" content="<?php echo e($absoluteBase . '/assets/img/academics-mark.svg'); ?>">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="<?php echo e($socialTitle); ?>">
+    <meta name="twitter:description" content="<?php echo e($metaDescription); ?>">
+    <script type="application/ld+json">
+    <?php
+    echo json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                'name' => APP_NAME,
+                'url' => $absoluteBase,
+                'logo' => $absoluteBase . '/assets/img/academics-mark.svg',
+            ],
+            [
+                '@type' => 'WebSite',
+                'name' => APP_NAME,
+                'url' => $absoluteBase,
+                'potentialAction' => [
+                    '@type' => 'SearchAction',
+                    'target' => $absoluteBase . '/search.php?q={search_term_string}',
+                    'query-input' => 'required name=search_term_string',
+                ],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    ?>
+    </script>
+    <?php else: ?>
+    <meta name="robots" content="noindex, nofollow">
     <?php endif; ?>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="application-name" content="<?php echo e(APP_NAME); ?>">

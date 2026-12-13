@@ -36,7 +36,9 @@ class SchoolClass extends Model
 
     public function sections(): HasMany
     {
-        return $this->hasMany(Section::class);
+        // The sections table uses class_id, not the convention-derived
+        // school_class_id, so the foreign key must be declared explicitly.
+        return $this->hasMany(Section::class, 'class_id');
     }
 
     public function examinations(): HasMany

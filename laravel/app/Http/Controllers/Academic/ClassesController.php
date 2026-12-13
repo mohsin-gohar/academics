@@ -47,7 +47,7 @@ class ClassesController extends Controller
     {
         $this->authorizeWrite();
 
-        $class = SchoolClass::create(array_merge($request->validated(), [
+        SchoolClass::create(array_merge($request->validated(), [
             'school_id' => Auth::user()->school_id,
             'created_by' => Auth::user()->id,
         ]));
@@ -89,13 +89,27 @@ class ClassesController extends Controller
         return redirect()->route('academic.classes.index')->with('success', 'Class deleted successfully.');
     }
 
+    /**
+     * Resolve a class for the current tenant.
+     *
+     * Missing records are a 404; records that exist in another school are an
+     * explicit 403 so cross-tenant probing is reported as an authorization
+     * failure rather than silently looking like a missing page.
+     */
     private function scopedSchoolClass(string $id): SchoolClass
     {
         $user = Auth::user();
+        $class = SchoolClass::find($id);
 
-        return SchoolClass::where('school_id', $user->school_id)
-            ->where('id', $id)
-            ->firstOrFail();
+        if (! $class) {
+            abort(404);
+        }
+
+        if ((int) $class->school_id !== (int) $user->school_id) {
+            abort(403, 'You do not have permission to access this class.');
+        }
+
+        return $class;
     }
 
     private function authorizeWrite(): void
@@ -104,6 +118,10 @@ class ClassesController extends Controller
 
         if (! in_array($user->role, self::WRITE_ROLES, true)) {
             abort(403, 'You do not have permission to perform this action.');
+        }
+
+        if (! $user->school_id) {
+            abort(403, 'A school context is required for this action.');
         }
     }
 }

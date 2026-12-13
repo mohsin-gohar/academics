@@ -16,14 +16,26 @@ $schoolId = currentSchoolId();
 if (!$schoolId) { header('Location: ../dashboard.php'); exit; }
 $userRole = getUserRole();
 
-// Fetch announcements (strictly scoped to this school)
+// Fetch announcements (strictly scoped to this school).
+// Staff see everything; students/parents only active announcements targeted
+// at their role and within the publication window.
 $sql = "SELECT a.*, u.full_name as author_name
         FROM announcements a
         LEFT JOIN users u ON a.created_by = u.id
-        WHERE a.school_id = ?
-        ORDER BY a.created_at DESC";
+        WHERE a.school_id = ?";
+$params = [$schoolId];
+
+if (!isStaff()) {
+    $sql .= " AND a.is_active = 1
+              AND (a.target_roles = 'all' OR a.target_roles LIKE ?)
+              AND a.start_date <= NOW()
+              AND (a.end_date IS NULL OR a.end_date >= NOW())";
+    $params[] = '%' . $userRole . '%';
+}
+
+$sql .= " ORDER BY a.created_at DESC";
 $stmt = $pdo->prepare($sql);
-$stmt->execute([$schoolId]);
+$stmt->execute($params);
 $notes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 require_once __DIR__ . '/../includes/header.php';

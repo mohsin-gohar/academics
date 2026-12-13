@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,32 +19,58 @@ class StudentsController extends Controller
         return $this->__invoke();
     }
 
-    public function show(string $id): View
-    {
-        return $this->edit($id);
-    }
-
     public function __invoke(): View
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $students = Student::where('school_id', $schoolId)
-            ->with('user')
-            ->orderBy('full_name')
-            ->get();
+        $query = Student::where('school_id', $schoolId)->with('user');
+
+        // Students and parents must never enumerate the whole school roster.
+        if ($user->isStudent()) {
+            $query->where('user_id', $user->id);
+        } elseif ($user->isParent()) {
+            $query->whereHas('parentStudent', function ($q) use ($user) {
+                $q->where('parent_id', $user->id);
+            });
+        }
+
+        $students = $query->orderBy('full_name')->get();
 
         return view('student.students.index', compact('user', 'students'));
+    }
+
+    public function show(string $id): View
+    {
+        $user = Auth::user();
+        $student = $this->scopedStudent($id);
+
+        // Students may only view their own profile; parents only their children.
+        if ($user->isStudent() && (int) $student->user_id !== (int) $user->id) {
+            abort(403, 'You may only view your own profile.');
+        }
+        if ($user->isParent() && ! $student->parentStudent()->where('parent_id', $user->id)->exists()) {
+            abort(403, 'You may only view your own children.');
+        }
+
+        if (! $user->isStaff() && ! $user->isStudent() && ! $user->isParent()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student->load('user');
+        $roles = User::where('school_id', $user->school_id)
+            ->whereNotIn('role', ['student', 'parent'])
+            ->get();
+
+        return view('student.students.edit', compact('user', 'student', 'roles'));
     }
 
     public function create(): View
     {
         $user = Auth::user();
 
-        // Authorization: only staff roles can create students
-        if (! $user->isStaff()) {
-            abort(403, 'Unauthorized action.');
-        }
+        // Authorization: the canonical students.manage gate.
+        \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
         $roles = User::where('school_id', $user->school_id)
             ->whereNotIn('role', ['student', 'parent'])
@@ -57,14 +84,12 @@ class StudentsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        // Authorization: only staff roles can create students
-        if (! $user->isStaff()) {
-            abort(403, 'Unauthorized action.');
-        }
+        // Authorization: the canonical students.manage gate.
+        \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', 'unique:students,email'],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -104,9 +129,9 @@ class StudentsController extends Controller
                         'full_name' => $validated['full_name'],
                         'email' => $validated['email'],
                         'phone' => $validated['phone'] ?? '',
-                        'date_of_birth' => $validated['date_of_birth'],
-                        'gender' => $validated['gender'],
-                        'address' => $validated['address'],
+                        'date_of_birth' => $validated['date_of_birth'] ?? null,
+                        'gender' => $validated['gender'] ?? null,
+                        'address' => $validated['address'] ?? null,
                         'enrollment_date' => $validated['enrollment_date'],
                         'status' => $validated['status'],
                         'school_id' => $schoolId,
@@ -130,17 +155,14 @@ class StudentsController extends Controller
     public function edit(string $id): View
     {
         $user = Auth::user();
-        $schoolId = $user->school_id;
+        $student = $this->scopedStudent($id);
 
         // Authorization: only staff roles can edit students
         if (! $user->isStaff()) {
             abort(403, 'Unauthorized action.');
         }
 
-        $student = Student::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->with('user')
-            ->firstOrFail();
+        $student->load('user');
 
         return view('student.students.edit', compact('user', 'student'));
     }
@@ -148,21 +170,19 @@ class StudentsController extends Controller
     public function update(Request $request, string $id)
     {
         $user = Auth::user();
-        $schoolId = $user->school_id;
 
-        // Authorization: only staff roles can update students
-        if (! $user->isStaff()) {
-            abort(403, 'Unauthorized action.');
-        }
+        // Authorization: the canonical students.manage gate.
+        \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
-        $student = Student::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->with('user')
-            ->firstOrFail();
+        $student = $this->scopedStudent($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', "unique:users,email,{$student->user_id}"],
+            'email' => [
+                'required', 'string', 'email', 'max:255',
+                Rule::unique('users', 'email')->ignore($student->user_id),
+                Rule::unique('students', 'email')->ignore($student->id),
+            ],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -171,24 +191,24 @@ class StudentsController extends Controller
             'status' => ['required', 'in:Active,Inactive,Graduated,Suspended'],
         ]);
 
-        DB::transaction(function () use ($request, $student) {
+        DB::transaction(function () use ($validated, $student) {
             $studentUser = $student->user;
             if ($studentUser) {
                 $studentUser->update([
-                    'full_name' => $request->validated('full_name'),
-                    'email' => $request->validated('email'),
+                    'full_name' => $validated['full_name'],
+                    'email' => $validated['email'],
                 ]);
             }
 
             $student->update([
-                'full_name' => $request->validated('full_name'),
-                'email' => $request->validated('email'),
-                'phone' => $request->validated('phone'),
-                'date_of_birth' => $request->validated('date_of_birth'),
-                'gender' => $request->validated('gender'),
-                'address' => $request->validated('address'),
-                'enrollment_date' => $request->validated('enrollment_date'),
-                'status' => $request->validated('status'),
+                'full_name' => $validated['full_name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'] ?? null,
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'gender' => $validated['gender'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'enrollment_date' => $validated['enrollment_date'] ?? null,
+                'status' => $validated['status'],
             ]);
         });
 
@@ -198,16 +218,11 @@ class StudentsController extends Controller
     public function destroy(string $id)
     {
         $user = Auth::user();
-        $schoolId = $user->school_id;
 
-        // Authorization: only staff roles can delete students
-        if (! $user->isStaff()) {
-            abort(403, 'Unauthorized action.');
-        }
+        // Authorization: the canonical students.manage gate.
+        \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
-        $student = Student::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->firstOrFail();
+        $student = $this->scopedStudent($id);
 
         DB::transaction(function () use ($student) {
             // Delete associated user if one exists (avoid null dereference).
@@ -219,6 +234,25 @@ class StudentsController extends Controller
         });
 
         return redirect()->route('student.students.index')->with('success', 'Student deleted successfully.');
+    }
+
+    /**
+     * Resolve a student for the current tenant (404 missing, 403 cross-tenant).
+     */
+    private function scopedStudent(string $id): Student
+    {
+        $user = Auth::user();
+        $student = Student::find($id);
+
+        if (! $student) {
+            abort(404);
+        }
+
+        if ((int) $student->school_id !== (int) $user->school_id) {
+            abort(403, 'You do not have permission to access this student.');
+        }
+
+        return $student;
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\TransportRoute;
 use App\Models\TransportStop;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -58,16 +59,16 @@ class TransportAllocationsController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'student_id' => ['required', 'exists:students,user_id'],
-            'route_id' => ['required', 'exists:transport_routes,id'],
-            'stop_id' => ['required', 'exists:transport_stops,id'],
+            'student_id' => ['required', Rule::exists('students', 'user_id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'route_id' => ['required', Rule::exists('transport_routes', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'stop_id' => ['required', Rule::exists('transport_stops', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'academic_session' => ['required', 'string', 'max:50'],
             'status' => ['required', 'in:active,inactive'],
         ]);
 
         $student = Student::where('school_id', $schoolId)
             ->where('user_id', $request->student_id)
-            ->first();
+            ->firstOrFail();
 
         TransportAllocation::create([
             'school_id' => $schoolId,
@@ -112,16 +113,16 @@ class TransportAllocationsController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'student_id' => ['required', 'exists:students,user_id'],
-            'route_id' => ['required', 'exists:transport_routes,id'],
-            'stop_id' => ['required', 'exists:transport_stops,id'],
+            'student_id' => ['required', Rule::exists('students', 'user_id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'route_id' => ['required', Rule::exists('transport_routes', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'stop_id' => ['required', Rule::exists('transport_stops', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'academic_session' => ['required', 'string', 'max:50'],
             'status' => ['required', 'in:active,inactive'],
         ]);
 
         $student = Student::where('school_id', $schoolId)
             ->where('user_id', $request->student_id)
-            ->first();
+            ->firstOrFail();
 
         $allocation->update([
             'student_id' => $student->id,

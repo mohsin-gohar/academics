@@ -2,6 +2,7 @@
 $page_title = 'Add Student';
 require_once '../includes/header.php';
 requireStaff();
+requirePermission('students.manage');
 
 $errors = [];
 $form_data = [];

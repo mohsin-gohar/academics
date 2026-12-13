@@ -9,6 +9,7 @@ use App\Models\EmployeeProfile;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EmployeeController extends Controller
@@ -31,6 +32,8 @@ class EmployeeController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('hr.manage');
+
         $roles = User::where('school_id', $schoolId)
             ->whereNotIn('role', ['student', 'parent'])
             ->orderBy('full_name')
@@ -46,12 +49,14 @@ class EmployeeController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('hr.manage');
+
         $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
+            'user_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', Rule::exists('departments', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'designation_id' => ['nullable', Rule::exists('designations', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],
@@ -82,6 +87,8 @@ class EmployeeController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('hr.manage');
+
         $employee = EmployeeProfile::where('school_id', $schoolId)
             ->where('id', $id)
             ->with(['user', 'department', 'designation'])
@@ -103,13 +110,15 @@ class EmployeeController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('hr.manage');
+
         $employee = EmployeeProfile::where('school_id', $schoolId)->where('id', $id)->firstOrFail();
 
         $data = $request->validate([
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', Rule::exists('departments', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
+            'designation_id' => ['nullable', Rule::exists('designations', 'id')->where(fn ($q) => $q->where('school_id', $schoolId))],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],
@@ -131,6 +140,9 @@ class EmployeeController extends Controller
     public function destroy(string $id)
     {
         $user = Auth::user();
+
+        $this->authorize('hr.manage');
+
         $employee = EmployeeProfile::where('school_id', $user->school_id)->where('id', $id)->firstOrFail();
         $employee->delete();
 

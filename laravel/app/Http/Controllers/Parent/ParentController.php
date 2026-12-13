@@ -36,7 +36,7 @@ class ParentController extends Controller
         // Get unread message count for the parent
         $unreadMessageCount = \App\Models\Message::where('school_id', $schoolId)
             ->where('receiver_id', $user->id)
-            ->where('status', 'unread')
+            ->where('read_status', 0)
             ->count();
 
         // Get total unpaid fees for linked children
@@ -249,11 +249,13 @@ class ParentController extends Controller
 
         $messages = Message::where('school_id', $schoolId)
             ->where(function ($query) use ($user, $messageType) {
-                if ($messageType === 'all' || $messageType === 'sent') {
+                if ($messageType === 'sent') {
                     $query->where('sender_id', $user->id);
-                }
-                if ($messageType === 'all' || $messageType === 'received') {
+                } elseif ($messageType === 'received') {
                     $query->where('receiver_id', $user->id);
+                } else {
+                    $query->where('sender_id', $user->id)
+                        ->orWhere('receiver_id', $user->id);
                 }
             })
             ->orderBy('created_at', 'desc')
@@ -309,7 +311,8 @@ class ParentController extends Controller
             'receiver_type' => $request->receiver_type,
             'content' => $request->message,
             'subject' => $request->subject,
-            'status' => 'unread',
+            'type' => 'Parent',
+            'read_status' => 0,
         ]);
 
         return back()->with('success', 'Message sent successfully.');

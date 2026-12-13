@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use App\Models\Student;
-use App\Models\Course;
-use App\Models\Attendance;
 use App\Models\Assignment;
+use App\Models\Attendance;
+use App\Models\Course;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
@@ -23,44 +22,41 @@ class DashboardController extends Controller
 
         $schoolId = $user->school_id;
 
-        // Get assigned courses
+        // Courses taught by this teacher, strictly within their own school.
         $courses = Course::where('school_id', $schoolId)
             ->where('instructor_id', $user->id)
-            ->orWhereHas('instructor', function ($query) use ($user) {
-                $query->where('school_id', $schoolId)->where('user_id', $user->id);
-            })
             ->with('students')
             ->get();
 
-        // Get student attendance summary
+        // Attendance summary per student enrolled in the teacher's courses.
         $attendanceSummary = [];
+        $studentNames = [];
         foreach ($courses as $course) {
             foreach ($course->students as $student) {
-                $attendance = Attendance::where('school_id', $schoolId)
-                    ->where('student_id', $student->id)
-                    ->count();
+                if (isset($attendanceSummary[$student->id])) {
+                    continue;
+                }
+
+                $base = Attendance::where('school_id', $schoolId)
+                    ->where('student_id', $student->id);
+
                 $attendanceSummary[$student->id] = [
-                    'present' => Attendance::where('school_id', $schoolId)
-                        ->where('student_id', $student->id)
-                        ->where('status', 'Present')
-                        ->count(),
-                    'absent' => Attendance::where('school_id', $schoolId)
-                        ->where('student_id', $student->id)
-                        ->where('status', 'Absent')
-                        ->count(),
-                    'total' => $attendance,
+                    'present' => (clone $base)->where('status', 'present')->count(),
+                    'absent' => (clone $base)->where('status', 'absent')->count(),
+                    'total' => (clone $base)->count(),
                 ];
+                $studentNames[$student->id] = $student->full_name;
             }
         }
 
-        // Get recent assignments
+        // Recent assignments created by this teacher.
         $assignments = Assignment::where('school_id', $schoolId)
             ->where('created_by', $user->id)
             ->latest()
             ->take(5)
             ->get();
 
-        return view('teacher.dashboard', compact('user', 'courses', 'attendanceSummary', 'assignments'));
+        return view('teacher.dashboard', compact('user', 'schoolId', 'courses', 'attendanceSummary', 'studentNames', 'assignments'));
     }
 
     public function takeAttendance(Request $request): \Illuminate\Http\RedirectResponse
@@ -68,30 +64,36 @@ class DashboardController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $request->validate([
-            'course_id' => ['required', 'exists:courses,id'],
-            'student_id' => ['required', 'exists:students,user_id'],
-            'status' => ['required', 'in:Present,Absent'],
+        $validated = $request->validate([
+            'course_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('courses', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
+            'student_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('students', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
+            'status' => ['required', 'in:present,absent,late,excused'],
             'date' => ['required', 'date'],
         ]);
 
-        // Check if attendance already exists for this student/course/date
+        $this->assertOwnsCourse((int) $validated['course_id']);
+
+        // Attendance is unique per school/student/date by schema.
         $existing = Attendance::where('school_id', $schoolId)
-            ->where('course_id', $request->course_id)
-            ->where('student_id', $request->student_id)
-            ->where('date', $request->date)
+            ->where('student_id', $validated['student_id'])
+            ->where('attendance_date', $validated['date'])
             ->first();
 
         if ($existing) {
-            $existing->update(['status' => $request->status]);
+            $existing->update(['status' => $validated['status'], 'marked_by' => $user->id]);
         } else {
             Attendance::create([
                 'school_id' => $schoolId,
-                'course_id' => $request->course_id,
-                'student_id' => $request->student_id,
-                'teacher_id' => $user->id,
-                'date' => $request->date,
-                'status' => $request->status,
+                'student_id' => $validated['student_id'],
+                'attendance_date' => $validated['date'],
+                'status' => $validated['status'],
+                'marked_by' => $user->id,
             ]);
         }
 
@@ -103,21 +105,26 @@ class DashboardController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $request->validate([
-            'course_id' => ['required', 'exists:courses,id'],
+        $validated = $request->validate([
+            'course_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('courses', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
             'due_date' => ['required', 'date'],
             'max_score' => ['required', 'numeric', 'min:0.01'],
         ]);
 
+        $this->assertOwnsCourse((int) $validated['course_id']);
+
         Assignment::create([
             'school_id' => $schoolId,
-            'course_id' => $request->course_id,
-            'title' => $request->title,
-            'description' => $request->description,
-            'due_date' => $request->due_date,
-            'max_score' => $request->max_score,
+            'course_id' => $validated['course_id'],
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'due_date' => $validated['due_date'],
+            'max_score' => $validated['max_score'],
             'created_by' => $user->id,
         ]);
 
@@ -129,34 +136,69 @@ class DashboardController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $request->validate([
-            'assignment_id' => ['required', 'exists:assignments,id'],
-            'student_id' => ['required', 'exists:students,user_id'],
+        $validated = $request->validate([
+            'assignment_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('assignments', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
+            'student_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('students', 'id')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'score' => ['nullable', 'numeric', 'min:0'],
-            'submission_file' => ['nullable', 'file', 'max:10000'],
+            'submission_file' => ['nullable', 'file', 'max:10000', 'mimes:pdf,doc,docx,txt,zip'],
         ]);
 
         $assignment = Assignment::where('school_id', $schoolId)
-            ->where('id', $request->assignment_id)
+            ->where('id', $validated['assignment_id'])
             ->firstOrFail();
 
-        // Check if submission already exists
+        // A teacher may only record submissions for their own courses.
+        $this->assertOwnsCourse((int) $assignment->course_id);
+
+        $filePath = null;
+        if ($request->hasFile('submission_file')) {
+            // Private disk: files are never publicly served.
+            $filePath = $request->file('submission_file')->store('assignment-submissions', 'local');
+        }
+
         $submission = $assignment->submissions()
-            ->where('student_id', $request->student_id)
+            ->where('student_id', $validated['student_id'])
             ->first();
 
         if ($submission) {
-            $submission->update(['score' => $request->score, 'submitted_at' => now()]);
-        } else {
-            $submission = $assignment->submissions()->create([
-                'school_id' => $schoolId,
-                'assignment_id' => $request->assignment_id,
-                'student_id' => $request->student_id,
-                'score' => $request->score,
+            $submission->update([
+                'score' => $validated['score'] ?? null,
                 'submitted_at' => now(),
+                'submission_file' => $filePath ?? $submission->submission_file,
+            ]);
+        } else {
+            $assignment->submissions()->create([
+                'school_id' => $schoolId,
+                'student_id' => $validated['student_id'],
+                'score' => $validated['score'] ?? null,
+                'submitted_at' => now(),
+                'submission_file' => $filePath,
             ]);
         }
 
         return back()->with('success', 'Assignment submission recorded successfully.');
+    }
+
+    /**
+     * Ensure the acting user may manage the given course. Teachers are limited
+     * to courses they instruct; administrative roles may manage their school.
+     */
+    private function assertOwnsCourse(int $courseId): void
+    {
+        $user = Auth::user();
+
+        $query = Course::where('id', $courseId)->where('school_id', $user->school_id);
+
+        if ($user->role === 'teacher') {
+            $query->where('instructor_id', $user->id);
+        }
+
+        $query->firstOrFail();
     }
 }

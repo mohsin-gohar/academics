@@ -28,6 +28,8 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('expenses.manage');
+
         return view('principal.expenses.create', compact('user'));
     }
 
@@ -35,6 +37,8 @@ class ExpensesController extends Controller
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+
+        $this->authorize('expenses.manage');
 
         $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -67,6 +71,8 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $this->authorize('expenses.manage');
+
         $expense = Expense::where('school_id', $schoolId)
             ->where('id', $id)
             ->firstOrFail();
@@ -78,6 +84,8 @@ class ExpensesController extends Controller
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+
+        $this->authorize('expenses.manage');
 
         $expense = Expense::where('school_id', $schoolId)
             ->where('id', $id)
@@ -150,6 +158,8 @@ class ExpensesController extends Controller
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+
+        $this->authorize('expenses.manage');
 
         $expense = Expense::where('school_id', $schoolId)
             ->where('id', $id)

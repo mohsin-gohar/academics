@@ -1,3 +1,14 @@
+<?php
+/**
+ * Public Contact Page
+ * Renders the contact form and the feedback returned by contact_process.php.
+ */
+require_once __DIR__ . '/includes/functions.php';
+startSecureSession();
+
+$success = (($_GET['contact_success'] ?? '') === '1');
+$error = isset($_GET['contact_error']) ? (string)$_GET['contact_error'] : '';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

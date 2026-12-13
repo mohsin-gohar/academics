@@ -42,7 +42,7 @@ class AnnouncementsController extends Controller
             'priority' => ['required', 'in:Low,Normal,High,Urgent'],
         ]);
 
-        Announcement::create([
+        $announcement = Announcement::create([
             'school_id' => $schoolId,
             'title' => $request->title,
             'content' => $request->content,
@@ -52,16 +52,31 @@ class AnnouncementsController extends Controller
             'created_by' => $user->id,
         ]);
 
-        // Notify targeted roles
-        $rolesToNotify = $request->target_roles === 'all'
-            ? ['school_admin', 'admin', 'teacher', 'student', 'parent']
-            : ($request->target_roles === 'teacher' ? ['school_admin', 'admin', 'teacher'] : ($request->target_roles === 'student' ? ['student'] : ['parent']));
-
-        foreach ($rolesToNotify as $notifyRole) {
-            // Store notification for each targeted role
-            // This is a simplified notification - in full implementation
-            // would use the notifications table with user_id scoping
+        // Deliver an in-app notification to every targeted user in this school.
+        $recipients = User::where('school_id', $schoolId)->where('is_active', 1);
+        if ($request->target_roles !== 'all') {
+            $recipients->where('role', $request->target_roles);
         }
+
+        $recipients->select('id')->chunkById(500, function ($users) use ($announcement) {
+            $rows = [];
+            foreach ($users as $recipient) {
+                $rows[] = [
+                    'school_id' => $announcement->school_id,
+                    'user_id' => $recipient->id,
+                    'title' => $announcement->title,
+                    'message' => \Illuminate\Support\Str::limit((string) $announcement->content, 180),
+                    'icon' => 'fa-bullhorn',
+                    'color' => $announcement->priority === 'Urgent' ? 'danger' : 'primary',
+                    'is_read' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+            if ($rows !== []) {
+                \App\Models\Notification::insert($rows);
+            }
+        });
 
         return back()->with('success', 'Announcement posted successfully.');
     }
