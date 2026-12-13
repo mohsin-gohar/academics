@@ -61,6 +61,26 @@ class Student extends Model
         return $this->hasMany(TransportAllocation::class);
     }
 
+    public function parentStudent(): HasMany
+    {
+        return $this->hasMany(ParentStudent::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    public function grades(): HasMany
+    {
+        return $this->hasMany(Grade::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->whereIn('status', ['Active']);

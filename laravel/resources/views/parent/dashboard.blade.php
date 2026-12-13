@@ -34,7 +34,7 @@
             <div class="card bg-warning text-white">
                 <div class="card-body">
                     <h6 class="card-title">Messages</h6>
-                    <h3>{{ count($messages) }}</h3>
+                    <h3>{{ $unreadMessageCount }}</h3>
                 </div>
             </div>
         </div>

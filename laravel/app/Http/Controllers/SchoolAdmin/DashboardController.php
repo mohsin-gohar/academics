@@ -12,6 +12,11 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         $user = Auth::user();
+
+        if (! in_array($user->role, ['school_admin', 'admin'], true)) {
+            abort(403, 'You do not have permission to access the School Admin dashboard.');
+        }
+
         return view('school-admin.dashboard', compact('user'));
     }
 }

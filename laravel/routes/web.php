@@ -112,4 +112,26 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
         Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->name('announcements.create');
         Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->name('announcements.store');
     });
+
+    // ----- Academic: Classes & Sections -----
+    // Read operations available to all authenticated users (school-scoped).
+    Route::prefix('academic')->name('academic.')->group(function () {
+        Route::get('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'index'])->name('classes.index');
+        Route::get('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'index'])->name('sections.index');
+
+        // Write operations require an administrative role (not student/parent).
+        Route::middleware(['role'])->group(function () {
+            Route::get('/classes/create', [\App\Http\Controllers\Academic\ClassesController::class, 'create'])->name('classes.create');
+            Route::post('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'store'])->name('classes.store');
+            Route::get('/classes/{id}/edit', [\App\Http\Controllers\Academic\ClassesController::class, 'edit'])->name('classes.edit');
+            Route::put('/classes/{id}', [\App\Http\Controllers\Academic\ClassesController::class, 'update'])->name('classes.update');
+            Route::delete('/classes/{id}', [\App\Http\Controllers\Academic\ClassesController::class, 'destroy'])->name('classes.destroy');
+
+            Route::get('/sections/create', [\App\Http\Controllers\Academic\SectionsController::class, 'create'])->name('sections.create');
+            Route::post('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'store'])->name('sections.store');
+            Route::get('/sections/{id}/edit', [\App\Http\Controllers\Academic\SectionsController::class, 'edit'])->name('sections.edit');
+            Route::put('/sections/{id}', [\App\Http\Controllers\Academic\SectionsController::class, 'update'])->name('sections.update');
+            Route::delete('/sections/{id}', [\App\Http\Controllers\Academic\SectionsController::class, 'destroy'])->name('sections.destroy');
+        });
+    });
 });

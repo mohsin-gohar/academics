@@ -6,7 +6,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="POST" action="{{ route('classes.store') }}">
+            <form method="POST" action="{{ route('academic.classes.store') }}">
                 @csrf
                 <div class="form-group">
                     <label>Class Code <span class="text-danger">*</span></label>
@@ -42,7 +42,7 @@
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary">Create Class</button>
-                <a href="{{ route('classes.index') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('academic.classes.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

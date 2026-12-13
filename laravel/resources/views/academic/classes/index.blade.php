@@ -11,10 +11,10 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Classes</h5>
-            <a href="{{ route('classes.create') }}" class="btn btn-sm btn-primary">Add Class</a>
+            <a href="{{ route('academic.classes.create') }}" class="btn btn-sm btn-primary">Add Class</a>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('classes.index') }}" class="mb-3">
+            <form method="GET" action="{{ route('academic.classes.index') }}" class="mb-3">
                 <div class="row g-2">
                     <div class="col-md-4">
                         <input type="text" name="search" class="form-control" placeholder="Search by code or name" value="{{ request('search') }}">
@@ -28,7 +28,7 @@
                     </div>
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-outline-primary">Filter</button>
-                        <a href="{{ route('classes.index') }}" class="btn btn-outline-secondary">Reset</a>
+                        <a href="{{ route('academic.classes.index') }}" class="btn btn-outline-secondary">Reset</a>
                     </div>
                 </div>
             </form>
@@ -63,8 +63,8 @@
                                 </span>
                             </td>
                             <td>
-                                <a href="{{ route('classes.edit', $class->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                <form action="{{ route('classes.destroy', $class->id) }}" method="POST" class="d-inline"
+                                <a href="{{ route('academic.classes.edit', $class->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                <form action="{{ route('academic.classes.destroy', $class->id) }}" method="POST" class="d-inline"
                                       onsubmit="return confirm('Delete this class?');">
                                     @csrf
                                     @method('DELETE')

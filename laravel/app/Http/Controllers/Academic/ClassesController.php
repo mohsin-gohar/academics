@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 class ClassesController extends Controller
 {
-    private const WRITE_ROLES = ['super_admin', 'admin', 'principal'];
+    private const WRITE_ROLES = ['super_admin', 'admin', 'principal', 'school_admin'];
 
     public function index(Request $request): View
     {
@@ -48,11 +48,11 @@ class ClassesController extends Controller
         $this->authorizeWrite();
 
         $class = SchoolClass::create(array_merge($request->validated(), [
-            'school_id' => $this->user()->school_id,
-            'created_by' => $this->user()->id,
+            'school_id' => Auth::user()->school_id,
+            'created_by' => Auth::user()->id,
         ]));
 
-        return redirect()->route('classes.index')->with('success', 'Class created successfully.');
+        return redirect()->route('academic.classes.index')->with('success', 'Class created successfully.');
     }
 
     public function edit(string $id): View
@@ -72,7 +72,7 @@ class ClassesController extends Controller
 
         $class->update($request->validated());
 
-        return redirect()->route('classes.index')->with('success', 'Class updated successfully.');
+        return redirect()->route('academic.classes.index')->with('success', 'Class updated successfully.');
     }
 
     public function destroy(string $id)
@@ -86,7 +86,7 @@ class ClassesController extends Controller
 
         $class->delete();
 
-        return redirect()->route('classes.index')->with('success', 'Class deleted successfully.');
+        return redirect()->route('academic.classes.index')->with('success', 'Class deleted successfully.');
     }
 
     private function scopedSchoolClass(string $id): SchoolClass

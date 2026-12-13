@@ -12,6 +12,11 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         $user = Auth::user();
+
+        if ($user->role !== 'transport_manager') {
+            abort(403, 'You do not have permission to access the Transport dashboard.');
+        }
+
         return view('transport.dashboard', compact('user'));
     }
 }

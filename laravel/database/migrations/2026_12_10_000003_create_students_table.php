@@ -10,15 +10,15 @@ return new class extends Migration
     {
         Schema::create('students', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
-            $table->string('student_number', 50)->unique();
+            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('cascade');
+            $table->string('student_number', 50);
             $table->string('full_name', 100);
             $table->string('email', 150)->unique();
             $table->string('phone', 20)->nullable();
             $table->date('date_of_birth')->nullable();
             $table->enum('gender', ['Male', 'Female', 'Other', 'Prefer not to say'])->nullable();
             $table->text('address')->nullable();
-            $table->date('enrollment_date');
+            $table->date('enrollment_date')->nullable();
             $table->enum('status', ['Active', 'Inactive', 'Graduated', 'Suspended'])->default('Active');
             $table->string('profile_image', 255)->nullable();
             $table->foreignId('school_id')->constrained('schools')->onDelete('cascade');
@@ -29,6 +29,7 @@ return new class extends Migration
             $table->index(['status']);
             $table->index(['enrollment_date']);
             $table->index(['school_id']);
+            $table->unique(['school_id', 'student_number']);
         });
     }
 

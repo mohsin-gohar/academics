@@ -6,7 +6,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form method="POST" action="{{ route('classes.update', $class->id) }}">
+            <form method="POST" action="{{ route('academic.classes.update', $class->id) }}">
                 @csrf
                 @method('PUT')
                 <div class="form-group">
@@ -43,7 +43,7 @@
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary">Update Class</button>
-                <a href="{{ route('classes.index') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('academic.classes.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

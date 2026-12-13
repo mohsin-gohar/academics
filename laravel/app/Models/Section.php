@@ -11,6 +11,7 @@ class Section extends Model
     use HasFactory;
 
     protected $fillable = [
+        'school_id',
         'class_id',
         'section_code',
         'section_name',
@@ -21,6 +22,6 @@ class Section extends Model
 
     public function classModel(): BelongsTo
     {
-        return $this->belongsTo(SchoolClass::class);
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 }

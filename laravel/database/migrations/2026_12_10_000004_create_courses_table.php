@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('courses', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')->constrained('schools')->onDelete('cascade');
-            $table->string('course_code', 20)->unique();
+            $table->string('course_code', 20);
             $table->string('course_name', 150);
             $table->text('description')->nullable();
             $table->integer('credits')->default(3);
@@ -28,6 +28,7 @@ return new class extends Migration
             $table->index(['status']);
             $table->index(['instructor_id']);
             $table->index(['school_id']);
+            $table->unique(['school_id', 'course_code']);
         });
     }
 

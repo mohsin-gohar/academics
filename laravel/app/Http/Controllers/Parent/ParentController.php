@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Parent;
 
 use App\Http\Controllers\Controller;
+use App\Models\Message;
+use App\Models\ParentStudent;
 use App\Models\Student;
-use App\Models\Grade;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -18,14 +19,43 @@ class ParentController extends Controller
 
         // Get linked children via parent_student relationship
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->with('user', 'attendances')
             ->orderBy('full_name')
             ->get();
 
-        return view('parent.dashboard', compact('user', 'linkedStudents'));
+        // Get active announcements for the parent's school
+        $announcements = \App\Models\Announcement::where('school_id', $schoolId)
+            ->where('is_active', true)
+            ->orderBy('created_at', 'desc')
+            ->take(5)
+            ->get();
+
+        // Get unread message count for the parent
+        $unreadMessageCount = \App\Models\Message::where('school_id', $schoolId)
+            ->where('receiver_id', $user->id)
+            ->where('status', 'unread')
+            ->count();
+
+        // Get total unpaid fees for linked children
+        $linkedStudentIds = $linkedStudents->pluck('id');
+        $totalUnpaid = 0;
+        if ($linkedStudentIds->isNotEmpty()) {
+            $totalUnpaid = \App\Models\Invoice::where('school_id', $schoolId)
+                ->whereIn('student_id', $linkedStudentIds->toArray())
+                ->whereIn('status', ['unpaid', 'overdue'])
+                ->sum('amount');
+        }
+
+        return view('parent.dashboard', compact(
+            'user',
+            'linkedStudents',
+            'announcements',
+            'unreadMessageCount',
+            'totalUnpaid'
+        ));
     }
 
     public function index(): View
@@ -40,14 +70,14 @@ class ParentController extends Controller
 
         $student = Student::where('school_id', $schoolId)
             ->where('id', $studentId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->with(['user', 'attendances', 'grades', 'invoices'])
             ->firstOrFail();
 
         // Get linked parent relationship
-        $parentStudent = \App\Models\ParentStudent::where('student_id', $student->id)
+        $parentStudent = ParentStudent::where('student_id', $student->id)
             ->where('parent_id', $user->id)
             ->first();
 
@@ -75,14 +105,14 @@ class ParentController extends Controller
         $schoolId = $user->school_id;
 
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->where('id', $studentId)
@@ -109,14 +139,14 @@ class ParentController extends Controller
         $schoolId = $user->school_id;
 
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->where('id', $studentId)
@@ -140,14 +170,14 @@ class ParentController extends Controller
         $schoolId = $user->school_id;
 
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->where('id', $studentId)
@@ -180,14 +210,14 @@ class ParentController extends Controller
         $schoolId = $user->school_id;
 
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->where('id', $studentId)
@@ -210,15 +240,15 @@ class ParentController extends Controller
         $schoolId = $user->school_id;
 
         $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) {
+            ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
             ->get();
 
         $messageType = $request->type ?? 'all';
 
-        $messages = \App\Models\Message::where('school_id', $schoolId)
-            ->where(function ($query) use ($messageType) {
+        $messages = Message::where('school_id', $schoolId)
+            ->where(function ($query) use ($user, $messageType) {
                 if ($messageType === 'all' || $messageType === 'sent') {
                     $query->where('sender_id', $user->id);
                 }
@@ -240,23 +270,45 @@ class ParentController extends Controller
 
         $request->validate([
             'receiver_type' => ['required', 'in:student,parent,teacher,staff'],
-            'receiver_id' => ['required', 'exists:users,id'],
+            'receiver_id' => ['required', 'integer', 'exists:users,id'],
             'subject' => ['required', 'string', 'max:200'],
             'message' => ['required', 'string'],
         ]);
 
-        // Determine the actual receiver based on type
-        $receiverType = $request->receiver_type;
-        $receiverId = $request->receiver_id;
+        // Tenant isolation: the receiver must belong to the same school.
+        $receiver = \App\Models\User::where('id', $request->receiver_id)
+            ->where('school_id', $schoolId)
+            ->where('is_active', 1)
+            ->first();
+
+        if (! $receiver) {
+            return back()->withErrors(['receiver_id' => 'Receiver not found in your school or is inactive.']);
+        }
+
+        // Verify the receiver's role matches the declared receiver_type.
+        $roleMap = [
+            'student' => 'student',
+            'parent' => 'parent',
+            'teacher' => 'teacher',
+            'staff' => ['super_admin', 'school_admin', 'admin', 'principal', 'accountant', 'hr_manager', 'librarian', 'transport_manager'],
+        ];
+        $allowedRoles = $roleMap[$request->receiver_type] ?? [];
+        if (is_array($allowedRoles)) {
+            if (! in_array($receiver->role, $allowedRoles, true)) {
+                return back()->withErrors(['receiver_id' => 'Receiver does not match the selected type.']);
+            }
+        } elseif ($receiver->role !== $allowedRoles) {
+            return back()->withErrors(['receiver_id' => 'Receiver does not match the selected type.']);
+        }
 
         // Create message
-        \App\Models\Message::create([
+        Message::create([
             'school_id' => $schoolId,
             'sender_id' => $user->id,
-            'receiver_type' => $receiverType,
-            'receiver_id' => $receiverId,
+            'receiver_id' => $receiver->id,
+            'receiver_type' => $request->receiver_type,
+            'content' => $request->message,
             'subject' => $request->subject,
-            'message' => $request->message,
             'status' => 'unread',
         ]);
 

@@ -11,10 +11,10 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Sections</h5>
-            <a href="{{ route('sections.create') }}" class="btn btn-sm btn-primary">Add Section</a>
+            <a href="{{ route('academic.sections.create') }}" class="btn btn-sm btn-primary">Add Section</a>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('sections.index') }}" class="mb-3">
+            <form method="GET" action="{{ route('academic.sections.index') }}" class="mb-3">
                 <div class="row g-2">
                     <div class="col-md-4">
                         <input type="text" name="search" class="form-control" placeholder="Search by code or name" value="{{ request('search') }}">
@@ -28,7 +28,7 @@
                     </div>
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-outline-primary">Filter</button>
-                        <a href="{{ route('sections.index') }}" class="btn btn-outline-secondary">Reset</a>
+                        <a href="{{ route('academic.sections.index') }}" class="btn btn-outline-secondary">Reset</a>
                     </div>
                 </div>
             </form>
@@ -61,8 +61,8 @@
                             <td>{{ $section->room ?? '-' }}</td>
                             <td>Active</td>
                             <td>
-                                <a href="{{ route('sections.edit', $section->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                <form action="{{ route('sections.destroy', $section->id) }}" method="POST" class="d-inline"
+                                <a href="{{ route('academic.sections.edit', $section->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                <form action="{{ route('academic.sections.destroy', $section->id) }}" method="POST" class="d-inline"
                                       onsubmit="return confirm('Delete this section?');">
                                     @csrf
                                     @method('DELETE')

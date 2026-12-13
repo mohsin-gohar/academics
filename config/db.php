@@ -6,22 +6,24 @@
  */
 
 // Minimal .env loader (no external dependency)
-function load_env(?string $path = null): void
-{
-    // __DIR__ is config/, so the project-root .env is one level up.
-    $path = $path ?: __DIR__ . '/../.env';
-    if (!is_file($path)) return;
-    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if ($line === '' || $line[0] === '#') continue;
-        if (strpos($line, '=') === false) continue;
-        [$key, $value] = array_map('trim', explode('=', $line, 2));
-        $value = trim($value, "\"' ");
-        if (getenv($key) === false && !array_key_exists($key, $_SERVER) && !array_key_exists($key, $_ENV)) {
-            putenv("$key=$value");
-            $_ENV[$key] = $value;
-            $_SERVER[$key] = $value;
+if (! function_exists('load_env')) {
+    function load_env(?string $path = null): void
+    {
+        // __DIR__ is config/, so the project-root .env is one level up.
+        $path = $path ?: __DIR__ . '/../.env';
+        if (!is_file($path)) return;
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#') continue;
+            if (strpos($line, '=') === false) continue;
+            [$key, $value] = array_map('trim', explode('=', $line, 2));
+            $value = trim($value, "\"' ");
+            if (getenv($key) === false && !array_key_exists($key, $_SERVER) && !array_key_exists($key, $_ENV)) {
+                putenv("$key=$value");
+                $_ENV[$key] = $value;
+                $_SERVER[$key] = $value;
+            }
         }
     }
 }

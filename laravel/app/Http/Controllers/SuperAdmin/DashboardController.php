@@ -12,6 +12,11 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         $user = Auth::user();
+
+        if (! $user->isSuperAdmin()) {
+            abort(403, 'You do not have permission to access the Super Admin dashboard.');
+        }
+
         return view('super-admin.dashboard', compact('user'));
     }
 }

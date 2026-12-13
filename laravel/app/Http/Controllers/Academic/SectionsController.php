@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Academic\StoreSectionRequest;
 use App\Http\Requests\Academic\UpdateSectionRequest;
+use App\Models\SchoolClass;
 use App\Models\Section;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,7 +44,7 @@ class SectionsController extends Controller
         $this->authorizeWrite();
 
         $user = Auth::user();
-        $classes = \App\Models\Class::where('school_id', $user->school_id)
+        $classes = SchoolClass::where('school_id', $user->school_id)
             ->orderBy('class_name')
             ->get();
 
@@ -54,11 +55,14 @@ class SectionsController extends Controller
     {
         $this->authorizeWrite();
 
+        $user = Auth::user();
+
         $section = Section::create(array_merge($request->validated(), [
             'class_id' => $request->input('class_id'),
+            'school_id' => $user->school_id,
         ]));
 
-        return redirect()->route('sections.index')->with('success', 'Section created successfully.');
+        return redirect()->route('academic.sections.index')->with('success', 'Section created successfully.');
     }
 
     public function edit(string $id): View
@@ -67,7 +71,7 @@ class SectionsController extends Controller
 
         $section = $this->scopedSection($id);
 
-        $classes = \App\Models\Class::where('school_id', Auth::user()->school_id)
+        $classes = SchoolClass::where('school_id', Auth::user()->school_id)
             ->orderBy('class_name')
             ->get();
 
@@ -93,7 +97,7 @@ class SectionsController extends Controller
 
         $section->delete();
 
-        return redirect()->route('sections.index')->with('success', 'Section deleted successfully.');
+        return redirect()->route('academic.sections.index')->with('success', 'Section deleted successfully.');
     }
 
     private function scopedSection(string $id): Section

@@ -62,44 +62,80 @@ class StudentsController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        DB::transaction(function () use ($request, $user, $schoolId) {
-            // Create associated user with randomly generated temporary password
-            $tempPassword = Str::random(16);
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
+            'address' => ['nullable', 'string'],
+            'enrollment_date' => ['required', 'date'],
+            'status' => ['required', 'in:Active,Inactive,Graduated,Suspended'],
+        ]);
 
-            $createdUser = $user->school->users()->create([
-                'full_name' => $request->full_name,
-                'email' => $request->email,
-                'role' => 'student',
-                'password' => bcrypt($tempPassword),
-                'is_active' => 1,
-            ]);
+        // Never trust submitted school_id: always use the authenticated user's school.
+        $maxAttempts = 5;
+        $attempt = 0;
 
-            // Create student record with school-scoped student number
-            $count = Student::where('school_id', $schoolId)->count();
-            $studentNumber = 'STU-' . date('Y') . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        while ($attempt < $maxAttempts) {
+            $attempt++;
 
-            $student = Student::create([
-                'user_id' => $createdUser->id,
-                'student_number' => $studentNumber,
-                'full_name' => $request->full_name,
-                'email' => $request->email,
-                'phone' => $request->phone ?? '',
-                'date_of_birth' => $request->date_of_birth,
-                'gender' => $request->gender,
-                'address' => $request->address,
-                'enrollment_date' => $request->enrollment_date,
-                'status' => $request->status,
-                'school_id' => $schoolId,
-            ]);
-        });
+            try {
+                DB::transaction(function () use ($user, $schoolId, $validated) {
+                    // Create associated user with randomly generated temporary password
+                    $tempPassword = Str::random(16);
 
-        return back()->with('success', 'Student created successfully.');
+                    $createdUser = $user->school->users()->create([
+                        'full_name' => $validated['full_name'],
+                        'email' => $validated['email'],
+                        'role' => 'student',
+                        'password' => bcrypt($tempPassword),
+                        'is_active' => 1,
+                    ]);
+
+                    // Generate a school-scoped student number. The unique index on
+                    // students.student_number protects against duplicates; if a
+                    // concurrent request collides, the outer loop retries.
+                    $studentNumber = $this->generateStudentNumber($schoolId);
+
+                    Student::create([
+                        'user_id' => $createdUser->id,
+                        'student_number' => $studentNumber,
+                        'full_name' => $validated['full_name'],
+                        'email' => $validated['email'],
+                        'phone' => $validated['phone'] ?? '',
+                        'date_of_birth' => $validated['date_of_birth'],
+                        'gender' => $validated['gender'],
+                        'address' => $validated['address'],
+                        'enrollment_date' => $validated['enrollment_date'],
+                        'status' => $validated['status'],
+                        'school_id' => $schoolId,
+                    ]);
+                });
+
+                return redirect()->route('student.students.index')->with('success', 'Student created successfully.');
+            } catch (\Illuminate\Database\QueryException $e) {
+                // Unique constraint violation on student_number: regenerate and retry.
+                if ($this->isStudentNumberConflict($e) && $attempt < $maxAttempts) {
+                    continue;
+                }
+
+                throw $e;
+            }
+        }
+
+        return back()->withErrors(['student_number' => 'Could not generate a unique student number. Please try again.']);
     }
 
     public function edit(string $id): View
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+
+        // Authorization: only staff roles can edit students
+        if (! $user->isStaff()) {
+            abort(403, 'Unauthorized action.');
+        }
 
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
@@ -114,8 +150,14 @@ class StudentsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Authorization: only staff roles can update students
+        if (! $user->isStaff()) {
+            abort(403, 'Unauthorized action.');
+        }
+
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
+            ->with('user')
             ->firstOrFail();
 
         $request->validate([
@@ -123,32 +165,34 @@ class StudentsController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', "unique:users,email,{$student->user_id}"],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:Male,Female,Other'],
+            'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
             'address' => ['nullable', 'string'],
             'enrollment_date' => ['nullable', 'date'],
-            'status' => ['required', 'in:Active,Inactive'],
+            'status' => ['required', 'in:Active,Inactive,Graduated,Suspended'],
         ]);
 
-        $studentUser = $student->user;
-        if ($studentUser) {
-            $studentUser->update([
-                'full_name' => $request->full_name,
-                'email' => $request->email,
+        DB::transaction(function () use ($request, $student) {
+            $studentUser = $student->user;
+            if ($studentUser) {
+                $studentUser->update([
+                    'full_name' => $request->validated('full_name'),
+                    'email' => $request->validated('email'),
+                ]);
+            }
+
+            $student->update([
+                'full_name' => $request->validated('full_name'),
+                'email' => $request->validated('email'),
+                'phone' => $request->validated('phone'),
+                'date_of_birth' => $request->validated('date_of_birth'),
+                'gender' => $request->validated('gender'),
+                'address' => $request->validated('address'),
+                'enrollment_date' => $request->validated('enrollment_date'),
+                'status' => $request->validated('status'),
             ]);
-        }
+        });
 
-        $student->update([
-            'full_name' => $request->full_name,
-            'email' => $request->email,
-            'phone' => $request->phone,
-            'date_of_birth' => $request->date_of_birth,
-            'gender' => $request->gender,
-            'address' => $request->address,
-            'enrollment_date' => $request->enrollment_date,
-            'status' => $request->status,
-        ]);
-
-        return back()->with('success', 'Student updated successfully.');
+        return redirect()->route('student.students.index')->with('success', 'Student updated successfully.');
     }
 
     public function destroy(string $id)
@@ -156,15 +200,47 @@ class StudentsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Authorization: only staff roles can delete students
+        if (! $user->isStaff()) {
+            abort(403, 'Unauthorized action.');
+        }
+
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
             ->firstOrFail();
 
-        // Delete associated user
-        $student->user->delete();
+        DB::transaction(function () use ($student) {
+            // Delete associated user if one exists (avoid null dereference).
+            if ($student->user) {
+                $student->user->delete();
+            }
 
-        $student->delete();
+            $student->delete();
+        });
 
-        return back()->with('success', 'Student deleted successfully.');
+        return redirect()->route('student.students.index')->with('success', 'Student deleted successfully.');
+    }
+
+    /**
+     * Generate a school-scoped student number based on the current count.
+     */
+    private function generateStudentNumber(string $schoolId): string
+    {
+        $count = Student::where('school_id', $schoolId)->count();
+
+        return 'STU-' . date('Y') . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Determine whether a QueryException is a student_number unique conflict.
+     */
+    private function isStudentNumberConflict(\Illuminate\Database\QueryException $e): bool
+    {
+        $message = $e->getMessage();
+        $sqlState = $e->getCode();
+
+        return $sqlState === '23000'
+            || str_contains($message, 'student_number')
+            || str_contains($message, 'Duplicate entry');
     }
 }
