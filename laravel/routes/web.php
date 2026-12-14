@@ -133,6 +133,12 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
         });
     });
 
+    // ----- Leave intake (any staff member applies for their own leave) -----
+    Route::prefix('leave')->name('leave.')->middleware(['role'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\LeaveController::class, 'my'])->name('my');
+        Route::post('/', [\App\Http\Controllers\LeaveController::class, 'store'])->name('store');
+    });
+
     // ----- Grades: assessments & marks entry (staff with grades.enter) -----
     Route::prefix('grades')->name('academic.grades.')->middleware(['role'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Academic\GradesController::class, 'index'])->name('index');

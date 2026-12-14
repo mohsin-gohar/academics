@@ -73,7 +73,9 @@ class Student extends Model
 
     public function leaveRequests(): HasMany
     {
-        return $this->hasMany(LeaveRequest::class);
+        // leave_requests are keyed by the applicant's user id; a student's
+        // own requests are filed through their linked user account.
+        return $this->hasMany(LeaveRequest::class, 'user_id', 'user_id');
     }
 
     public function grades(): HasMany
