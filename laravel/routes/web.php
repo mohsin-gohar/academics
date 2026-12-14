@@ -62,6 +62,11 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
             Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->name('leave');
             Route::post('/leave/decide', [\App\Http\Controllers\Hr\LeaveController::class, 'decide'])->name('leave.decide');
             Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->name('payroll');
+            // Financial payroll actions re-check the payroll.manage gate
+            // server-side (principal can view but not run payroll).
+            Route::post('/payroll/salary-structures', [\App\Http\Controllers\Hr\PayrollController::class, 'storeStructure'])->name('payroll.structure');
+            Route::post('/payroll/periods', [\App\Http\Controllers\Hr\PayrollController::class, 'generate'])->name('payroll.generate');
+            Route::post('/payroll/periods/{id}/pay', [\App\Http\Controllers\Hr\PayrollController::class, 'pay'])->name('payroll.pay');
         });
     });
 
