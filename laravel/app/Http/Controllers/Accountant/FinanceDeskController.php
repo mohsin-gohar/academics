@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class FinanceDeskController extends Controller
@@ -99,7 +100,7 @@ class FinanceDeskController extends Controller
         // Authorization: only accountant, principal, or admin can record payments
         Gate::authorize('fees.manage', $user);
 
-        $request->validate([
+        $data = $request->validate([
             'invoice_id' => ['required', 'integer'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
@@ -107,44 +108,58 @@ class FinanceDeskController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $invoice = Invoice::where('school_id', $schoolId)
-            ->where('id', $request->invoice_id)
-            ->whereIn('status', ['unpaid', 'overdue'])
-            ->lockForUpdate()
-            ->first();
+        $notFound = false;
+        $recorded = DB::transaction(function () use ($data, $schoolId, $user, &$notFound) {
+            // Invoice fetch and row lock must happen INSIDE the transaction,
+            // otherwise the lock is released immediately under autocommit and
+            // concurrent payments can both pass the outstanding check (B7/S11).
+            $invoice = Invoice::where('school_id', $schoolId)
+                ->where('id', $data['invoice_id'])
+                ->whereIn('status', ['unpaid', 'overdue'])
+                ->lockForUpdate()
+                ->first();
 
-        if (! $invoice) {
-            return back()->withErrors(['invoice_id' => 'Invoice not found or already settled.']);
-        }
+            if (! $invoice) {
+                $notFound = true;
+                return false;
+            }
 
-        DB::transaction(function () use ($invoice, $request, $user) {
-            // Re-calculate outstanding inside transaction with row lock
-            $alreadyPaid = $invoice->payments->sum('amount');
-            $outstanding = $invoice->amount - $alreadyPaid;
-            if ($request->amount > $outstanding) {
-                throw new \Exception('Amount exceeds outstanding balance.');
+            $alreadyPaid = (float) Payment::where('invoice_id', $invoice->id)->sum('amount');
+            $outstanding = round((float) $invoice->amount - $alreadyPaid, 2);
+
+            if (round((float) $data['amount'], 2) > $outstanding) {
+                // Surface as a validation error, not an uncaught exception (B9).
+                throw ValidationException::withMessages([
+                    'amount' => 'Amount exceeds outstanding balance of ' . number_format($outstanding, 2) . '.',
+                ]);
             }
 
             Payment::create([
                 'school_id' => $invoice->school_id,
                 'invoice_id' => $invoice->id,
-                'amount' => $request->amount,
-                'payment_date' => $request->payment_date,
-                'method' => $request->method,
-                'reference' => $request->reference,
+                'amount' => $data['amount'],
+                'payment_date' => $data['payment_date'],
+                'method' => $data['method'],
+                'reference' => $data['reference'] ?? null,
                 'received_by' => $user->id,
             ]);
 
-            $totalPaid = $invoice->fresh()->payments->sum('amount');
-            if ($totalPaid >= $invoice->amount - 0.005) {
+            $totalPaid = (float) Payment::where('invoice_id', $invoice->id)->sum('amount');
+            if ($totalPaid >= (float) $invoice->amount - 0.005) {
                 $invoice->update([
                     'status' => 'paid',
                     'paid_at' => now(),
-                    'payment_method' => $request->method,
-                    'transaction_ref' => $request->reference,
+                    'payment_method' => $data['method'],
+                    'transaction_ref' => $data['reference'] ?? null,
                 ]);
             }
+
+            return true;
         });
+
+        if ($notFound) {
+            return back()->withErrors(['invoice_id' => 'Invoice not found or already settled.']);
+        }
 
         return back()->with('success', 'Payment recorded successfully.');
     }
