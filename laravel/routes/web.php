@@ -133,6 +133,13 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
         });
     });
 
+    // ----- Staff messaging inbox -----
+    Route::prefix('messaging')->name('messaging.')->middleware(['role'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\MessagingController::class, 'index'])->name('index');
+        Route::post('/send', [\App\Http\Controllers\MessagingController::class, 'send'])->name('send');
+        Route::post('/{id}/mark-read', [\App\Http\Controllers\MessagingController::class, 'markRead'])->name('mark-read');
+    });
+
     // ----- Task assignment (staff assign tasks to students) -----
     Route::prefix('tasks')->name('tasks.')->middleware(['role'])->group(function () {
         Route::get('/', [\App\Http\Controllers\TasksController::class, 'index'])->name('index');
