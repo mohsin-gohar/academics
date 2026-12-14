@@ -154,10 +154,28 @@ class ParentController extends Controller
 
         $gradesData = [];
         if ($student) {
+            $marks = \App\Models\StudentMark::query()
+                ->where('student_marks.student_id', $student->id)
+                ->where('student_marks.school_id', $schoolId)
+                ->join('assessments', 'assessments.id', '=', 'student_marks.assessment_id')
+                ->join('courses', 'courses.id', '=', 'assessments.course_id')
+                ->orderByDesc('student_marks.graded_at')
+                ->get([
+                    'student_marks.id',
+                    'assessments.title',
+                    'courses.course_name',
+                    'courses.course_code',
+                    'student_marks.marks_obtained',
+                    'assessments.max_marks',
+                    'student_marks.remarks',
+                    'student_marks.graded_at',
+                ]);
+
             $gradesData = [
                 'studentId' => $student->id,
                 'studentName' => $student->full_name,
                 'grades' => $student->grades->sortByDesc('created_at'),
+                'marks' => $marks,
             ];
         }
 
