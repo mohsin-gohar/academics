@@ -38,6 +38,11 @@ class Task extends Model
         return $this->belongsTo(Student::class);
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);

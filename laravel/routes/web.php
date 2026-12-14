@@ -133,6 +133,13 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
         });
     });
 
+    // ----- Task assignment (staff assign tasks to students) -----
+    Route::prefix('tasks')->name('tasks.')->middleware(['role'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\TasksController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\TasksController::class, 'store'])->name('store');
+        Route::post('/{id}/complete', [\App\Http\Controllers\TasksController::class, 'complete'])->name('complete');
+    });
+
     // ----- Leave intake (any staff member applies for their own leave) -----
     Route::prefix('leave')->name('leave.')->middleware(['role'])->group(function () {
         Route::get('/', [\App\Http\Controllers\LeaveController::class, 'my'])->name('my');

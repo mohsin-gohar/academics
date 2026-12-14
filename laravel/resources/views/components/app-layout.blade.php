@@ -83,6 +83,9 @@
                 <a href="{{ route('leave.my') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('leave.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-calendar-times w-5 text-center"></i> My Leave
                 </a>
+                <a href="{{ route('tasks.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('tasks.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                    <i class="fas fa-tasks w-5 text-center"></i> Student Tasks
+                </a>
                 <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
                     <i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks
                 </a>
