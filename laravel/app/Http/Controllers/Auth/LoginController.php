@@ -25,25 +25,32 @@ class LoginController extends Controller
         $email = $request->validated('email');
         $password = $request->validated('password');
 
-        $throttleKey = Str::lower($email);
+        // Throttle per email+IP pair, plus a per-IP counter so an attacker
+        // cannot stuff credentials across many accounts from one address (B10).
+        $throttleKey = 'login:' . Str::transliterate(Str::lower($email)) . '|' . $request->ip();
+        $ipThrottleKey = 'login-ip:' . $request->ip();
         $maxAttempts = config('auth.limiter.max_attempts', 5);
+        $ipMaxAttempts = config('auth.limiter.ip_max_attempts', 30);
         $decayMinutes = config('auth.limiter.decay_minutes', 15);
+        $lockoutMessage = __('Too many login attempts. Please try again later.');
 
-        if (RateLimiter::tooManyAttempts("login:{$throttleKey}", $maxAttempts)) {
-            $seconds = RateLimiter::availableIn("login:{$throttleKey}");
+        if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts)
+            || RateLimiter::tooManyAttempts($ipThrottleKey, $ipMaxAttempts)) {
             throw ValidationException::withMessages([
-                'email' => __("Too many login attempts. Please try again in {$seconds} seconds."),
+                'email' => $lockoutMessage,
             ]);
         }
 
         if (! Auth::attempt(['email' => $email, 'password' => $password, 'is_active' => 1], $request->boolean('remember'))) {
-            RateLimiter::hit("login:{$throttleKey}", $decayMinutes * 60);
+            RateLimiter::hit($throttleKey, $decayMinutes * 60);
+            RateLimiter::hit($ipThrottleKey, $decayMinutes * 60);
             throw ValidationException::withMessages([
                 'email' => __('The provided credentials are incorrect or your account is inactive.'),
             ]);
         }
 
-        RateLimiter::clear("login:{$throttleKey}");
+        RateLimiter::clear($throttleKey);
+        RateLimiter::clear($ipThrottleKey);
 
         $request->session()->regenerate();
 
