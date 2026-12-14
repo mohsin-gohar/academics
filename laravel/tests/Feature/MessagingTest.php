@@ -8,11 +8,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class MessagingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function parent_can_send_message_to_student_in_same_school(): void
     {
         $school = School::create([
@@ -60,7 +62,7 @@ class MessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function parent_cannot_send_message_to_student_in_another_school(): void
     {
         $school1 = School::create([
@@ -115,7 +117,7 @@ class MessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function parent_can_only_see_own_messages(): void
     {
         $school = School::create([
@@ -170,7 +172,7 @@ class MessagingTest extends TestCase
         $response->assertDontSee('Other');
     }
 
-    /** @test */
+    #[Test]
     public function message_creation_requires_authentication(): void
     {
         $response = $this->post('/parent/messages', [
@@ -183,7 +185,7 @@ class MessagingTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    /** @test */
+    #[Test]
     public function message_creation_validates_required_fields(): void
     {
         $school = School::create([

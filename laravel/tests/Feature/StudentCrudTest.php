@@ -8,11 +8,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class StudentCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function school_admin_can_create_student(): void
     {
         $school = School::create([
@@ -54,7 +56,7 @@ class StudentCrudTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_create_student(): void
     {
         $school = School::create([
@@ -83,7 +85,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_update_own_school_student(): void
     {
         $school = School::create([
@@ -134,7 +136,7 @@ class StudentCrudTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_cannot_update_another_schools_student(): void
     {
         $school1 = School::create([
@@ -182,7 +184,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_delete_own_school_student(): void
     {
         $school = School::create([
@@ -220,7 +222,7 @@ class StudentCrudTest extends TestCase
         $this->assertDatabaseMissing('students', ['id' => $student->id]);
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_delete_student(): void
     {
         $school = School::create([
@@ -255,7 +257,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function student_creation_validates_required_fields(): void
     {
         $school = School::create([
@@ -282,7 +284,7 @@ class StudentCrudTest extends TestCase
         $response->assertSessionHasErrors('email');
     }
 
-    /** @test */
+    #[Test]
     public function student_number_is_school_scoped(): void
     {
         $school1 = School::create([

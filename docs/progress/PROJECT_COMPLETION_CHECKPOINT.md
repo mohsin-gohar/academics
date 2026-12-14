@@ -1,8 +1,8 @@
 # Project Completion Checkpoint
 
-**Branch:** `repair/wave-1` @ 2100a5a (Wave 1 + Phase 1 + Wave 2 + Wave 3 committed)
-**Phase:** 4/5 — Finance + HR/payroll workflow verification (Wave 3 features done)
-**Last updated:** after Wave 3 completion
+**Branch:** `repair/wave-1` @ 34599c4 (Wave 1 + Phase 1 + Wave 2 + Wave 3 + payroll committed)
+**Phase:** Wave 4 — items 19-23 (CI job, deploy target, env hygiene, PHPUnit deprecations, perf pass)
+**Last updated:** after Phase 4/5 verification + Phase 7-9 sweep
 
 ## Completed (all committed)
 
@@ -22,26 +22,35 @@
   - Item 16 leave intake: LeaveController (staff apply, approver notifications), fixed Student::leaveRequests FK bug (parent page 500), HR approval queue verified end-to-end (LeaveIntakeTest, 7) — c774899
   - Item 17 task assignment: TasksController (staff assign to same-school students, complete gated to assigner/admins), student dashboard task panel now backed by real data (TaskAssignmentTest, 8) — 666b41e
   - Item 18 staff inbox: MessagingController (inbox/sent tabs, compose to same-school active users, receiver-only mark-read; enum-safe message type) (StaffMessagingTest, 8) — 2100a5a
+- Phase 5 payroll write path (committed 34599c4):
+  - Hr/PayrollController rewrite: structure upsert (blocks student/parent, payroll.manage gate), period generation from active structures (server-side gross/tax/net in transaction, duplicate-period rejection), transactional mark-paid with double-pay rejection
+  - Fixed PayrollPeriod::items() FK (period_id) and duplicate check (whereDate; date casts store timestamps on SQLite)
+  - hr/payroll.blade.php rewrite + routes hr.payroll.{structure,generate,pay} (PayrollWorkflowTest, 9)
+
+## Phase 4/5 verification result
+
+- Laravel finance loop verified solid: invoice create/store -> payment with row lock in transaction -> overpayment ValidationException -> status flip (FinancePaymentsTest, 5). FeeStructure model/migration exists but has NO HTTP surface — documented as known limitation (invoice creation is ad-hoc and functional); invoices carry nullable fee_structure_id.
+- HR surface complete: EmployeeProfile CRUD (school-scoped, hr.manage gated), leave intake + approval, payroll write path.
+- Phase 7-9 sweep clean: 112 named-route references in Blade all resolve (1 false positive: request()->route('token') param accessor); every table with school_id has an index/unique covering it; the single file upload (assignment submission) is validated (mime whitelist + 10MB cap) and stored on the private local disk; no unguarded models, no open redirects.
 
 ## Test status
 
-- Laravel: 144 tests / 539 assertions passing (full suite, verified after Wave 3). PHPUnit deprecations outstanding (Wave 4 item 22).
+- Laravel: 153 tests / 584 assertions passing (full suite, verified after payroll commit). PHPUnit deprecations outstanding (Wave 4 item 22).
 - Root: 264/264 (run_tests.php incl. 40 SSRF + 10 email-verification tests); concurrency 4/4; invite 55/55.
 - Root DB: disposable MariaDB @ 127.0.0.1:3307 (temp datadir `C:\Users\mohsi\AppData\Local\Temp\mysql-p2-7HzQ`, process `process-bb5ba353875f-ce0ae180878a81be6de64d07` — stop + delete when done). XAMPP MySQL data dir corrupted — never touch.
 
 ## Outstanding
 
-- Phase 4/5: verify finance + HR/payroll workflows end-to-end (root app modules believed complete; Laravel finance has FinancePaymentsTest; verify payroll write path).
-- Phase 7-9: frontend UX pass, security sweep, DB/perf (roadmap P1 dashboard aggregate, P2 notifications pagination).
 - Wave 4 (items 19-23): 19 Laravel CI job, 20 deploy-target resolution + artisan migrate in deploy, 21 prod env hygiene, 22 PHPUnit deprecations, 23 performance pass.
 - Phase 12: full regression + `docs/final/FINAL_PROJECT_COMPLETION_REPORT.md`.
 - Deferred (not defects): global tenant scopes trait, CSP rollout, B21.
 
 ## Next exact tasks
 
-1. Phase 4: verify Laravel finance workflows (fee structures -> invoices -> payments -> balances) beyond FinancePaymentsTest; verify root finance pages still 264/264.
-2. Phase 5: verify Laravel HR payroll write path (PayrollController) and leave balances; confirm no missing write surfaces.
-3. Then Wave 4 CI job + final report.
+1. Wave 4 item 19: add Laravel CI job to .github/workflows (lint, composer validate, PHPUnit on SQLite).
+2. Wave 4 items 20-21: resolve deploy-target configs, prod env hygiene (APP_DEBUG, deploy excludes, backup/rollback doc).
+3. Wave 4 items 22-23: PHPUnit deprecation patterns, perf pass (P1/P2 if in scope).
+4. Phase 12: full regression + final report.
 
 ## Recommended commands
 

@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class SuperAdminSchoolsTest extends TestCase
 {
     use RefreshDatabase;
@@ -50,7 +52,7 @@ class SuperAdminSchoolsTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_list_schools(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -62,7 +64,7 @@ class SuperAdminSchoolsTest extends TestCase
             ->assertSee($school->school_name);
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_filter_schools_by_search(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -78,7 +80,7 @@ class SuperAdminSchoolsTest extends TestCase
             ->assertDontSee('School SCH-F2');
     }
 
-    /** @test */
+    #[Test]
     public function non_super_admins_are_forbidden_from_platform_school_management(): void
     {
         foreach (['school_admin', 'principal', 'teacher', 'accountant'] as $i => $role) {
@@ -94,7 +96,7 @@ class SuperAdminSchoolsTest extends TestCase
         }
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_view_school_details_with_history(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -117,7 +119,7 @@ class SuperAdminSchoolsTest extends TestCase
             ->assertSee('Historic suspension.');
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_suspend_an_active_school(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -139,7 +141,7 @@ class SuperAdminSchoolsTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function suspension_locks_school_users_out_immediately(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -156,7 +158,7 @@ class SuperAdminSchoolsTest extends TestCase
             ->assertSessionHasErrors('email');
     }
 
-    /** @test */
+    #[Test]
     public function reactivation_restores_access(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -182,7 +184,7 @@ class SuperAdminSchoolsTest extends TestCase
         $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk();
     }
 
-    /** @test */
+    #[Test]
     public function already_suspended_school_cannot_be_suspended_again(): void
     {
         $admin = $this->makeSuperAdmin();
@@ -196,7 +198,7 @@ class SuperAdminSchoolsTest extends TestCase
         $this->assertSame(0, ActivityLog::where('action', 'school.suspended')->where('entity_id', $school->id)->count());
     }
 
-    /** @test */
+    #[Test]
     public function disabled_schools_cannot_be_reactivated_via_this_endpoint(): void
     {
         $admin = $this->makeSuperAdmin();

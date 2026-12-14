@@ -8,6 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class LoginThrottleTest extends TestCase
 {
     use RefreshDatabase;
@@ -43,7 +45,7 @@ class LoginThrottleTest extends TestCase
             ->post(route('login'), ['email' => $email, 'password' => $password]);
     }
 
-    /** @test */
+    #[Test]
     public function repeated_failures_lock_the_email_ip_pair(): void
     {
         for ($i = 0; $i < 5; $i++) {
@@ -58,7 +60,7 @@ class LoginThrottleTest extends TestCase
         $this->assertStringNotContainsString('seconds', session('errors')->default->first('email'));
     }
 
-    /** @test */
+    #[Test]
     public function distributed_attempts_across_emails_are_blocked_per_ip(): void
     {
         // 30 allowed per IP: 30 distributed failures exhaust the IP budget.
@@ -73,7 +75,7 @@ class LoginThrottleTest extends TestCase
         $this->assertStringContainsString('Too many login attempts', session('errors')->default->first('email'));
     }
 
-    /** @test */
+    #[Test]
     public function a_locked_email_ip_pair_does_not_block_other_ips(): void
     {
         for ($i = 0; $i < 5; $i++) {
@@ -86,7 +88,7 @@ class LoginThrottleTest extends TestCase
         $this->assertAuthenticatedAs($this->user);
     }
 
-    /** @test */
+    #[Test]
     public function successful_login_clears_the_counters(): void
     {
         for ($i = 0; $i < 3; $i++) {

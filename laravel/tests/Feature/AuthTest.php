@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class AuthTest extends TestCase
 {
     use RefreshDatabase;
@@ -25,7 +27,7 @@ class AuthTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function login_page_returns_successful_response(): void
     {
         $response = $this->get('/login');
@@ -34,7 +36,7 @@ class AuthTest extends TestCase
         $response->assertViewIs('auth.login');
     }
 
-    /** @test */
+    #[Test]
     public function authenticated_user_can_access_dashboard(): void
     {
         $user = User::create([
@@ -53,7 +55,7 @@ class AuthTest extends TestCase
         $this->actingAs($user)->get(route('teacher.dashboard'))->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function unauthenticated_user_is_redirected_to_login(): void
     {
         $response = $this->get('/dashboard');
@@ -61,7 +63,7 @@ class AuthTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    /** @test */
+    #[Test]
     public function logout_ends_session_and_redirects_to_login(): void
     {
         $user = User::create([
@@ -79,7 +81,7 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
-    /** @test */
+    #[Test]
     public function inactive_user_cannot_access_protected_routes(): void
     {
         $user = User::create([

@@ -4,7 +4,7 @@
 <div class="container-fluid">
     <h2 class="mt-4">Notifications</h2>
 
-    @if (count($notifications) === 0)
+    @if ($notifications->isEmpty())
     <div class="alert alert-info">
         No new notifications.
     </div>
@@ -12,7 +12,7 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Notifications</h5>
-            <small>{{ count($notifications) }} total</small>
+            <small>{{ $notifications->total() }} total</small>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -27,9 +27,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($notifications as $index => $notification)
+                        @foreach ($notifications as $notification)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $notifications->firstItem() + $loop->index }}</td>
                             <td>
                                 @if($notification->title)
                                     <strong>{{ $notification->title }}</strong><br>
@@ -61,6 +61,10 @@
 
     <div class="mt-3">
         <a href="{{ route('notifications.mark-all-read') }}" class="btn btn-sm btn-outline-primary">Mark All as Read</a>
+    </div>
+
+    <div class="mt-3">
+        {{ $notifications->links() }}
     </div>
     @endif
 </div>

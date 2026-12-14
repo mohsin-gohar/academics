@@ -9,11 +9,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class AcademicSectionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function school_admin_can_view_sections_index(): void
     {
         $school = School::create([
@@ -40,7 +42,7 @@ class AcademicSectionsTest extends TestCase
         $response->assertViewIs('academic.sections.index');
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_access_sections_index(): void
     {
         $school = School::create([
@@ -66,7 +68,7 @@ class AcademicSectionsTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_create_section(): void
     {
         $school = School::create([
@@ -115,7 +117,7 @@ class AcademicSectionsTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_update_section(): void
     {
         $school = School::create([
@@ -170,7 +172,7 @@ class AcademicSectionsTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function principal_cannot_update_another_schools_section(): void
     {
         $school1 = School::create([
@@ -224,7 +226,7 @@ class AcademicSectionsTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_delete_own_school_section(): void
     {
         $school = School::create([
@@ -268,7 +270,7 @@ class AcademicSectionsTest extends TestCase
         $this->assertDatabaseMissing('sections', ['id' => $section->id]);
     }
 
-    /** @test */
+    #[Test]
     public function section_creation_validates_required_fields(): void
     {
         $school = School::create([
@@ -296,7 +298,7 @@ class AcademicSectionsTest extends TestCase
         $response->assertSessionHasErrors('section_name');
     }
 
-    /** @test */
+    #[Test]
     public function section_code_is_unique_per_school(): void
     {
         $school = School::create([

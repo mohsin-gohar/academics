@@ -7,11 +7,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class TenantIsolationTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function school_admin_cannot_access_another_schools_students(): void
     {
         $school1 = School::create([
@@ -56,7 +58,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_another_schools_students(): void
     {
         $school1 = School::create([
@@ -101,7 +103,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_access_all_schools(): void
     {
         $school = School::create([
@@ -127,7 +129,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function student_index_is_school_scoped(): void
     {
         $school1 = School::create([
@@ -182,7 +184,7 @@ class TenantIsolationTest extends TestCase
         $response->assertDontSee('School Two Student');
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_cannot_access_another_schools_classes(): void
     {
         $school1 = School::create([

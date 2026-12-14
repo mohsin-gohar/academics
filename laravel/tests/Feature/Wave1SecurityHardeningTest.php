@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 /**
  * Wave 1 production-blocker regression tests.
  *
@@ -85,7 +87,7 @@ class Wave1SecurityHardeningTest extends TestCase
     // Issue 1: password reset completes without a SQL error
     // ------------------------------------------------------------------
 
-    /** @test */
+    #[Test]
     public function password_reset_completes_successfully(): void
     {
         $user = $this->createUser();
@@ -109,7 +111,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertFalse((bool) $user->must_change_password);
     }
 
-    /** @test */
+    #[Test]
     public function login_with_new_password_works_after_reset(): void
     {
         $user = $this->createUser();
@@ -135,7 +137,7 @@ class Wave1SecurityHardeningTest extends TestCase
     // Issue 2: session_version enforcement
     // ------------------------------------------------------------------
 
-    /** @test */
+    #[Test]
     public function session_open_before_reset_is_rejected_afterwards(): void
     {
         $user = $this->createUser();
@@ -162,7 +164,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertGuest();
     }
 
-    /** @test */
+    #[Test]
     public function login_works_normally_after_other_sessions_are_revoked(): void
     {
         $user = $this->createUser();
@@ -185,7 +187,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    /** @test */
+    #[Test]
     public function sessions_that_predate_version_tracking_are_grandfathered(): void
     {
         $user = $this->createUser();
@@ -204,7 +206,7 @@ class Wave1SecurityHardeningTest extends TestCase
     // Issue 3: attendance / assignment authorization
     // ------------------------------------------------------------------
 
-    /** @test */
+    #[Test]
     public function staff_roles_without_academic_permissions_cannot_record_attendance(): void
     {
         $teacher = $this->createUser();
@@ -232,7 +234,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertDatabaseMissing('attendance', ['student_id' => $student->id]);
     }
 
-    /** @test */
+    #[Test]
     public function parent_and_student_cannot_record_attendance(): void
     {
         $teacher = $this->createUser();
@@ -256,7 +258,7 @@ class Wave1SecurityHardeningTest extends TestCase
         }
     }
 
-    /** @test */
+    #[Test]
     public function teacher_can_record_attendance(): void
     {
         $teacher = $this->createUser();
@@ -279,7 +281,7 @@ class Wave1SecurityHardeningTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_record_attendance(): void
     {
         $teacher = $this->createUser();
@@ -302,7 +304,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $response->assertSessionHas('success');
     }
 
-    /** @test */
+    #[Test]
     public function staff_roles_without_academic_permissions_cannot_create_assignments(): void
     {
         $teacher = $this->createUser();
@@ -327,7 +329,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertDatabaseMissing('assignments', ['title' => 'Unauthorized Assignment']);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_can_create_assignment(): void
     {
         $teacher = $this->createUser();
@@ -349,7 +351,7 @@ class Wave1SecurityHardeningTest extends TestCase
     // Issue 4: instructor tenant check
     // ------------------------------------------------------------------
 
-    /** @test */
+    #[Test]
     public function instructor_from_another_school_is_rejected(): void
     {
         $teacher = $this->createUser();
@@ -387,7 +389,7 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertDatabaseMissing('courses', ['course_code' => 'CRS-FOREIGN']);
     }
 
-    /** @test */
+    #[Test]
     public function instructor_from_the_same_school_is_accepted(): void
     {
         $teacher = $this->createUser();
@@ -415,7 +417,7 @@ class Wave1SecurityHardeningTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function nonexistent_instructor_is_rejected(): void
     {
         $teacher = $this->createUser();

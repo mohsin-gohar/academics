@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class DashboardAllowlistTest extends TestCase
 {
     use RefreshDatabase;
@@ -32,7 +34,7 @@ class DashboardAllowlistTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_access_specialist_dashboards(): void
     {
         $admin = $this->makeUser('SCH-D1', 'school_admin');
@@ -43,7 +45,7 @@ class DashboardAllowlistTest extends TestCase
         $this->actingAs($admin)->get(route('transport.dashboard'))->assertOk();
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_access_specialist_dashboards(): void
     {
         $principal = $this->makeUser('SCH-D2', 'principal');
@@ -54,7 +56,7 @@ class DashboardAllowlistTest extends TestCase
         $this->actingAs($principal)->get(route('transport.dashboard'))->assertOk();
     }
 
-    /** @test */
+    #[Test]
     public function specialist_roles_keep_access(): void
     {
         $accountant = $this->makeUser('SCH-D3', 'accountant');
@@ -68,7 +70,7 @@ class DashboardAllowlistTest extends TestCase
         $this->actingAs($transport)->get(route('transport.dashboard'))->assertOk();
     }
 
-    /** @test */
+    #[Test]
     public function unauthorized_roles_are_still_rejected(): void
     {
         $teacher = $this->makeUser('SCH-D7', 'teacher');

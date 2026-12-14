@@ -12,6 +12,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class GradesTest extends TestCase
 {
     use RefreshDatabase;
@@ -95,7 +97,7 @@ class GradesTest extends TestCase
         ];
     }
 
-    /** @test */
+    #[Test]
     public function teacher_can_create_assessment_for_own_course(): void
     {
         $this->actingAs($this->teacher)
@@ -110,7 +112,7 @@ class GradesTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_create_assessment_for_another_teachers_course(): void
     {
         $otherTeacher = $this->makeUser('other-teacher', 'teacher');
@@ -133,7 +135,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, Assessment::count());
     }
 
-    /** @test */
+    #[Test]
     public function assessment_course_must_belong_to_the_same_school(): void
     {
         $otherSchool = School::create([
@@ -162,7 +164,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, Assessment::count());
     }
 
-    /** @test */
+    #[Test]
     public function teacher_can_enter_marks_for_enrolled_students(): void
     {
         $this->enroll($this->student, $this->course);
@@ -192,7 +194,7 @@ class GradesTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function marks_above_maximum_are_rejected(): void
     {
         $this->enroll($this->student, $this->course);
@@ -215,7 +217,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, StudentMark::count());
     }
 
-    /** @test */
+    #[Test]
     public function marks_for_non_enrolled_students_are_rejected(): void
     {
         $this->enroll($this->student, $this->course, 'Dropped');
@@ -238,7 +240,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, StudentMark::count());
     }
 
-    /** @test */
+    #[Test]
     public function cross_school_students_cannot_receive_marks(): void
     {
         $this->enroll($this->student, $this->course);
@@ -277,7 +279,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, StudentMark::count());
     }
 
-    /** @test */
+    #[Test]
     public function re_saving_marks_updates_instead_of_duplicating(): void
     {
         $this->enroll($this->student, $this->course);
@@ -303,7 +305,7 @@ class GradesTest extends TestCase
         $this->assertSame('42.00', (string) StudentMark::first()->marks_obtained);
     }
 
-    /** @test */
+    #[Test]
     public function students_and_parents_cannot_access_the_grades_write_path(): void
     {
         foreach (['student' => null, 'parent' => null] as $role => $_) {
@@ -317,7 +319,7 @@ class GradesTest extends TestCase
         $this->assertSame(0, Assessment::count());
     }
 
-    /** @test */
+    #[Test]
     public function parent_grades_page_shows_entered_marks(): void
     {
         $this->enroll($this->student, $this->course);

@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class PayrollWorkflowTest extends TestCase
 {
     use RefreshDatabase;
@@ -54,7 +56,7 @@ class PayrollWorkflowTest extends TestCase
         ];
     }
 
-    /** @test */
+    #[Test]
     public function hr_can_save_a_salary_structure_for_a_staff_member(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -71,7 +73,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertTrue((bool) $structure->is_active);
     }
 
-    /** @test */
+    #[Test]
     public function salary_structure_cannot_target_a_student(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -84,7 +86,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame(0, SalaryStructure::count());
     }
 
-    /** @test */
+    #[Test]
     public function generating_a_period_computes_items_server_side(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -115,7 +117,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame('draft', $item->status);
     }
 
-    /** @test */
+    #[Test]
     public function duplicate_periods_are_rejected(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -131,7 +133,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame(1, PayrollPeriod::count());
     }
 
-    /** @test */
+    #[Test]
     public function marking_a_period_paid_settles_all_items(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -157,7 +159,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame('paid', $period->fresh()->status);
     }
 
-    /** @test */
+    #[Test]
     public function an_already_paid_period_cannot_be_paid_again(): void
     {
         $hr = $this->makeUser('hr_manager');
@@ -176,7 +178,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame(1, PayrollItem::where('paid_at', '!=', null)->count());
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_view_but_not_run_payroll(): void
     {
         $principal = $this->makeUser('principal');
@@ -199,7 +201,7 @@ class PayrollWorkflowTest extends TestCase
         $this->assertSame(0, PayrollPeriod::count());
     }
 
-    /** @test */
+    #[Test]
     public function teachers_and_students_cannot_access_payroll(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -209,7 +211,7 @@ class PayrollWorkflowTest extends TestCase
         $this->actingAs($student)->get(route('hr.payroll'))->assertForbidden();
     }
 
-    /** @test */
+    #[Test]
     public function payroll_is_scoped_to_the_same_school(): void
     {
         $otherSchool = School::create([

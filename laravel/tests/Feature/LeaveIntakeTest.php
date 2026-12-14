@@ -11,6 +11,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class LeaveIntakeTest extends TestCase
 {
     use RefreshDatabase;
@@ -53,7 +55,7 @@ class LeaveIntakeTest extends TestCase
         ];
     }
 
-    /** @test */
+    #[Test]
     public function staff_can_apply_for_their_own_leave(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -69,7 +71,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame($this->school->id, $leave->school_id);
     }
 
-    /** @test */
+    #[Test]
     public function applying_notifies_school_approvers(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -84,7 +86,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame(0, Notification::where('user_id', $teacher->id)->count());
     }
 
-    /** @test */
+    #[Test]
     public function end_date_before_start_date_is_rejected(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -99,7 +101,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame(0, LeaveRequest::count());
     }
 
-    /** @test */
+    #[Test]
     public function invalid_leave_type_is_rejected(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -114,7 +116,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame(0, LeaveRequest::count());
     }
 
-    /** @test */
+    #[Test]
     public function submitted_request_reaches_the_hr_approval_queue(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -131,7 +133,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame('Approved', LeaveRequest::first()->status);
     }
 
-    /** @test */
+    #[Test]
     public function students_cannot_apply_for_leave(): void
     {
         $studentUser = $this->makeUser('student');
@@ -145,7 +147,7 @@ class LeaveIntakeTest extends TestCase
         $this->assertSame(0, LeaveRequest::count());
     }
 
-    /** @test */
+    #[Test]
     public function parent_leave_page_no_longer_crashes_for_a_selected_student(): void
     {
         $parent = $this->makeUser('parent');

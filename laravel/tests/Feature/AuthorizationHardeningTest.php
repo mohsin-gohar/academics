@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 /**
  * Regression tests for the 2026-12-14 authorization hardening: sensitive
  * module routes must reject roles that do not own them, server-side.
@@ -43,56 +45,56 @@ class AuthorizationHardeningTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_library_issues(): void
     {
         $teacher = $this->userWithRole('teacher', 't-lib@example.com');
         $this->actingAs($teacher)->get('/library/issues')->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function librarian_can_access_library_issues(): void
     {
         $librarian = $this->userWithRole('librarian', 'lib@example.com');
         $this->actingAs($librarian)->get('/library/issues')->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_transport_allocations(): void
     {
         $teacher = $this->userWithRole('teacher', 't-tr@example.com');
         $this->actingAs($teacher)->get('/transport/allocations')->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_hr_payroll(): void
     {
         $teacher = $this->userWithRole('teacher', 't-pay@example.com');
         $this->actingAs($teacher)->get('/hr/payroll')->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function hr_manager_can_access_hr_payroll(): void
     {
         $hr = $this->userWithRole('hr_manager', 'hr@example.com');
         $this->actingAs($hr)->get('/hr/payroll')->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_finance_desk(): void
     {
         $teacher = $this->userWithRole('teacher', 't-fin@example.com');
         $this->actingAs($teacher)->get('/accountant/finance-desk')->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function accountant_can_access_finance_desk(): void
     {
         $accountant = $this->userWithRole('accountant', 'acc@example.com');
         $this->actingAs($accountant)->get('/accountant/finance-desk')->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_post_school_announcements(): void
     {
         $teacher = $this->userWithRole('teacher', 't-ann@example.com');
@@ -106,7 +108,7 @@ class AuthorizationHardeningTest extends TestCase
         $this->assertDatabaseMissing('announcements', ['title' => 'Unauthorized']);
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_post_parent_messages(): void
     {
         $student = $this->userWithRole('student', 's-msg@example.com');

@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class FinancePaymentsTest extends TestCase
 {
     use RefreshDatabase;
@@ -74,7 +76,7 @@ class FinancePaymentsTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function overpayment_is_rejected_with_validation_error_and_no_row(): void
     {
         $school = $this->makeSchool('SCH-P1');
@@ -88,7 +90,7 @@ class FinancePaymentsTest extends TestCase
         $this->assertSame('unpaid', $invoice->fresh()->status);
     }
 
-    /** @test */
+    #[Test]
     public function partial_then_exceeding_payment_is_rejected(): void
     {
         $school = $this->makeSchool('SCH-P2');
@@ -105,7 +107,7 @@ class FinancePaymentsTest extends TestCase
         $this->assertNotSame('paid', $invoice->fresh()->status);
     }
 
-    /** @test */
+    #[Test]
     public function payment_settles_invoice_when_fully_paid(): void
     {
         $school = $this->makeSchool('SCH-P3');
@@ -120,7 +122,7 @@ class FinancePaymentsTest extends TestCase
         $this->assertSame(100.0, (float) Payment::where('invoice_id', $invoice->id)->sum('amount'));
     }
 
-    /** @test */
+    #[Test]
     public function settled_invoice_cannot_receive_more_payments(): void
     {
         $school = $this->makeSchool('SCH-P4');
@@ -134,7 +136,7 @@ class FinancePaymentsTest extends TestCase
         $this->assertSame(0, Payment::where('invoice_id', $invoice->id)->count());
     }
 
-    /** @test */
+    #[Test]
     public function cross_school_invoice_is_invisible_to_accountant(): void
     {
         $schoolA = $this->makeSchool('SCH-P5');

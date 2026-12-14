@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class StudentEmailScopingTest extends TestCase
 {
     use RefreshDatabase;
@@ -42,7 +44,7 @@ class StudentEmailScopingTest extends TestCase
         ];
     }
 
-    /** @test */
+    #[Test]
     public function same_email_can_exist_as_students_in_two_schools(): void
     {
         $adminA = $this->makeSchoolAdmin('SCH-E1');
@@ -56,7 +58,7 @@ class StudentEmailScopingTest extends TestCase
         $this->assertDatabaseCount('students', 2);
     }
 
-    /** @test */
+    #[Test]
     public function duplicate_email_within_one_school_is_rejected(): void
     {
         $adminA = $this->makeSchoolAdmin('SCH-E3');
@@ -67,7 +69,7 @@ class StudentEmailScopingTest extends TestCase
             ->assertSessionHasErrors('email');
     }
 
-    /** @test */
+    #[Test]
     public function globally_taken_email_derives_unique_login_but_keeps_profile_email(): void
     {
         $adminA = $this->makeSchoolAdmin('SCH-E4');

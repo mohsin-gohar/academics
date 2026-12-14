@@ -30,23 +30,31 @@ class DashboardController extends Controller
             ->get();
 
         // Attendance summary per student enrolled in the teacher's courses.
+        // One grouped aggregate instead of three count() queries per student.
         $attendanceSummary = [];
         $studentNames = [];
         foreach ($courses as $course) {
             foreach ($course->students as $student) {
-                if (isset($attendanceSummary[$student->id])) {
-                    continue;
-                }
-
-                $base = Attendance::where('school_id', $schoolId)
-                    ->where('student_id', $student->id);
-
-                $attendanceSummary[$student->id] = [
-                    'present' => (clone $base)->where('status', 'present')->count(),
-                    'absent' => (clone $base)->where('status', 'absent')->count(),
-                    'total' => (clone $base)->count(),
-                ];
+                $attendanceSummary[$student->id] = ['present' => 0, 'absent' => 0, 'total' => 0];
                 $studentNames[$student->id] = $student->full_name;
+            }
+        }
+
+        if ($attendanceSummary !== []) {
+            $attendanceCounts = Attendance::where('school_id', $schoolId)
+                ->whereIn('student_id', array_keys($attendanceSummary))
+                ->selectRaw("student_id, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present")
+                ->selectRaw("SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent")
+                ->selectRaw('COUNT(*) AS total')
+                ->groupBy('student_id')
+                ->get();
+
+            foreach ($attendanceCounts as $row) {
+                $attendanceSummary[$row->student_id] = [
+                    'present' => (int) $row->present,
+                    'absent' => (int) $row->absent,
+                    'total' => (int) $row->total,
+                ];
             }
         }
 

@@ -1,0 +1,109 @@
+name: Laravel ERP Quality
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  laravel:
+    name: Quality checks (lint + composer + PHPUnit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: laravel
+    steps:
+      - name: Checkout latest code
+        uses: actions/checkout@v5
+
+      - name: Guard against sensitive artifacts in the Laravel tree
+        run: |
+          cd ..
+          if git ls-files | grep -Eq '(^|/)laravel/\.env$|(^|/)laravel/storage/logs/.*\.log$'; then
+            echo "::error::Sensitive runtime artifacts (.env, logs) must never be tracked."
+            exit 1
+          fi
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo, pdo_sqlite, openssl, json, curl, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Validate composer.json / lockfile
+        run: composer validate --strict
+
+      - name: PHP syntax check (app, config, database, routes, tests)
+        run: find app config database routes tests -type f -name '*.php' -exec php -l {} \;
+
+      - name: Run automated tests (SQLite, in-memory)
+        run: php vendor/bin/phpunit
+
+  laravel-build:
+    name: Production build dry-run (no deploy)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    defaults:
+      run:
+        working-directory: laravel
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: academics_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout latest code
+        uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo, pdo_mysql, openssl, json, curl, fileinfo
+          coverage: none
+
+      - name: Install production dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress --no-dev --optimize-autoloader
+
+      - name: Prepare temporary production env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          sed -i 's|^APP_ENV=local|APP_ENV=production|' .env
+          sed -i 's|^APP_URL=.*|APP_URL=https://example.invalid|' .env
+
+      - name: Build caches (config, route, view)
+        run: |
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+
+      - name: Wait for MySQL
+        run: |
+          until mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent; do
+            sleep 1
+          done
+
+      - name: Run migrations against MySQL
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: academics_ci
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: php artisan migrate --force

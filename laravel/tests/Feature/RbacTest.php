@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class RbacTest extends TestCase
 {
     use RefreshDatabase;
@@ -37,7 +39,7 @@ class RbacTest extends TestCase
         ], $overrides));
     }
 
-    /** @test */
+    #[Test]
     public function super_admin_can_access_super_admin_dashboard(): void
     {
         $user = $this->createUser([
@@ -51,7 +53,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_super_admin_dashboard(): void
     {
         $user = $this->createUser([
@@ -64,7 +66,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_access_super_admin_dashboard(): void
     {
         $user = $this->createUser([
@@ -77,7 +79,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function parent_cannot_access_super_admin_dashboard(): void
     {
         $user = $this->createUser([
@@ -90,7 +92,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_access_principal_dashboard(): void
     {
         $user = $this->createUser([
@@ -103,7 +105,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_principal_dashboard(): void
     {
         $user = $this->createUser([
@@ -116,7 +118,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function accountant_can_access_accountant_dashboard(): void
     {
         $user = $this->createUser([
@@ -129,7 +131,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_cannot_access_accountant_dashboard(): void
     {
         $user = $this->createUser([
@@ -142,7 +144,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function hr_manager_can_access_hr_dashboard(): void
     {
         $user = $this->createUser([
@@ -155,7 +157,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function librarian_can_access_library_dashboard(): void
     {
         $user = $this->createUser([
@@ -168,7 +170,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function transport_manager_can_access_transport_dashboard(): void
     {
         $user = $this->createUser([
@@ -181,7 +183,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function teacher_can_access_teacher_dashboard(): void
     {
         $user = $this->createUser([
@@ -194,7 +196,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function student_can_access_student_dashboard(): void
     {
         $user = $this->createUser([
@@ -207,7 +209,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function parent_can_access_parent_dashboard(): void
     {
         $user = $this->createUser([
@@ -220,7 +222,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_access_school_admin_dashboard(): void
     {
         $user = $this->createUser([
@@ -233,7 +235,7 @@ class RbacTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_access_teacher_dashboard(): void
     {
         $user = $this->createUser([
@@ -246,7 +248,7 @@ class RbacTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function parent_cannot_access_teacher_dashboard(): void
     {
         $user = $this->createUser([

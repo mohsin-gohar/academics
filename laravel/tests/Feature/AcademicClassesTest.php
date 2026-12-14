@@ -8,11 +8,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class AcademicClassesTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function school_admin_can_view_classes_index(): void
     {
         $school = School::create([
@@ -39,7 +41,7 @@ class AcademicClassesTest extends TestCase
         $response->assertViewIs('academic.classes.index');
     }
 
-    /** @test */
+    #[Test]
     public function student_cannot_access_classes_index(): void
     {
         $school = School::create([
@@ -65,7 +67,7 @@ class AcademicClassesTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function principal_can_create_class(): void
     {
         $school = School::create([
@@ -105,7 +107,7 @@ class AcademicClassesTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function class_creation_requires_authentication(): void
     {
         $response = $this->post('/academic/classes', [
@@ -116,7 +118,7 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_update_class(): void
     {
         $school = School::create([
@@ -163,7 +165,7 @@ class AcademicClassesTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_cannot_update_another_schools_class(): void
     {
         $school1 = School::create([
@@ -210,7 +212,7 @@ class AcademicClassesTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_delete_own_school_class(): void
     {
         $school = School::create([
@@ -247,7 +249,7 @@ class AcademicClassesTest extends TestCase
         $this->assertDatabaseMissing('classes', ['id' => $class->id]);
     }
 
-    /** @test */
+    #[Test]
     public function class_code_is_unique_per_school(): void
     {
         $school = School::create([
@@ -285,7 +287,7 @@ class AcademicClassesTest extends TestCase
         $response->assertSessionHasErrors('class_code');
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_cannot_access_another_schools_classes(): void
     {
         $school1 = School::create([

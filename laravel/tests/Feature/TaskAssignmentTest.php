@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class TaskAssignmentTest extends TestCase
 {
     use RefreshDatabase;
@@ -65,7 +67,7 @@ class TaskAssignmentTest extends TestCase
         ];
     }
 
-    /** @test */
+    #[Test]
     public function staff_can_assign_a_task_to_a_student(): void
     {
         $this->actingAs($this->teacher)
@@ -80,7 +82,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame('Pending', $task->status);
     }
 
-    /** @test */
+    #[Test]
     public function tasks_cannot_target_students_of_another_school(): void
     {
         $otherSchool = School::create([
@@ -109,7 +111,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame(0, Task::count());
     }
 
-    /** @test */
+    #[Test]
     public function course_must_belong_to_the_same_school(): void
     {
         $otherSchool = School::create([
@@ -138,7 +140,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame(0, Task::count());
     }
 
-    /** @test */
+    #[Test]
     public function assigning_staff_member_can_complete_the_task(): void
     {
         $this->actingAs($this->teacher)
@@ -157,7 +159,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertNotNull($task->completed_at);
     }
 
-    /** @test */
+    #[Test]
     public function other_staff_cannot_complete_someone_elses_task(): void
     {
         $this->actingAs($this->teacher)
@@ -174,7 +176,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame('Pending', $task->fresh()->status);
     }
 
-    /** @test */
+    #[Test]
     public function school_admin_can_complete_any_task_in_their_school(): void
     {
         $this->actingAs($this->teacher)
@@ -190,7 +192,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame('Completed', Task::first()->fresh()->status);
     }
 
-    /** @test */
+    #[Test]
     public function students_cannot_access_the_task_administration(): void
     {
         $studentUser = $this->makeUser('student');
@@ -202,7 +204,7 @@ class TaskAssignmentTest extends TestCase
         $this->assertSame(0, Task::count());
     }
 
-    /** @test */
+    #[Test]
     public function student_dashboard_shows_assigned_tasks(): void
     {
         $studentUser = $this->makeUser('student');

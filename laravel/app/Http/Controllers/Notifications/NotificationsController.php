@@ -15,6 +15,8 @@ class NotificationsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Paginated: this is the fastest-growing table per user (one row per
+        // recipient per announcement), so it must never load unbounded.
         $notifications = Notification::where(function ($q) use ($schoolId) {
                 $q->where('school_id', $schoolId)->orWhereNull('school_id');
             })
@@ -22,7 +24,7 @@ class NotificationsController extends Controller
                 $query->where('user_id', $user->id)->orWhereNull('user_id');
             })
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate(25);
 
         return view('notifications.index', compact('user', 'notifications'));
     }

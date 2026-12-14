@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class StaffMessagingTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,7 +42,7 @@ class StaffMessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function staff_can_view_their_inbox(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -63,7 +65,7 @@ class StaffMessagingTest extends TestCase
             ->assertSee('Staff meeting on Friday.');
     }
 
-    /** @test */
+    #[Test]
     public function staff_can_send_a_message_to_a_colleague(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -86,7 +88,7 @@ class StaffMessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function staff_cannot_message_users_of_another_school(): void
     {
         $otherSchool = School::create([
@@ -111,7 +113,7 @@ class StaffMessagingTest extends TestCase
         $this->assertSame(0, Message::count());
     }
 
-    /** @test */
+    #[Test]
     public function staff_cannot_message_inactive_users(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -129,7 +131,7 @@ class StaffMessagingTest extends TestCase
         $this->assertSame(0, Message::count());
     }
 
-    /** @test */
+    #[Test]
     public function staff_cannot_message_themselves(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -145,7 +147,7 @@ class StaffMessagingTest extends TestCase
         $this->assertSame(0, Message::count());
     }
 
-    /** @test */
+    #[Test]
     public function only_the_receiver_can_mark_a_message_read(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -174,7 +176,7 @@ class StaffMessagingTest extends TestCase
         $this->assertSame(1, (int) $message->fresh()->read_status);
     }
 
-    /** @test */
+    #[Test]
     public function inbox_is_scoped_to_the_same_school(): void
     {
         $teacher = $this->makeUser('teacher');
@@ -205,7 +207,7 @@ class StaffMessagingTest extends TestCase
             ->assertDontSee('Foreign school message.');
     }
 
-    /** @test */
+    #[Test]
     public function students_cannot_access_staff_messaging(): void
     {
         $studentUser = $this->makeUser('student');

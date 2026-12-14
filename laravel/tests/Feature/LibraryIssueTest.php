@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use PHPUnit\Framework\Attributes\Test;
+
 class LibraryIssueTest extends TestCase
 {
     use RefreshDatabase;
@@ -77,14 +79,14 @@ class LibraryIssueTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function a_copy_can_be_issued_once(): void
     {
         $this->issue($this->member('a@example.com'))->assertSessionHasNoErrors();
         $this->assertSame(1, LibraryIssue::where('copy_id', $this->copy->id)->count());
     }
 
-    /** @test */
+    #[Test]
     public function an_active_copy_cannot_be_issued_again(): void
     {
         $this->issue($this->member('b@example.com'))->assertSessionHasNoErrors();
@@ -99,7 +101,7 @@ class LibraryIssueTest extends TestCase
         );
     }
 
-    /** @test */
+    #[Test]
     public function a_returned_copy_can_be_issued_again(): void
     {
         $first = $this->member('d@example.com');
@@ -114,7 +116,7 @@ class LibraryIssueTest extends TestCase
         $this->assertSame(1, LibraryIssue::where('copy_id', $this->copy->id)->where('status', 'active')->count());
     }
 
-    /** @test */
+    #[Test]
     public function cross_school_copy_is_rejected(): void
     {
         $otherSchool = School::create([
