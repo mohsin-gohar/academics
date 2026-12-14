@@ -112,6 +112,16 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     Route::prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SuperAdmin\DashboardController::class)->name('dashboard');
+
+        // Platform school lifecycle management. Server-side double gate:
+        // role allowlist plus the platform.manage permission check inside
+        // the controller (see SuperAdmin\SchoolsController).
+        Route::middleware('role.only:super_admin')->group(function () {
+            Route::get('/schools', [\App\Http\Controllers\SuperAdmin\SchoolsController::class, 'index'])->name('schools.index');
+            Route::get('/schools/{id}', [\App\Http\Controllers\SuperAdmin\SchoolsController::class, 'show'])->name('schools.show');
+            Route::post('/schools/{id}/suspend', [\App\Http\Controllers\SuperAdmin\SchoolsController::class, 'suspend'])->name('schools.suspend');
+            Route::post('/schools/{id}/reactivate', [\App\Http\Controllers\SuperAdmin\SchoolsController::class, 'reactivate'])->name('schools.reactivate');
+        });
     });
 
     Route::prefix('school-admin')->name('school-admin.')->group(function () {

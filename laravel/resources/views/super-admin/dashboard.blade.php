@@ -18,6 +18,9 @@
                 <p class="text-sm text-[#667085] mb-0">Multi-tenant SaaS overview across all onboarded schools.</p>
             </div>
             <div class="flex gap-2">
+                <a href="{{ route('super-admin.schools.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">
+                    <i class="fas fa-school me-1.5"></i> Manage Schools
+                </a>
                 <a href="{{ route('schools.directory') }}" target="_blank" class="px-4 py-2 rounded-lg text-sm font-semibold border border-[#E5E8ED] bg-white text-[#14243B] hover:bg-gray-50">
                     <i class="fas fa-globe me-1.5 text-[#168F8A]"></i> View Public Directory
                 </a>
