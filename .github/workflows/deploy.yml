@@ -46,6 +46,11 @@ jobs:
             git ls-files | grep -E '^(full_test_output|test_pages_output|test_suite_output|.*_test_output)\.txt$'
             exit 1
           fi
+          if git ls-files | grep -Eq '(^|/)config/db_test\.php$|^scratch/'; then
+            echo "::error::Dev-only surfaces (config/db_test.php with hardcoded creds, scratch/ probes) must never be tracked. Delete them from the tree."
+            git ls-files | grep -E '(^|/)config/db_test\.php$|^scratch/'
+            exit 1
+          fi
           if grep -rEq 'Admin@123|Teacher@123|Student@123|Parent@123' --include='*.md' --include='*.sql' --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=docs . ; then
             echo "::error::Plaintext lab credentials found in documentation or seed data. Keep lab passwords in the git-ignored developer note only (test fixtures and provisioning code are exempt; rotate them before production)."
             exit 1
@@ -179,3 +184,5 @@ jobs:
             **/full_test_output.txt
             **/test_pages_output.txt
             **/test_suite_output.txt
+            **/scratch/**
+            **/config/db_test.php

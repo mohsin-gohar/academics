@@ -157,11 +157,11 @@ class SaasTest {
             $stmt->execute([$email]);
             $adminUser = $stmt->fetch();
             $results[] = [
-                'name' => 'School registration creates an active school_admin login with a hashed password',
+                'name' => 'School registration creates an inactive (unverified) school_admin login with a hashed password',
                 'pass' => $adminUser
                     && $adminUser['role'] === 'school_admin'
                     && (int)$adminUser['school_id'] === (int)$fixture['school_id']
-                    && (int)$adminUser['is_active'] === 1
+                    && (int)$adminUser['is_active'] === 0
                     && password_verify('QaTestPass123', $adminUser['password'])
                     && !password_verify('wrong-password', $adminUser['password']),
             ];

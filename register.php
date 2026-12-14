@@ -43,6 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Registration could not be completed. Please try again.';
     } elseif (!empty($_SESSION['school_register_last']) && (time() - (int)$_SESSION['school_register_last']) < 45) {
         $errors[] = 'Please wait a few seconds before submitting another registration.';
+    } elseif (rate_limit_exceeded($pdo, 'school_register', $_SERVER['REMOTE_ADDR'] ?? 'unknown', 6, 3600)) {
+        // Per-IP quota: at most 6 school registrations per hour from one address (B14).
+        $errors[] = 'Too many registration attempts from this network. Please try again later.';
     } else {
         $_SESSION['school_register_last'] = time();
         try {
@@ -59,10 +62,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $newSchool = school_by_id($pdo, (int)$result['school_id']);
+
+            // The administrator account is created inactive; email verification
+            // activates it (S7). Delivery failure never blocks registration.
+            $verifyToken = createEmailVerificationToken($pdo, strtolower(trim((string)$old['email'])));
+            $emailDelivered = $verifyToken !== null && sendEmailVerificationEmail(strtolower(trim((string)$old['email'])), $verifyToken);
+            if ($verifyToken === null) {
+                error_log('Email verification token could not be created after school registration for school ' . $result['school_id']);
+            }
+
             $loginUrl = $newSchool
                 ? saas_school_login_url($newSchool)
                 : 'auth/login.php?school=' . urlencode($result['subdomain']);
-            $loginUrl .= (strpos($loginUrl, '?') === false ? '?' : '&') . 'success=' . urlencode('Your school is ready! Sign in with your administrator email to start your 1-month free trial.');
+            $successMsg = $emailDelivered
+                ? 'Your school is ready! We sent a verification link to your administrator email. Confirm it to activate your account and start your 1-month free trial.'
+                : 'Your school is ready, but the verification email could not be sent. Use the "Send verification link" form on the email verification page to activate your account.';
+            $loginUrl .= (strpos($loginUrl, '?') === false ? '?' : '&') . 'success=' . urlencode($successMsg);
             header('Location: ' . $loginUrl);
             exit;
         } catch (InvalidArgumentException $e) {

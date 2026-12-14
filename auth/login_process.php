@@ -43,6 +43,9 @@ $userColumns = 'id, full_name, email, password, role, is_active, school_id, must
 if (dbTableHasColumn($pdo, 'users', 'session_version')) {
     $userColumns .= ', session_version';
 }
+if (dbTableHasColumn($pdo, 'users', 'email_verified_at')) {
+    $userColumns .= ', email_verified_at';
+}
 $stmt = $pdo->prepare("SELECT {$userColumns} FROM users WHERE email = ?");
 $stmt->execute([$email]);
 $user = $stmt->fetch();
@@ -55,7 +58,13 @@ if (!$user || !password_verify($password, $user['password'])) {
 }
 
 if (!$user['is_active']) {
-    header('Location: login.php?error=' . urlencode('Your account has been deactivated. Please contact administrator.'));
+    // Unverified self-registered admins get a path forward; other inactive
+    // accounts keep the generic deactivation message.
+    $unverified = array_key_exists('email_verified_at', $user) && empty($user['email_verified_at']);
+    $message = $unverified
+        ? 'Please verify your email address first. Check your inbox for the verification link, or request a new one from the email verification page.'
+        : 'Your account has been deactivated. Please contact administrator.';
+    header('Location: login.php?error=' . urlencode($message));
     exit;
 }
 

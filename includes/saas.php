@@ -412,7 +412,7 @@ function saas_register_school(PDO $pdo, array $input): array
 
         $stmt = $pdo->prepare("
             INSERT INTO users (school_id, full_name, email, password, role, is_active)
-            VALUES (?, ?, ?, ?, 'school_admin', 1)
+            VALUES (?, ?, ?, ?, 'school_admin', 0)
         ");
         $stmt->execute([$schoolId, $fullName, $email, password_hash($password, PASSWORD_DEFAULT)]);
         $userId = (int)$pdo->lastInsertId();

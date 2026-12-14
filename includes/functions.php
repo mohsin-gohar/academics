@@ -522,9 +522,74 @@ function consumePasswordResetToken(PDO $pdo, string $raw, string $newPassword): 
 }
 
 /* =========================================================================
+   Email verification (S7: self-registration must verify ownership)
+   ========================================================================= */
+function createEmailVerificationToken(PDO $pdo, string $email): ?string
+{
+    // The account must exist and must not already be verified/active.
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND is_active = 0 AND email_verified_at IS NULL");
+    $stmt->execute([$email]);
+    if (!$stmt->fetchColumn()) {
+        return null;
+    }
+
+    $pdo->prepare("DELETE FROM email_verifications WHERE email = ? OR expires_at < NOW()")
+        ->execute([$email]);
+    $raw = bin2hex(random_bytes(32));
+    $stmt = $pdo->prepare(
+        "INSERT INTO email_verifications (email, token_hash, expires_at) VALUES (?,?,?)"
+    );
+    $stmt->execute([$email, hash('sha256', $raw), date('Y-m-d H:i:s', strtotime('+24 hours'))]);
+    return $raw;
+}
+
+function consumeEmailVerificationToken(PDO $pdo, string $raw): bool
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $raw)) {
+        return false;
+    }
+
+    $ownsTransaction = !$pdo->inTransaction();
+    try {
+        if ($ownsTransaction) $pdo->beginTransaction();
+
+        $tokenStmt = $pdo->prepare(
+            "SELECT id, email FROM email_verifications
+             WHERE token_hash = ? AND used = 0 AND expires_at > NOW()
+             LIMIT 1 FOR UPDATE"
+        );
+        $tokenStmt->execute([hash('sha256', $raw)]);
+        $token = $tokenStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$token) {
+            if ($ownsTransaction) $pdo->rollBack();
+            return false;
+        }
+
+        $userStmt = $pdo->prepare(
+            "UPDATE users SET is_active = 1, email_verified_at = NOW()
+             WHERE email = ? AND is_active = 0"
+        );
+        $userStmt->execute([$token['email']]);
+        if ($userStmt->rowCount() !== 1) {
+            if ($ownsTransaction) $pdo->rollBack();
+            return false;
+        }
+
+        $pdo->prepare("UPDATE email_verifications SET used = 1 WHERE email = ? AND used = 0")
+            ->execute([$token['email']]);
+
+        if ($ownsTransaction) $pdo->commit();
+        return true;
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('Email verification token consumption failed: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/* =========================================================================
    Email helpers (C1: password reset delivery)
    ========================================================================= */
-
 /**
  * Send a password reset email using the best available transport.
  *
@@ -571,6 +636,70 @@ function sendPasswordResetEmail(string $email, string $token): bool
     }
     $resetLink = rtrim($appUrl, '/') . '/auth/reset_password.php?token=' . urlencode($token);
 
+    return sendAppEmail(
+        $email,
+        'Password Reset - Academics',
+        "Click the link below to reset your password:\n\n{$resetLink}\n\nThis link expires in 1 hour and can be used once.",
+        'password reset'
+    );
+}
+
+/**
+ * Send a verification email for a newly registered school administrator.
+ * Same transports and safeguards as password-reset email.
+ */
+function sendEmailVerificationEmail(string $email, string $token): bool
+{
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+        return false;
+    }
+
+    if (demoMailSuppressed()) {
+        error_log('Demo mode: email verification suppressed for ' . $email);
+        return true;
+    }
+
+    $appUrl = trim((string)(getenv('APP_URL') ?: ''));
+    if ($appUrl === '' && defined('APP_DOMAIN') && trim((string)APP_DOMAIN) !== '') {
+        $domain = trim((string)APP_DOMAIN);
+        $appUrl = preg_match('#^https?://#i', $domain) ? $domain : 'https://' . $domain;
+    }
+    if ($appUrl === '' && (!defined('IS_PRODUCTION') || !IS_PRODUCTION)) {
+        $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+        if (!preg_match('/^[a-z0-9.-]+(?::[0-9]{1,5})?$/i', $host)) return false;
+        $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
+        $scheme = $https ? 'https' : 'http';
+        $scriptDir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/auth/register.php')));
+        $basePath = rtrim(dirname($scriptDir), '/.');
+        $appUrl = $scheme . '://' . $host . $basePath;
+    }
+    if ($appUrl === '' || !preg_match('#^https?://#i', $appUrl)) {
+        error_log('Email verification delivery skipped: canonical APP_URL/APP_DOMAIN is not configured.');
+        return false;
+    }
+    $verifyLink = rtrim($appUrl, '/') . '/auth/verify_email.php?token=' . urlencode($token);
+
+    return sendAppEmail(
+        $email,
+        'Verify Your Email - Academics',
+        "Welcome to Academics!\n\nConfirm your email address to activate your school administrator account:\n\n{$verifyLink}\n\nThis link expires in 24 hours and can be used once.",
+        'email verification'
+    );
+}
+
+/**
+ * Shared email transport for system messages (SMTP with PHP mail() fallback).
+ * Both transports are configured via MAIL_* environment variables.
+ */
+function sendAppEmail(string $toEmail, string $subject, string $body, string $logContext = 'app'): bool
+{
+    if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)
+        || $subject === '' || $body === ''
+        || preg_match('/[\r\n]/', $subject)) {
+        return false;
+    }
+
+    $email = $toEmail;
     $mailHost = trim((string)(getenv('MAIL_HOST') ?: ''));
     $mailPort = (int)(getenv('MAIL_PORT') ?: 587);
     $mailUser = (string)(getenv('MAIL_USERNAME') ?: '');
@@ -578,8 +707,6 @@ function sendPasswordResetEmail(string $email, string $token): bool
     $mailFrom = trim((string)(getenv('MAIL_FROM_ADDRESS') ?: 'noreply@academics.app'));
     $mailFromName = trim((string)(getenv('MAIL_FROM_NAME') ?: 'Academics'));
     $mailEncrypt = strtolower(trim((string)(getenv('MAIL_ENCRYPTION') ?: 'tls')));
-    $subject = 'Password Reset - Academics';
-    $body = "Click the link below to reset your password:\n\n{$resetLink}\n\nThis link expires in 1 hour and can be used once.";
 
     // Use configured SMTP credentials when present. This is a real SMTP
     // transport (STARTTLS/SMTPS + AUTH LOGIN), not PHP mail() masquerading as SMTP.
