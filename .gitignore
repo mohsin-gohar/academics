@@ -43,6 +43,12 @@ config/db_test.php
 scratch/
 tmp/
 
+# Test-runner output artifacts (never commit: they contain lab credentials)
+full_test_output.txt
+test_pages_output.txt
+test_suite_output.txt
+*_test_output.txt
+
 # Legacy backups & one-off debug scripts
 assets/css/style.css.new
 assets/css/style.css.broken-*

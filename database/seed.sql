@@ -95,11 +95,15 @@ ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);
 -- ---------------------------------------------------------------------------
 -- Local lab users. These are not production credentials.
 -- First login must change the password (must_change_password = 1).
---   superadmin@academics.app  lab password Admin@123   role super_admin
---   admin@edusphere.com       lab password Admin@123   role school_admin of Demo School
---   teacher@edusphere.com     lab password Teacher@123
---   student@edusphere.com     lab password Student@123
---   parent@edusphere.com      lab password Parent@123
+--   superadmin@academics.app  role super_admin
+--   admin@edusphere.com       role school_admin of Demo School
+--   teacher@edusphere.com     role teacher
+--   student@edusphere.com     role student
+--   parent@edusphere.com      role parent
+-- Lab passwords are NOT published in this repository: they live only in the
+-- local, git-ignored developer note (FRIEND_DEMO_ACCESS.md). The bcrypt
+-- hashes below were historically exposed; regenerate them before any
+-- internet-facing deployment.
 -- New real accounts do not use these passwords. They receive a setup email.
 -- ---------------------------------------------------------------------------
 INSERT INTO users (id, full_name, email, password, role, is_active, must_change_password, school_id) VALUES

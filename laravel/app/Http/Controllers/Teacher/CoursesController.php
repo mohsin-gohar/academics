@@ -54,11 +54,19 @@ class CoursesController extends Controller
         Gate::authorize('manage courses', $user);
 
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', 'unique:courses,course_code,NULL,school_id,'.$schoolId],
+            'course_code' => [
+                'required', 'string', 'max:50',
+                \Illuminate\Validation\Rule::unique('courses', 'course_code')
+                    ->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'course_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
-            'instructor_id' => ['nullable', 'exists:users,id'],
+            'instructor_id' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('users', 'id')
+                    ->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'schedule' => ['nullable', 'string', 'max:100'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
@@ -66,11 +74,16 @@ class CoursesController extends Controller
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
-        // Verify instructor belongs to the same school
-        $instructorId = $request->instructor_id;
-        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
-        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
-            abort(403, 'Instructor does not belong to your school.');
+        // Verify instructor belongs to the same school (defense in depth; the
+        // scoped exists rule above already rejects cross-school ids during
+        // validation). Null $schoolId (platform admin without a school) can
+        // never assign an instructor.
+        $instructorId = $request->input('instructor_id');
+        if ($instructorId !== null && $instructorId !== '') {
+            $instructor = User::where('school_id', $schoolId)->where('id', $instructorId)->first();
+            if (! $instructor) {
+                abort(403, 'Instructor does not belong to your school.');
+            }
         }
 
         $course = Course::create([
@@ -120,11 +133,20 @@ class CoursesController extends Controller
         Gate::authorize('manage courses', $user);
 
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', "unique:courses,course_code,{$course->id},school_id,".$schoolId],
+            'course_code' => [
+                'required', 'string', 'max:50',
+                \Illuminate\Validation\Rule::unique('courses', 'course_code')
+                    ->where(fn ($q) => $q->where('school_id', $schoolId))
+                    ->ignore($course->id),
+            ],
             'course_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
-            'instructor_id' => ['nullable', 'exists:users,id'],
+            'instructor_id' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('users', 'id')
+                    ->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'schedule' => ['nullable', 'string', 'max:100'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
@@ -132,11 +154,16 @@ class CoursesController extends Controller
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
-        // Verify instructor belongs to the same school
-        $instructorId = $request->instructor_id;
-        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
-        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
-            abort(403, 'Instructor does not belong to your school.');
+        // Verify instructor belongs to the same school (defense in depth; the
+        // scoped exists rule above already rejects cross-school ids during
+        // validation). Null $schoolId (platform admin without a school) can
+        // never assign an instructor.
+        $instructorId = $request->input('instructor_id');
+        if ($instructorId !== null && $instructorId !== '') {
+            $instructor = User::where('school_id', $schoolId)->where('id', $instructorId)->first();
+            if (! $instructor) {
+                abort(403, 'Instructor does not belong to your school.');
+            }
         }
 
         $course->update([

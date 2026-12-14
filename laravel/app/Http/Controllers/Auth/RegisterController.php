@@ -48,6 +48,7 @@ class RegisterController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put('session_version', (int) ($user->session_version ?? 0));
 
         return redirect()->route('dashboard')
             ->with('success', __('School registered successfully. Your trial is active for 30 days.'));

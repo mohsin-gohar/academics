@@ -40,6 +40,26 @@ class EnforceSession
             return redirect('/login')->withErrors(['email' => 'Your role has changed. Please sign in again.']);
         }
 
+        // Session version enforcement: a password reset (or other security
+        // event) increments the user's session_version; every session that
+        // still holds the previous version is rejected here. Sessions that
+        // predate this control (no stored value yet) are grandfathered once,
+        // so a legitimate login is never interrupted by the deploy itself.
+        $currentVersion = (int) ($fresh->session_version ?? 0);
+        if (! $request->session()->has('session_version')) {
+            $request->session()->put('session_version', $currentVersion);
+        } elseif ((int) $request->session()->get('session_version') !== $currentVersion) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $message = 'Your password was changed recently. Please sign in again.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 401);
+            }
+            return redirect('/login')->withErrors(['email' => $message]);
+        }
+
         // Refresh session school_id.
         $request->session()->put('school_id', $fresh->school_id);
         $request->session()->put('user_role', $fresh->role);

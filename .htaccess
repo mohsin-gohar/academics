@@ -21,8 +21,11 @@ AddDefaultCharset UTF-8
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
 </IfModule>
 
-# Protect sensitive files from web access
-<FilesMatch "^(\.env.*|\.git.*|\.htaccess|.*\.sql|.*\.log|composer\.(json|lock)|package(-lock)?\.json|README\.md|.*\.md)$">
+# Protect sensitive files from web access.
+# *.txt is blocked with an explicit robots.txt exception (Wave 1 repair:
+# test/debug outputs such as full_test_output.txt previously disclosed
+# seeded lab credentials).
+<FilesMatch "^(\.env.*|\.git.*|\.htaccess|.*\.sql|.*\.log|composer\.(json|lock)|package(-lock)?\.json|README\.md|.*\.md|(?!robots\.txt$).*\.txt)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

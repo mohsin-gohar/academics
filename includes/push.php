@@ -301,6 +301,155 @@ if (!function_exists('push_asn1_seq')) {
     }
 }
 
+if (!function_exists('push_ip_is_public')) {
+    /**
+     * True only for globally routable, public unicast IPs.
+     * Rejects loopback, private, link-local, CGNAT, benchmarking, multicast,
+     * reserved and IPv4-mapped ranges (SSRF defence).
+     */
+    function push_ip_is_public(string $ip): bool
+    {
+        // Reject non-IP garbage and any private/reserved range PHP knows.
+        if (!filter_var($ip, FILTER_VALIDATE_IP)
+            || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return false;
+        }
+
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $long = (int)sprintf('%u', ip2long($ip));
+            $blocked = [
+                ['0.0.0.0', 8],          // this-network
+                ['100.64.0.0', 10],      // CGNAT
+                ['198.18.0.0', 15],      // benchmarking
+                ['224.0.0.0', 4],        // multicast
+                ['240.0.0.0', 4],        // reserved
+            ];
+            foreach ($blocked as [$net, $bits]) {
+                $mask = $bits === 0 ? 0 : (~0 << (32 - $bits)) & 0xFFFFFFFF;
+                if ((ip2long($net) & $mask) === ($long & $mask)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // IPv6
+        $lower = strtolower($ip);
+        if (str_starts_with($lower, '::ffff:')) {
+            // IPv4-mapped: validate the embedded IPv4 address instead.
+            return push_ip_is_public(substr($lower, 7));
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return false;
+        }
+        // Loopback, unspecified, link-local, unique-local, multicast, doc ranges.
+        $inNet = function (string $net, int $bits) use ($ip): bool {
+            $a = @inet_pton($ip);
+            $b = @inet_pton($net);
+            if ($a === false || $b === false) {
+                return false;
+            }
+            $bytes = intdiv($bits, 8);
+            $rem = $bits % 8;
+            if (strncmp($a, $b, $bytes) !== 0) {
+                return false;
+            }
+            if ($rem > 0) {
+                $mask = 0xFF << (8 - $rem) & 0xFF;
+                if ((ord($a[$bytes]) & $mask) !== (ord($b[$bytes]) & $mask)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        foreach ([
+            ['::', 8],        // unspecified etc.
+            ['::1', 128],     // loopback
+            ['fe80::', 10],   // link-local
+            ['fc00::', 7],    // unique-local
+            ['ff00::', 8],    // multicast
+            ['2001:db8::', 32], // documentation
+        ] as [$net, $bits]) {
+            if ($inNet($net, $bits)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+if (!function_exists('push_validate_endpoint')) {
+    /**
+     * Validate a Web-Push endpoint URL.
+     *
+     * Requirements: https only, no credentials, default/443 port only, and
+     * every resolved address (A + AAAA) must be a public IP. Returns the
+     * first validated IP so callers can pin the connection to it
+     * (CURLOPT_RESOLVE), closing the DNS-rebinding window between validation
+     * and request.
+     *
+     * @return array{ok: bool, ip: ?string, reason: string}
+     */
+    function push_validate_endpoint(string $endpoint): array
+    {
+        if ($endpoint === '' || strlen($endpoint) > 2000 || filter_var($endpoint, FILTER_VALIDATE_URL) === false) {
+            return ['ok' => false, 'ip' => null, 'reason' => 'malformed'];
+        }
+        $parts = parse_url($endpoint);
+        if (($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user'], $parts['pass'])
+            || (isset($parts['port']) && $parts['port'] !== 443)) {
+            return ['ok' => false, 'ip' => null, 'reason' => 'policy'];
+        }
+        $host = strtolower($parts['host']);
+        // parse_url keeps brackets on IPv6 literals; strip them for validation.
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $host = substr($host, 1, -1);
+        }
+
+        // Literal IP: validate directly (before the dotted-FQDN policy check,
+        // which only applies to hostnames).
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            if (!push_ip_is_public($host)) {
+                return ['ok' => false, 'ip' => null, 'reason' => 'private-address'];
+            }
+            return ['ok' => true, 'ip' => $host, 'reason' => ''];
+        }
+
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || $host === '' || !str_contains($host, '.')) {
+            // Require a dotted FQDN; bare names resolve to local hosts.
+            return ['ok' => false, 'ip' => null, 'reason' => 'policy'];
+        }
+
+        // Hostname: resolve and validate EVERY address (no mixed-record bypass).
+        $ips = [];
+        $a = @gethostbyname($host);
+        if ($a !== $host && filter_var($a, FILTER_VALIDATE_IP)) {
+            $ips[] = $a;
+        }
+        if (function_exists('dns_get_record')) {
+            $aaaa = @dns_get_record($host, DNS_AAAA);
+            if (is_array($aaaa)) {
+                foreach ($aaaa as $rec) {
+                    if (!empty($rec['ipv6'])) {
+                        $ips[] = $rec['ipv6'];
+                    }
+                }
+            }
+        }
+        if ($ips === []) {
+            return ['ok' => false, 'ip' => null, 'reason' => 'unresolvable'];
+        }
+        foreach ($ips as $ip) {
+            if (!push_ip_is_public($ip)) {
+                return ['ok' => false, 'ip' => null, 'reason' => 'private-address'];
+            }
+        }
+        return ['ok' => true, 'ip' => $ips[0], 'reason' => ''];
+    }
+}
+
 if (!function_exists('push_save_subscription')) {
     function push_save_subscription(PDO $pdo, int $userId, ?int $schoolId, array $sub): bool
     {
@@ -308,6 +457,12 @@ if (!function_exists('push_save_subscription')) {
         $p256dh = (string)($sub['keys']['p256dh'] ?? '');
         $auth = (string)($sub['keys']['auth'] ?? '');
         if ($endpoint === '' || $p256dh === '' || $auth === '') {
+            return false;
+        }
+        // SSRF defence: only https endpoints on public hosts are accepted.
+        $validated = push_validate_endpoint($endpoint);
+        if (!$validated['ok']) {
+            error_log('push_save_subscription: rejected endpoint (' . $validated['reason'] . ') for user ' . $userId);
             return false;
         }
         $ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
@@ -359,7 +514,18 @@ if (!function_exists('push_send_to_school')) {
         foreach ($subs as $sub) {
             try {
                 $endpoint = (string)$sub['endpoint'];
-                $audience = parse_url($endpoint, PHP_URL_SCHEME) . '://' . parse_url($endpoint, PHP_URL_HOST);
+
+                // Re-validate at send time: stored subscriptions predate the
+                // save-time check, and DNS answers can change between calls.
+                $validated = push_validate_endpoint($endpoint);
+                if (!$validated['ok']) {
+                    $failed++;
+                    push_remove_subscription($pdo, $endpoint);
+                    error_log('push_send_to_school: removed invalid endpoint (' . $validated['reason'] . ')');
+                    continue;
+                }
+                $parts = parse_url($endpoint);
+                $audience = $parts['scheme'] . '://' . $parts['host'];
                 $jwt = push_vapid_jwt($vapid, $audience);
 
                 $payload = json_encode([
@@ -378,6 +544,12 @@ if (!function_exists('push_send_to_school')) {
                     CURLOPT_POSTFIELDS => $encrypted,
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_TIMEOUT => 15,
+                    // SSRF hardening: pin the validated IP (anti DNS-rebinding),
+                    // never follow redirects, HTTPS only.
+                    CURLOPT_RESOLVE => [$parts['host'] . ':443:' . $validated['ip']],
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_REDIR_PROTOCOLS => 0,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
                     CURLOPT_HTTPHEADER => [
                         'Content-Type: application/octet-stream',
                         'Content-Encoding: aes128gcm',

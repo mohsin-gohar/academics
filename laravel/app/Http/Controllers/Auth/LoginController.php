@@ -48,6 +48,11 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         $user = Auth::user();
+        // Pin the user's current session_version into this session so
+        // EnforceSession can detect version bumps made by password resets
+        // performed from other sessions.
+        $request->session()->put('session_version', (int) ($user->session_version ?? 0));
+
         // Enforce school context for school-scoped roles.
         if (! $user->isSuperAdmin() && ! $user->school_id) {
             Auth::logout();

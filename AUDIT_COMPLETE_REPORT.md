@@ -333,7 +333,7 @@ migration/complete-laravel-erp (HEAD at 7c38777)
 - Login: `Hash::make()` / `Hash::check()`
 - Password reset: SHA-256 tokens, 1-hr expiry, single-use, `password_hash()` + `password_verify()`
 - No double hashing (removed `'hashed'` cast from User model)
-- Demo passwords in DB: `Student@123` (bcrypt-ready, not plaintext)
+- Demo passwords in DB: seeded lab hashes only; plaintext values are not published in this repository (see the local git-ignored developer note)
 
 ### Security Headers (.htaccess) ✅ CONFIGURED
 - X-Content-Type-Options: nosniff

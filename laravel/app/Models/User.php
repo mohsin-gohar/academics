@@ -44,6 +44,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
         'session_version' => 'integer',
+        'must_change_password' => 'boolean',
     ];
 
     /**

@@ -290,13 +290,15 @@ http://localhost/student-task-manager/auth/login.php?school=greenvalley
 
 `database/seed.sql` is a **local lab reset**. Do not import it on a shared or production database. Every seeded account has `must_change_password = 1`.
 
+Lab account passwords are deliberately not published in this repository. They are documented only in the local, git-ignored `FRIEND_DEMO_ACCESS.md` developer note. The seeded bcrypt hashes were exposed historically; rotate them (regenerate `database/seed.sql` hashes and update your local note) before any internet-facing deployment.
+
 | Role | Email | Lab password | Scope |
 | :--- | :--- | :--- | :--- |
-| Platform super admin | `superadmin@academics.app` | `Admin@123` | Platform only, must change password |
-| School admin | `admin@edusphere.com` | `Admin@123` | Demo School only |
-| Teacher | `teacher@edusphere.com` | `Teacher@123` | Demo School only |
-| Student | `student@edusphere.com` | `Student@123` | Demo School only |
-| Parent | `parent@edusphere.com` | `Parent@123` | Demo School only |
+| Platform super admin | `superadmin@academics.app` | (local developer note) | Platform only, must change password |
+| School admin | `admin@edusphere.com` | (local developer note) | Demo School only |
+| Teacher | `teacher@edusphere.com` | (local developer note) | Demo School only |
+| Student | `student@edusphere.com` | (local developer note) | Demo School only |
+| Parent | `parent@edusphere.com` | (local developer note) | Demo School only |
 
 The application does **not** insert these accounts on startup unless `ALLOW_DEMO_ACCOUNTS=1` and the request is localhost. New staff and students created in the app do not receive a password on screen. They get a one-time setup email.
 
@@ -339,9 +341,9 @@ php tests/run_tests.php
 ### Verified Test Suite Breakdown (101 Passing Tests):
 1. **Authentication & Session Security Suite**:
    - `Password hashing creates valid bcrypt hash`
-   - `Admin demo account authenticates with Admin@123`
-   - `Teacher demo account authenticates with Teacher@123`
-   - `Student demo account authenticates with Student@123`
+   - `Admin demo account authenticates with its lab password (not published)`
+   - `Teacher demo account authenticates with its lab password (not published)`
+   - `Student demo account authenticates with its lab password (not published)`
    - `Existing email recognized for duplicate registration rejection`
    - `Login rate limit triggers after 5 failed attempts within window`
    - `CSRF token is generated with 64 hex characters (32 bytes)`

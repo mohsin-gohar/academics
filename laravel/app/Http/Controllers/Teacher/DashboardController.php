@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -64,6 +65,11 @@ class DashboardController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Authorization: the canonical attendance gate. Without this, the
+        // generic `role` route middleware would admit every staff role
+        // (accountant, librarian, ...) to record attendance.
+        Gate::authorize('attendance.manage', $user);
+
         $validated = $request->validate([
             'course_id' => [
                 'required',
@@ -105,6 +111,10 @@ class DashboardController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        // Authorization: assignments are course-management actions; the
+        // canonical `courses.manage` gate keeps non-academic staff roles out.
+        Gate::authorize('courses.manage', $user);
+
         $validated = $request->validate([
             'course_id' => [
                 'required',
@@ -135,6 +145,9 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+
+        // Authorization: recording submissions mutates course work; same gate.
+        Gate::authorize('courses.manage', $user);
 
         $validated = $request->validate([
             'assignment_id' => [

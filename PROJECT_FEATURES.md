@@ -82,11 +82,11 @@ Academics is a comprehensive student management system built with PHP designed f
 
 "Lab-only accounts after database/seed.sql (must change password; not for production):"
 "| Role | Email | Lab password |"
-"| Platform super admin | superadmin@academics.app | Admin@123 |"
-"| School admin | admin@edusphere.com | Admin@123 |"
-"| Teacher | teacher@edusphere.com | Teacher@123 |"
-"| Student | student@edusphere.com | Student@123 |"
-"| Parent | parent@edusphere.com | Parent@123 |"
+"| Platform super admin | superadmin@academics.app | (local developer note, not published) |"
+"| School admin | admin@edusphere.com | (local developer note, not published) |"
+"| Teacher | teacher@edusphere.com | (local developer note, not published) |"
+"| Student | student@edusphere.com | (local developer note, not published) |"
+"| Parent | parent@edusphere.com | (local developer note, not published) |"
 
 "- auth/login.php - Login page with CSRF protection"
 "- auth/login_process.php - Authentication handler"

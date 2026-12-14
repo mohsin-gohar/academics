@@ -34,9 +34,16 @@ class ProfileController extends Controller
 
         if (! empty($data['password'])) {
             $payload['password'] = Hash::make($data['password']);
+            // Invalidate every OTHER session while keeping this one alive.
+            $newVersion = (int) ($user->session_version ?? 0) + 1;
+            $payload['session_version'] = $newVersion;
         }
 
         $user->update($payload);
+
+        if (isset($newVersion)) {
+            $request->session()->put('session_version', $newVersion);
+        }
 
         return back()->with('success', 'Profile updated successfully.');
     }

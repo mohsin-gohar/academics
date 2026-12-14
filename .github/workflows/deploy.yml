@@ -39,6 +39,17 @@ jobs:
     steps:
       - name: Checkout latest code
         uses: actions/checkout@v5
+      - name: Guard against sensitive artifacts in the tree
+        run: |
+          if git ls-files | grep -Eq '^(full_test_output|test_pages_output|test_suite_output|.*_test_output)\.txt$'; then
+            echo "::error::Test/debug output files are tracked in the repository root (web-reachable on Apache-less hosts). Remove them."
+            git ls-files | grep -E '^(full_test_output|test_pages_output|test_suite_output|.*_test_output)\.txt$'
+            exit 1
+          fi
+          if grep -rEq 'Admin@123|Teacher@123|Student@123|Parent@123' --include='*.md' --include='*.sql' --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=docs . ; then
+            echo "::error::Plaintext lab credentials found in documentation or seed data. Keep lab passwords in the git-ignored developer note only (test fixtures and provisioning code are exempt; rotate them before production)."
+            exit 1
+          fi
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -165,3 +176,6 @@ jobs:
             **/database/schema.sql
             **/database/seed.sql
             **/*.md
+            **/full_test_output.txt
+            **/test_pages_output.txt
+            **/test_suite_output.txt
