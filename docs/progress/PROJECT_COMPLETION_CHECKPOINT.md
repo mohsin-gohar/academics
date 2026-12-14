@@ -1,8 +1,8 @@
 # Project Completion Checkpoint
 
-**Branch:** `repair/wave-1` @ 34599c4 (Wave 1 + Phase 1 + Wave 2 + Wave 3 + payroll committed)
-**Phase:** Wave 4 — items 19-23 (CI job, deploy target, env hygiene, PHPUnit deprecations, perf pass)
-**Last updated:** after Phase 4/5 verification + Phase 7-9 sweep
+**Branch:** `repair/wave-1` @ 2bc4caa (all waves + Phase 12 committed)
+**Phase:** 12 complete — final report at `docs/final/FINAL_PROJECT_COMPLETION_REPORT.md`
+**Last updated:** after Phase 12 full regression
 
 ## Completed (all committed)
 
@@ -41,16 +41,14 @@
 
 ## Outstanding
 
-- Wave 4 (items 19-23): 19 Laravel CI job, 20 deploy-target resolution + artisan migrate in deploy, 21 prod env hygiene, 22 PHPUnit deprecations, 23 performance pass.
-- Phase 12: full regression + `docs/final/FINAL_PROJECT_COMPLETION_REPORT.md`.
-- Deferred (not defects): global tenant scopes trait, CSP rollout, B21.
+- Owner decisions only: deploy host (Hostinger vs InfinityFree, item 20), credential rotation, push/deploy approval, fee-structure module go/no-go.
+- Deferred (not defects): global tenant scopes trait, CSP rollout, B21, P3 finance-desk pagination, fulltext search.
 
 ## Next exact tasks
 
-1. Wave 4 item 19: add Laravel CI job to .github/workflows (lint, composer validate, PHPUnit on SQLite).
-2. Wave 4 items 20-21: resolve deploy-target configs, prod env hygiene (APP_DEBUG, deploy excludes, backup/rollback doc).
-3. Wave 4 items 22-23: PHPUnit deprecation patterns, perf pass (P1/P2 if in scope).
-4. Phase 12: full regression + final report.
+1. Owner reviews `docs/final/FINAL_PROJECT_COMPLETION_REPORT.md` and approves push/deploy.
+2. On approval: push `repair/wave-1`, then deploy per §9 of the final report.
+3. Stop + delete the disposable MariaDB (process `process-bb5ba353875f-ce0ae180878a81be6de64d07`, datadir `C:\Users\mohsi\AppData\Local\Temp\mysql-p2-7HzQ`) once no further root test runs are needed.
 
 ## Recommended commands
 
