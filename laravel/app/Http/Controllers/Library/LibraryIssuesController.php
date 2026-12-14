@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LibraryIssuesController extends Controller
 {
@@ -74,14 +76,37 @@ class LibraryIssuesController extends Controller
             'due_date' => ['required', 'date'],
         ]);
 
-        $issue = LibraryIssue::create([
-            'school_id' => $schoolId,
-            'copy_id' => $request->copy_id,
-            'member_user_id' => $request->member_user_id,
-            'issued_by' => $request->issued_by,
-            'due_date' => $request->due_date,
-            'status' => 'active',
-        ]);
+        DB::transaction(function () use ($request, $schoolId) {
+            // Lock the copy row so two concurrent issues cannot both pass the
+            // availability check (audit B13).
+            $copy = LibraryCopy::where('school_id', $schoolId)
+                ->where('id', $request->copy_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $copy) {
+                throw ValidationException::withMessages(['copy_id' => 'Copy not found.']);
+            }
+
+            $alreadyIssued = LibraryIssue::where('copy_id', $copy->id)
+                ->where('status', 'active')
+                ->exists();
+
+            if ($alreadyIssued) {
+                throw ValidationException::withMessages([
+                    'copy_id' => 'This copy is already issued and has not been returned.',
+                ]);
+            }
+
+            LibraryIssue::create([
+                'school_id' => $schoolId,
+                'copy_id' => $request->copy_id,
+                'member_user_id' => $request->member_user_id,
+                'issued_by' => $request->issued_by,
+                'due_date' => $request->due_date,
+                'status' => 'active',
+            ]);
+        });
 
         return back()->with('success', 'Book issued successfully.');
     }

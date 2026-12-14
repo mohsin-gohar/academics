@@ -13,7 +13,8 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->role !== 'librarian') {
+        // Aligned with the route-level role.only allowlist (audit B11).
+        if (! in_array($user->role, ['librarian', 'school_admin', 'admin', 'principal'], true)) {
             abort(403, 'You do not have permission to access the Library dashboard.');
         }
 

@@ -32,7 +32,8 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
     });
 
     Route::prefix('accountant')->name('accountant.')->group(function () {
-        Route::get('/', \App\Http\Controllers\Accountant\DashboardController::class)->name('dashboard');
+        Route::get('/', \App\Http\Controllers\Accountant\DashboardController::class)
+            ->middleware('role.only:accountant,school_admin,admin,principal')->name('dashboard');
         Route::middleware('role.only:accountant,school_admin,admin,principal')->group(function () {
             Route::get('/finance-desk', \App\Http\Controllers\Accountant\FinanceDeskController::class)->name('finance-desk');
             Route::post('/payment', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'storePayment'])->name('payment.store');
@@ -45,7 +46,8 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
     });
 
     Route::prefix('hr')->name('hr.')->group(function () {
-        Route::get('/', \App\Http\Controllers\Hr\DashboardController::class)->name('dashboard');
+        Route::get('/', \App\Http\Controllers\Hr\DashboardController::class)
+            ->middleware('role.only:hr_manager,school_admin,admin,principal')->name('dashboard');
 
         Route::middleware(['role'])->group(function () {
             Route::get('/employees', \App\Http\Controllers\Hr\EmployeeController::class)->name('employees');

@@ -89,7 +89,12 @@ class StudentsController extends Controller
 
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', 'unique:students,email'],
+            // users.email global uniqueness is handled by resolveLoginEmail();
+            // the student profile email is only unique within the school (B12).
+            'email' => [
+                'required', 'string', 'email', 'max:255',
+                Rule::unique('students', 'email')->where(fn ($q) => $q->where('school_id', $schoolId)),
+            ],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -110,9 +115,12 @@ class StudentsController extends Controller
                     // Create associated user with randomly generated temporary password
                     $tempPassword = Str::random(16);
 
+                    // Login email must be globally unique; if the provided email
+                    // is already used by another login, derive a unique one. The
+                    // student profile email keeps the provided value (B12).
                     $createdUser = $user->school->users()->create([
                         'full_name' => $validated['full_name'],
-                        'email' => $validated['email'],
+                        'email' => $this->resolveLoginEmail($validated['email']),
                         'role' => 'student',
                         'password' => bcrypt($tempPassword),
                         'is_active' => 1,
@@ -180,8 +188,11 @@ class StudentsController extends Controller
             'full_name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required', 'string', 'email', 'max:255',
-                Rule::unique('users', 'email')->ignore($student->user_id),
-                Rule::unique('students', 'email')->ignore($student->id),
+                // users.email is managed by resolveLoginEmail(): the provided
+                // address may legitimately belong to another school's login.
+                Rule::unique('students', 'email')
+                    ->ignore($student->id)
+                    ->where(fn ($q) => $q->where('school_id', $student->school_id)),
             ],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
@@ -196,7 +207,7 @@ class StudentsController extends Controller
             if ($studentUser) {
                 $studentUser->update([
                     'full_name' => $validated['full_name'],
-                    'email' => $validated['email'],
+                    'email' => $this->resolveLoginEmail($validated['email'], $studentUser->id),
                 ]);
             }
 
@@ -263,6 +274,28 @@ class StudentsController extends Controller
         $count = Student::where('school_id', $schoolId)->count();
 
         return 'STU-' . date('Y') . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Return the provided email if it is free as a login identity; otherwise
+     * derive a unique login email. Used because users.email is globally unique
+     * while student profile emails are school-scoped (audit B12).
+     */
+    private function resolveLoginEmail(string $email, ?int $ignoreUserId = null): string
+    {
+        $taken = User::where('email', $email);
+        if ($ignoreUserId !== null) {
+            $taken->where('id', '!=', $ignoreUserId);
+        }
+        if (! $taken->exists()) {
+            return $email;
+        }
+
+        do {
+            $candidate = Str::slug(str_replace('@', '.', $email)) . '.' . Str::lower(Str::random(6)) . '@students.local';
+        } while (User::where('email', $candidate)->exists());
+
+        return $candidate;
     }
 
     /**
