@@ -1,149 +1,141 @@
 # Hostinger Deployment — Academics School Management System
 
-## Architecture Overview
+**Status:** procedure only. Nothing has been deployed, and no Hostinger account was
+available during this audit, so every hosting-specific row is marked as requiring owner
+verification.
 
-Two independent applications deployed separately on Hostinger:
+## Architecture: two independent deployments
 
-| Application | Location | Database | Document Root |
-|-------------|----------|----------|---------------|
-| Root PHP (Standalone) | `/public_html/` | `edusphere_standalone` | `/public_html/` |
-| Laravel ERP | `/public_html/laravel/` | `edusphere_erp` | `/public_html/laravel/public/` |
+| Application | Deployed to | Database | Public document root |
+|---|---|---|---|
+| Root PHP | `/public_html/` | `edusphere_standalone` | `/public_html/` |
+| Laravel ERP | `/public_html/laravel/` (or a subdomain directory) | `edusphere_erp` | `/public_html/laravel/public/` |
 
-Never merge the two applications. They maintain separate authentication, sessions, databases, and configuration.
+**Hard rule:** a root deployment must never contain `laravel/`, and a Laravel deployment
+must never contain root-application files. `.github/workflows/deploy.yml` excludes
+`**/laravel/**` and `scripts/deploy_manifest.php root --verify` enforces it.
 
-## Prerequisites Verification (Hostinger Plan)
+## Prerequisites (verify on the actual plan)
 
-| Requirement | Root PHP | Laravel ERP |
-|-------------|----------|-------------|
-| PHP 8.2+ | Required | Required |
-| pdo_mysql extension | Required | Required |
-| mbstring, openssl, curl, json | Required | Required |
-| MySQL / MariaDB | Required | Required |
-| Composer | Not required | Required (for `vendor/`) |
-| SSH access | Not required | Required (preferred) |
-| Node.js / npm | Not required | Required (for Vite build) |
-| Apache `.htaccess` | Required | Required |
-| Cron access | Not required | Not required (no jobs) |
+| Requirement | Root PHP | Laravel ERP | Verified here |
+|---|---|---|---|
+| PHP 8.2+ | Required | Required | ✅ locally (8.2.12) |
+| `pdo_mysql`, `mbstring`, `openssl`, `curl`, `json`, `fileinfo` | Required | Required | ✅ locally |
+| MySQL / MariaDB | Required | Required | ✅ isolated instance |
+| Apache/LiteSpeed with `.htaccess` + `mod_rewrite` | Required | Required | ⚠️ owner must confirm |
+| Composer | Not required | Not required if `vendor/` ships in the artifact | ✅ locally |
+| Node.js / npm | Not required | Not required if assets are built in CI | ✅ locally |
+| SSH | Not required | Optional | ⚠️ owner must confirm |
+| Cron / queue workers | Not required | Not required (no jobs/scheduler) | ✅ source review |
+| SSL certificate | Required | Required | ⚠️ owner must enable |
 
-### Plan Considerations
+## 1. Root PHP deployment
 
-- Lower shared tiers may not provide SSH. If SSH is unavailable, run `composer install --no-dev --optimize-autoloader` locally and upload the `vendor/` directory.
-- Verify PHP 8.2+ is available via Hostinger's PHP version selector.
-- Confirm MySQL database creation is available in hPanel.
+1. Build the file set with the manifest (it excludes `laravel/`, tests, docs, scripts,
+   `.env`, SQL dumps, markdown and dev storage scripts):
+   `php scripts/deploy_manifest.php root --verify`
+2. Copy only the files from that manifest to `/public_html/` (the FTP workflow applies the
+   same exclusions automatically).
+3. Create `.env` from `.env.example` with production values:
+   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_DOMAIN`, DB and SMTP settings.
+4. Create the database `edusphere_standalone` in hPanel.
+5. Import/migrate: `php database/migrate.php up` (CLI on host or via SSH; otherwise
+   phpMyAdmin with the ordered migrations).
+6. Ensure `storage/cache/` is writable.
+7. Do not import `database.sql` or `database/seed.sql` into production.
 
-## Root PHP Application Deployment
+Environment variables:
 
-### Steps
-
-1. Copy all files (excluding `tests/`, `*.sql`, `scratch/`, `config/db_test.php`, `.git/`, `node_modules/`) to `/public_html/`
-2. Copy `.env.example` to `.env` and configure production values (never commit `.env`)
-3. Create MySQL database `edusphere_standalone` in hPanel
-4. Import schema: `php database/migrate.php up`
-5. Configure `.htaccess` (already in repo — security headers + file blocking)
-6. Set `APP_ENV=production`, `APP_DEBUG=false`
-7. Configure SMTP credentials for password reset email
-8. Verify `storage/cache/` is writable
-
-### Environment Variables (Production)
-
-```
+```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://your-domain.com
-APP_DOMAIN=your-domain.com
+APP_URL=https://school.example.com
+APP_DOMAIN=school.example.com
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=academics_app
-DB_PASS=<strong-database-password>
+DB_USER=<db-user>
+DB_PASS=<db-password>
 DB_NAME=edusphere_standalone
-DB_NAME_TEST=edusphere_standalone_test
 MAIL_HOST=smtp.hostinger.com
 MAIL_PORT=587
-MAIL_USERNAME=<smtp-username>
+MAIL_USERNAME=<smtp-user>
 MAIL_PASSWORD=<smtp-password>
 MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS=noreply@your-domain.com
+MAIL_FROM_ADDRESS=noreply@school.example.com
 MAIL_FROM_NAME=Academics
 ```
 
-## Laravel ERP Deployment
+## 2. Laravel ERP deployment (separate process)
 
-### Steps
+The Laravel package is produced by the separate workflow
+`.github/workflows/laravel-package.yml` (manual dispatch). It runs
+`composer install --no-dev`, `npm ci`, `npm run build`, verifies the deployment
+manifest and uploads `laravel-deploy.tar.gz` as an artifact. It never uploads to a server.
 
-1. Copy all files (excluding `vendor/`, `node_modules/`, `.git/`, `tests/`, `storage/*`, `bootstrap/cache/*`) to `/public_html/laravel/`
-2. Copy `.env.example` to `.env` and configure production values
-3. Run `composer install --no-dev --optimize-autoloader` (via SSH or locally then upload)
-4. Run `npm ci && npm run build` (locally, upload `public/build/`)
-5. Create MySQL database `edusphere_erp` in hPanel
-6. Point document root to `/public_html/laravel/public/` (hPanel setting)
-7. Run `php artisan migrate --force`
-8. Run `php artisan config:cache && php artisan route:cache && php artisan view:cache`
-9. Generate `APP_KEY`: `php artisan key:generate`
-10. Set `storage/` and `bootstrap/cache/` permissions to 775
-11. Set `SESSION_SECURE_COOKIE=true` in production `.env`
+1. Download the `laravel-deploy` artifact.
+2. Extract it outside the root application's webroot (e.g. `/home/<user>/erp/`), then point
+   the domain/subdomain document root at `erp/laravel/public/` in hPanel.
+   If the host forces everything under `public_html`, use `/public_html/laravel/` and set
+   the document root to `/public_html/laravel/public`.
+3. Create `laravel/.env` from `.env.example` (in the Laravel directory, never in
+   `public/`): `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY`
+   (`php artisan key:generate`), `DB_DATABASE=edusphere_erp`, SMTP, `SESSION_SECURE_COOKIE=true`.
+4. Create the database `edusphere_erp` in hPanel.
+5. Run `php artisan migrate --force` (SSH or a one-off terminal). If no SSH is available,
+   import the schema with phpMyAdmin and record the migration rows.
+6. Create `storage/` symlink if local disks are used; ensure `storage/` and
+   `bootstrap/cache/` are writable (775).
+7. Cache for production: `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+8. CSP is report-only by default; set `CSP_ENFORCE=true` only after reviewing browser
+   reports (see `SECURITY_HARDENING.md`).
 
-### Environment Variables (Production)
+The host does **not** need Node.js if the artifact already contains `public/build`.
+If you build on the host, run `npm ci && npm run build` (the committed
+`package-lock.json` makes it reproducible).
 
-```
-APP_NAME="Academics ERP"
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://your-domain.com
-APP_KEY=base64:... (generate via php artisan key:generate)
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=edusphere_erp
-DB_USERNAME=academics_app
-DB_PASSWORD=<strong-database-password>
-SESSION_DRIVER=database
-SESSION_LIFETIME=120
-SESSION_SECURE_COOKIE=true
-SESSION_HTTP_ONLY=true
-SESSION_SAME_SITE=lax
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.hostinger.com
-MAIL_PORT=587
-MAIL_USERNAME=<smtp-username>
-MAIL_PASSWORD=<smtp-password>
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS=noreply@your-domain.com
-QUEUE_CONNECTION=database
-CACHE_STORE=database
-```
+## 3. Production domain configuration (required before deploy)
+
+`APP_DOMAIN` is an owner decision and is never hardcoded.
+
+- Root app deploy: set the GitHub repository variable `APP_DOMAIN`. The deploy job runs
+  `php scripts/configure_public_domain.php --domain="$APP_DOMAIN" --write` and refuses to
+  deploy if the placeholder is unresolved.
+- Locally: `APP_DOMAIN=example.com php scripts/configure_public_domain.php --write`.
+- Validate any time with `php scripts/configure_public_domain.php --check`.
+
+This renders `sitemap.xml`, the absolute `Sitemap:` line in `robots.txt`, and the public
+links in `llms.txt`.
 
 ## HTTPS / SSL
 
-- Enable SSL in Hostinger hPanel
-- Force HTTPS redirect (via `.htaccess` or hPanel)
-- Set `SESSION_SECURE_COOKIE=true` in production
-- HSTS header is conditionally set in `.htaccess` when `env=HTTPS`
+- Enable SSL in hPanel and force HTTPS.
+- Set `SESSION_SECURE_COOKIE=true` for Laravel; the root app sets `Secure` automatically when HTTPS is detected.
+- HSTS is conditional on HTTPS in both apps.
 
-## SMTP / Email
+## SMTP / email
 
-Hostinger provides SMTP accounts. Configure:
-- `MAIL_HOST`: Hostinger SMTP server
-- `MAIL_PORT`: 587 (TLS)
-- `MAIL_USERNAME` / `MAIL_PASSWORD`: Hostinger email account credentials
-- Verify SPF/DKIM/DMARC DNS records for deliverability
+- Configure Hostinger SMTP credentials in both `.env` files.
+- Publish SPF, DKIM and DMARC for the sending domain (values come from the mail provider).
+- Verify with a real test message before go-live.
 
 ## Backups
 
-- Use Hostinger's automatic daily backups
-- Before any migration, export the database manually
-- Keep git tags per release for rollback
+- Use Hostinger backups in addition to the off-site dumps (see `BACKUP_AND_RECOVERY.md`).
+- Take a fresh dump before every migration; keep `.env` escrow encrypted and off-site.
 
 ## Rollback
 
-1. Git: `git checkout <previous-tag>`
-2. Database: Restore from pre-migration backup
-3. Clear Laravel caches: `php artisan config:clear && route:clear && view:clear`
-4. Verify site functionality
+1. Redeploy the previous artifact / git tag.
+2. Restore the pre-migration database dump into a disposable DB, verify, then production.
+3. Clear Laravel caches: `php artisan config:clear && route:clear && view:clear`.
+4. Verify login and core pages.
 
-## Not Required
+## Not required
 
 - Redis (not used)
 - Docker (not used)
-- Persistent workers / queue workers (no jobs exist)
-- ClamAV (upload MIME whitelist used instead)
+- Queue workers (no jobs exist)
+- Cron (no scheduled tasks)
+- ClamAV is **not integrated**; uploads are MIME/size limited. Add a malware scanner if
+  uploads are enabled in production.
 - VPS-level access

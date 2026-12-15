@@ -1,89 +1,99 @@
 # Backup & Recovery — Academics School Management System
 
-## Backup Strategy
+**Status:** tooling implemented and restoration-tested on 2026-12-15 against isolated
+disposable databases. Production backups are still an owner/deployment task.
 
-Two independent databases require separate backup procedures:
+## Applications and databases
 
-| Application | Database | Backup Method |
-|-------------|----------|---------------|
-| Root PHP | `edusphere_standalone` | `mysqldump` or Hostinger backup |
-| Laravel ERP | `edusphere_erp` | `mysqldump` or Hostinger backup |
+| Application | Database | Where it runs |
+|---|---|---|
+| Root PHP | `edusphere_standalone` | `/public_html/` |
+| Laravel ERP | `edusphere_erp` | `/public_html/laravel/` (document root `laravel/public`) |
 
-## Database Backup Procedure
+## Backup tool
 
-### Root PHP (`edusphere_standalone`)
-
-```bash
-mysqld -h 127.0.0.1 -P 3307 -u root edusphere_standalone > backup_edusphere_standalone_$(date +%F).sql
-```
-
-### Laravel ERP (`edusphere_erp`)
+`scripts/database_backup.php` (CLI only) wraps `mysqldump` safely:
 
 ```bash
-mysqld -h 127.0.0.1 -P 3307 -u root edusphere_erp > backup_edusphere_erp_$(date +%F).sql
+# Root application
+php scripts/database_backup.php backup --app=root --db=edusphere_standalone --out=/secure/backups
+
+# Laravel ERP
+php scripts/database_backup.php backup --app=laravel --db=edusphere_erp --out=/secure/backups
 ```
 
-### Private Files
+- Credentials come from the environment / `.env`; the password is passed via
+  `MYSQL_PWD`, never on the command line, and is never printed.
+- The output directory is refused if it is inside the project webroot.
+- It uses `--single-transaction --routines --triggers` and writes a `.sha256` sidecar.
+- A dump is rejected if it is empty, has no `CREATE TABLE`, or is truncated (no
+  `Dump completed` footer).
+- Set `MYSQLDUMP_BIN` / `MYSQL_BIN` when the MySQL tools are not on `PATH`
+  (on Windows the XAMPP binaries are detected automatically).
 
-- `storage/` — Laravel file uploads, cache, sessions
-- `config/` — Application configuration (`.env` must be backed up separately, never in git)
-- `database/migrations/` — Migration files (already in git)
+## Restore into an isolated database
 
-## Retention Policy
+```bash
+php scripts/database_backup.php restore \
+  --file=/secure/backups/edusphere_standalone_YYYYmmdd_HHMMSS.sql \
+  --target-db=edusphere_standalone_restore_test \
+  --expect-tables=56
+```
 
-| Backup Type | Retention | Frequency |
-|-------------|-----------|-----------|
-| Database dump | 30 days | Daily (via Hostinger) |
-| Full system backup | 7 days | Weekly |
-| `.env` and config | Indefinite | Manual, off-site |
+Safety rules enforced by the script:
 
-## Restoration Procedure
+- The target must be a disposable name (`restore_*` or `*_restore_test`); the real
+  databases are refused.
+- The host must be loopback (`127.0.0.1`, `localhost`, `::1`).
+- The dump SHA-256 is verified when the sidecar exists.
+- Table count can be asserted with `--expect-tables`.
 
-### Root PHP
+## Verified restoration evidence (this repository)
 
-1. Create/restore database: `mysql -u root edusphere_standalone < backup_edusphere_standalone_YYYY-MM-DD.sql`
-2. Run migrations (if needed): `php database/migrate.php up`
-3. Verify application functionality
-4. Check `storage/cache/db_target.json` cache (delete if connection issues)
+| Source database | Dump size | Restored into | Base tables | Result |
+|---|---:|---|---:|---|
+| `edusphere_standalone` | 94,179 bytes | `edusphere_standalone_restore_test` | 56 | PASS |
+| `edusphere_erp` | 96,895 bytes | `edusphere_erp_restore_test` | 64 | PASS |
 
-### Laravel ERP
+Both dumps passed the SHA-256 check and were imported into disposable databases on the
+isolated MySQL instance (port 3307). No existing database was reset or overwritten.
 
-1. Create/restore database: `mysql -u root edusphere_erp < backup_edusphere_erp_YYYY-MM-DD.sql`
-2. Run migrations: `php artisan migrate --force`
-3. Clear caches: `php artisan config:clear && route:clear && view:clear`
-4. Verify application functionality
+## Retention policy (recommended)
 
-## Recovery Verification
+| Backup type | Retention | Frequency |
+|---|---|---|
+| Database dumps | 30 days | Daily |
+| Weekly full set (DB + uploads + `.env` escrow) | 12 weeks | Weekly |
+| `.env` / configuration escrow | Indefinite, encrypted, off-site | On change |
 
-**A backup is not considered verified until a restoration test succeeds.**
+Store backups encrypted and off-site. Never inside the webroot.
 
-### Restoration Test Checklist
+## What must be backed up
 
-- [ ] Database imports without errors
-- [ ] All tables present (`SHOW TABLES`)
-- [ ] Migration count matches schema_migrations table
-- [ ] Application can connect to database
-- [ ] Login works for at least one account
-- [ ] Core CRUD operations function (create student, create course, create task)
-- [ ] Payment/concurrency operations work (root app)
-- [ ] Tenant isolation intact (cross-school access denied)
+1. Both databases (above).
+2. `laravel/storage/app` (private uploads, e.g. assignment submissions).
+3. `.env` files for both applications (encrypted escrow only; never git).
+4. VAPID keys and `application_settings` rows are inside the database dump.
 
-## What Is NOT Backed Up Automatically
+## Recovery checklist
 
-- `.env` files (contain secrets — manual off-site backup required)
-- Uploaded files in `storage/` (manual backup required)
-- Demo/seed data (should not exist in production)
+- [ ] Import the dump into a disposable database and verify the table count.
+- [ ] Point a staging `.env` at the restored database.
+- [ ] `php database/migrate.php up` (root) or `php artisan migrate --force` (Laravel) if the dump predates current migrations.
+- [ ] Log in with a known account; verify student/course/task pages.
+- [ ] Verify payment recording and tenant isolation (cross-school request denied).
+- [ ] Only then restore over production, taking a fresh pre-restore dump first.
 
-## Hostinger Backup Integration
+## Hostinger integration
 
-Use Hostinger's automatic daily backup feature:
-- Enable daily backups in hPanel
-- Verify backup completion notifications
-- Test restoration from Hostinger backup at least once before go-live
+Hostinger's hPanel backups can complement (not replace) the off-site dumps. Enable them,
+verify completion, and test a restoration at least once before go-live. They do not cover
+private uploads or `.env` escrow.
 
-## Never Do
+## Never do
 
-- Never delete or reset the existing MySQL data directory without a verified backup
-- Never overwrite production `.env` with a template
-- Never run destructive migrations (`DROP TABLE`) against production without explicit approval
-- Never commit `.env` or production credentials to git
+- Never delete or reset the MySQL data directory without a verified backup.
+- Never overwrite production `.env` with a template.
+- Never run a restore against `edusphere_standalone` or `edusphere_erp` directly; restore
+  into a disposable database first.
+- Never commit `.env` files, dumps or credentials to git.

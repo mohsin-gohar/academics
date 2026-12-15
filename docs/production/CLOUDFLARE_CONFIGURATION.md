@@ -4,6 +4,10 @@
 
 Cloudflare configuration is **documented but not activated**. No DNS or nameserver changes have been made. This document provides the reference configuration for when the owner decides to onboard the domain to Cloudflare.
 
+## Before activation: trusted proxies
+
+Neither application currently trusts proxy headers. Once traffic is proxied through Cloudflare, PHP will see Cloudflare edge addresses as `REMOTE_ADDR`, which would break per-IP login/registration throttling and pollute audit logs. Configure trusted proxies for Cloudflare's published ranges (Laravel `TrustProxies` middleware and the root app's client-IP handling) **before** enabling the proxy, or keep the origin DNS-only. Cloudflare is not active today.
+
 ## DNS Configuration
 
 ### Required Records

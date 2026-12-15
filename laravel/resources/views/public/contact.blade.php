@@ -47,6 +47,7 @@
 
                     <form method="POST" action="{{ route('public.contact.store') }}" class="row g-3">
                         @csrf
+                        <input type="text" name="website" value="" tabindex="-1" autocomplete="off" class="d-none" aria-hidden="true">
                         <div class="col-md-6">
                             <label for="c_name" class="form-label">Your Name *</label>
                             <input id="c_name" type="text" name="name" value="{{ old('name') }}" required class="form-control" placeholder="e.g. Ayesha Khan" autocomplete="name">

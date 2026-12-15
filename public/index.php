@@ -83,7 +83,7 @@ p.lead{color:#64748b;max-width:620px;margin:0}
     <h1>Find your school</h1>
     <p class="lead">Every school has its own secure portal, public page and academic workspace. Choose a school below to visit its public site or sign in.</p>
     <form class="searchbar" method="GET">
-        <input type="text" name="q" value="<?php echo e($q); ?>" placeholder="Search by school name or code…">
+        <input type="text" name="q" value="<?php echo e($q); ?>" placeholder="Search by school name or code…" aria-label="Search schools">
         <button type="submit"><i class="fas fa-search me-1"></i> Search</button>
     </form>
 </div></header>
@@ -103,7 +103,7 @@ p.lead{color:#64748b;max-width:620px;margin:0}
             </div>
             <div class="actions">
                 <a class="btn-main" href="school.php?code=<?php echo urlencode($s['school_code']); ?>">Visit School</a>
-                <a class="btn-sec" href="school_events.php?code=<?php echo urlencode($s['school_code']); ?>"><i class="far fa-calendar"></i></a>
+                <a class="btn-sec" href="school_events.php?code=<?php echo urlencode($s['school_code']); ?>" aria-label="View events for <?php echo e($s['school_name']); ?>"><i class="far fa-calendar" aria-hidden="true"></i></a>
             </div>
         </div>
         <?php endforeach; ?>

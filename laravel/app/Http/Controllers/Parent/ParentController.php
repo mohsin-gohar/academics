@@ -87,16 +87,35 @@ class ParentController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // Get attendance
+        // Attendance history plus the summary the tab renders.
         $attendance = $student->attendances->sortByDesc('attendance_date');
+        $attendanceData = (object) [
+            'present' => $attendance->where('status', 'Present')->count(),
+            'absent' => $attendance->where('status', 'Absent')->count(),
+            'total' => $attendance->count(),
+            'attendances' => $attendance,
+        ];
 
         // Get grades
         $grades = $student->grades->sortByDesc('created_at');
 
-        // Get invoices
+        // Invoices and balance summary.
         $invoices = $student->invoices->whereIn('status', ['unpaid', 'overdue', 'paid']);
+        $invoiceData = (object) [
+            'invoices' => $invoices,
+            'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum('amount'),
+            'totalPaid' => $invoices->where('status', 'paid')->sum('amount'),
+        ];
 
-        return view('parent.child-dashboard', compact('user', 'student', 'parentStudent', 'attendance', 'grades', 'announcements', 'invoices'));
+        // Leave requests for this child.
+        $leaveRequests = $student->leaveRequests()
+            ->where('school_id', $schoolId)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $school = $student->school;
+
+        return view('parent.child-dashboard', compact('user', 'student', 'parentStudent', 'attendance', 'attendanceData', 'grades', 'announcements', 'invoices', 'invoiceData', 'leaveRequests', 'school'));
     }
 
     public function attendance(Request $request): View

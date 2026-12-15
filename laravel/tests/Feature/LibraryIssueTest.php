@@ -147,4 +147,23 @@ class LibraryIssueTest extends TestCase
         $response->assertSessionHasErrors('copy_id');
         $this->assertSame(0, LibraryIssue::where('copy_id', $foreignCopy->id)->count());
     }
+
+    #[Test]
+    public function create_page_loads_for_librarian(): void
+    {
+        $this->actingAs($this->librarian)
+            ->get(route('library.issues.create'))
+            ->assertOk();
+    }
+
+    #[Test]
+    public function copy_issue_relationships_use_copy_id(): void
+    {
+        $this->issue($this->member('rel@example.com'))->assertSessionHasNoErrors();
+        $issue = LibraryIssue::where('copy_id', $this->copy->id)->firstOrFail();
+
+        $this->assertSame(1, $this->copy->issues()->count());
+        $this->assertSame($issue->id, $this->copy->activeIssue->id);
+        $this->assertSame($this->copy->id, $issue->copy->id);
+    }
 }

@@ -32,7 +32,11 @@ All authenticated pages are excluded from indexing via `robots.txt` and `meta ro
 
 ### Sitemap.xml
 
-`sitemap.xml` lists all public URLs. Uses `{APP_DOMAIN}` placeholder — replace with actual domain at deploy time.
+`sitemap.xml` lists all public URLs. It is a template containing `{APP_DOMAIN}`; the domain is rendered at deployment by `scripts/configure_public_domain.php` from the owner-provided `APP_DOMAIN` (GitHub repository variable or environment). The deploy workflow refuses to publish while the placeholder remains. No production domain is hardcoded in the repository.
+
+### Public resource access
+
+`.htaccess` denies private `.md`/`.txt`/`.sql`/`.log`/`.env` files but explicitly allows `robots.txt`, `llms.txt` and `index.md`. `scripts/` is denied (the domain renderer and deployment manifest are CLI-only).
 
 ### Meta Tags (header.php)
 

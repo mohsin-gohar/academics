@@ -37,7 +37,11 @@
 - Login: 5 attempts/15 min per email+IP
 - Registration: per-IP quota (7/hour max)
 - Password reset: account-independent rate limit
-- Contact form: honeypot + throttling
+- Contact form: honeypot + throttling (root and Laravel: 5 submissions / 10 min per IP)
+
+### Content Security Policy
+- Root `.htaccess`: CSP with `unsafe-inline` documented as a temporary exception (Bootstrap inline bootstrap snippets), plus `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'self'`.
+- Laravel `SecurityHeaders`: CSP sent as `Content-Security-Policy-Report-Only` by default (`config/security.php`); set `CSP_ENFORCE=true` only after reviewing reports and migrating inline scripts/styles to nonces. Origins allowed: self, jsDelivr, cdnjs, Google Fonts, Tailwind CDN.
 
 ### File Upload Security
 - Assignment submissions: MIME whitelist (`pdf,doc,docx,txt,zip`), 10MB max, stored on private local disk, no public exposure

@@ -111,6 +111,8 @@ jobs:
           test "$migrated_rows" -ge 5
       - name: PHP syntax check
         run: find . -type f -name '*.php' -not -path './storage/cache/*' -exec php -l {} \;
+      - name: Verify deployment separation (root app only)
+        run: php scripts/deploy_manifest.php root --verify
       - name: Run automated tests
         run: php tests/run_tests.php
       - name: Payment concurrency across two processes
@@ -158,6 +160,17 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: 🚦 Refuse to deploy unresolved public placeholders
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+        run: |
+          if [ -z "$APP_DOMAIN" ]; then
+            echo "::error::APP_DOMAIN repository variable is not set. Refusing to deploy a sitemap/llms.txt with {APP_DOMAIN} placeholders."
+            exit 1
+          fi
+          php scripts/configure_public_domain.php --domain="$APP_DOMAIN" --write
+          php scripts/configure_public_domain.php --check
+
       - name: 📂 Sync files to InfinityFree htdocs
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -171,7 +184,10 @@ jobs:
             **/.git*/**
             **/.github*
             **/.github*/**
+            **/laravel/**
             **/tests/**
+            **/scripts/**
+            **/docs/**
             **/.env*
             **/storage/*.php
             **/storage/cache/**

@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -22,29 +23,33 @@ class RegisterController extends Controller
     {
         $data = $request->validated();
 
-        $school = School::create([
-            'school_name' => $data['school_name'],
-            'school_code' => Str::upper(Str::substr($data['school_code'], 0, 20)),
-            'subdomain' => ! empty($data['subdomain']) ? Str::lower($data['subdomain']) : null,
-            'school_email' => $data['school_email'],
-            'school_phone' => $data['school_phone'] ?? null,
-            'school_address' => $data['school_address'] ?? null,
-            'owner_name' => $data['owner_name'],
-            'status' => 'trial',
-            'plan' => 'basic',
-            'subscription_plan' => 'basic',
-            'trial_ends_at' => now()->addDays(30),
-            'is_active' => 1,
-        ]);
+        // The school and its first administrator are one logical operation:
+        // if the user insert fails, the school must not be left orphaned.
+        $user = DB::transaction(function () use ($data) {
+            $school = School::create([
+                'school_name' => $data['school_name'],
+                'school_code' => Str::upper(Str::substr($data['school_code'], 0, 20)),
+                'subdomain' => ! empty($data['subdomain']) ? Str::lower($data['subdomain']) : null,
+                'school_email' => $data['school_email'],
+                'school_phone' => $data['school_phone'] ?? null,
+                'school_address' => $data['school_address'] ?? null,
+                'owner_name' => $data['owner_name'],
+                'status' => 'trial',
+                'plan' => 'basic',
+                'subscription_plan' => 'basic',
+                'trial_ends_at' => now()->addDays(30),
+                'is_active' => 1,
+            ]);
 
-        $user = User::create([
-            'school_id' => $school->id,
-            'full_name' => $data['owner_name'],
-            'email' => $data['admin_email'],
-            'password' => Hash::make($data['password']),
-            'role' => 'school_admin',
-            'is_active' => 1,
-        ]);
+            return User::create([
+                'school_id' => $school->id,
+                'full_name' => $data['owner_name'],
+                'email' => $data['admin_email'],
+                'password' => Hash::make($data['password']),
+                'role' => 'school_admin',
+                'is_active' => 1,
+            ]);
+        });
 
         Auth::login($user);
         $request->session()->regenerate();

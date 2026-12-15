@@ -331,14 +331,14 @@ Password reset and new-account setup use `APP_URL` + `/auth/reset_password.php?t
 
 ## 7. How to Run the Automated Test Suite
 
-EduSphere / Academics includes a comprehensive automated test runner verifying **100+ critical test cases** across authentication, security, database models, feature workflows (attendance, grades, fees, timetables, messages, leave requests), tenant isolation, SaaS billing, and application security.
+EduSphere / Academics includes a comprehensive automated test runner verifying critical test cases across authentication, security, database models, feature workflows (attendance, grades, fees, timetables, messages, leave requests), tenant isolation, SaaS billing, and application security. The current suites execute **300 root PHP checks** plus **167 Laravel PHPUnit tests** (630 assertions); see `docs/progress/PROJECT_COMPLETION_CHECKPOINT.md` for the latest recorded run.
 
 To run the tests from your terminal:
 ```bash
 php tests/run_tests.php
 ```
 
-### Verified Test Suite Breakdown (101 Passing Tests):
+### Verified Test Suite Breakdown
 1. **Authentication & Session Security Suite**:
    - `Password hashing creates valid bcrypt hash`
    - `Admin demo account authenticates with its lab password (not published)`

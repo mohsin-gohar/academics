@@ -108,19 +108,19 @@ $contextInitial = $contextSchool ? strtoupper(substr(preg_replace('/[^A-Za-z]/',
                         <input type="hidden" name="school_context" value="<?php echo (int)$contextSchool['id']; ?>">
                     <?php endif; ?>
                     <div class="mb-3">
-                        <label class="form-label">Email Address</label>
+                        <label class="form-label" for="email">Email Address</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light"><i class="fas fa-envelope text-muted"></i></span>
-                            <input type="email" name="email" class="form-control" placeholder="you@example.com" required autofocus>
+                            <input type="email" name="email" id="email" class="form-control" placeholder="you@example.com" required autofocus>
                         </div>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label">Password</label>
+                        <label class="form-label" for="password">Password</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light"><i class="fas fa-lock text-muted"></i></span>
                             <input type="password" name="password" id="password" class="form-control" placeholder="Enter your password" required>
-                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()">
-                                <i class="fas fa-eye" id="toggleIcon"></i>
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()" aria-label="Show or hide password">
+                                <i class="fas fa-eye" id="toggleIcon" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>

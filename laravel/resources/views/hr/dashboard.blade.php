@@ -12,7 +12,7 @@
                 <h2 class="text-2xl font-extrabold text-[#14243B]">Human Resources & Payroll</h2>
                 <p class="text-sm text-[#667085] mb-0">Faculty profiles, departments, leave approvals, and monthly payroll.</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a href="{{ route('hr.employees') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white">Employees</a>
                 <a href="{{ route('hr.leave') }}" class="px-4 py-2 rounded-lg text-sm font-semibold border border-[#E5E8ED] bg-white text-[#14243B]">Leave Requests</a>
                 <a href="{{ route('hr.payroll') }}" class="px-4 py-2 rounded-lg text-sm font-semibold border border-[#E5E8ED] bg-white text-[#14243B]">Payroll</a>

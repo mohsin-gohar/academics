@@ -1,133 +1,80 @@
 # CI/CD Guide — Academics School Management System
 
-## Current CI State
+All workflows are in `.github/workflows/`. Nothing is deployed automatically to a
+production host without owner approval of the branch and target.
 
-### Root PHP Application
-GitHub Actions workflow (`.github/workflows/deploy.yml`) exists and runs on every push/PR:
+## Workflows
 
-1. PHP 8.2 + MySQL 8 service
-2. Invite/session regression test
-3. Migrations (`php database/migrate.php up`)
-4. Legacy-schema upgrade verification (imports `database/schema.sql`, migrates, asserts column/row counts)
-5. PHP lint (`php -l` on all files)
-6. Root test suite (`php tests/run_tests.php`)
-7. Concurrency payment test
-8. PHP server + portal smoke tests + browser flows
-9. FTP deploy to InfinityFree on push to `main` (gated on quality job)
+### 1. `deploy.yml` — root PHP quality + FTP deploy (InfinityFree target)
 
-### Laravel ERP Application
-**No CI workflow exists.** The Laravel app is not linted, tested, or deployed by any GitHub Action.
+Runs on push/PR to `main`/`master` and manual dispatch.
 
-## Required CI for Laravel ERP
+Quality job:
+1. MySQL 8 service.
+2. Sensitive-artifact guards (debug `.txt`, `config/db_test.php`, `scratch/`, plaintext lab passwords).
+3. `security_invite_regression.php` (no DB needed).
+4. Root migrations + legacy-schema upgrade verification.
+5. PHP syntax check (all files).
+6. **Deployment separation check:** `php scripts/deploy_manifest.php root --verify`.
+7. Root test suite (300 checks), payment concurrency test.
+8. PHP server + portal smoke pages + browser smoke + Playwright (6 roles).
 
-Create `.github/workflows/laravel.yml` with:
+Deploy job (push to `main` only):
+1. Checkout.
+2. **Domain guard:** requires the `APP_DOMAIN` repository variable; renders sitemap/robots/llms.txt and runs `--check`, refusing to deploy unresolved placeholders.
+3. FTP sync with exclusions (`laravel/`, `scripts/`, `docs/`, `tests/`, `.env*`, dumps, markdown, dev storage scripts, …).
 
-```yaml
-name: Laravel ERP CI
+### 2. `laravel.yml` — Laravel ERP quality
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+Runs on push/PR to `main`/`master` and manual dispatch.
 
-jobs:
-  quality:
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: edusphere_erp
-        ports:
-          - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+1. Guard against tracked `.env`/logs in `laravel/`.
+2. PHP 8.2 with `pdo_sqlite`.
+3. `composer install`, `composer validate --strict`, `composer audit --no-dev`.
+4. PHP syntax check of `app config database routes tests`.
+5. PHPUnit on SQLite in-memory (163 tests).
+6. Node 22, `npm ci`, `npm audit --audit-level=high`, `npm run build`.
+7. `php ../scripts/deploy_manifest.php laravel --verify`.
 
-    steps:
-      - uses: actions/checkout@v4
+A second manual-only job (`laravel-build`) runs a production build dry-run with a MySQL
+service: `composer install --no-dev`, config/route/view cache, and `php artisan migrate`.
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: 8.2
-          extensions: pdo_mysql, mbstring, openssl, curl, zip
-          coverage: none
+### 3. `laravel-package.yml` — separate Laravel deployment package (artifact only)
 
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --prefer-dist
-
-      - name: Validate composer
-        run: composer validate
-
-      - name: PHP syntax check
-        run: find . -name '*.php' -not -path './vendor/*' -exec php -l {} \;
-
-      - name: Run migrations
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: edusphere_erp
-          DB_USERNAME: root
-          DB_PASSWORD: root
-        run: php artisan migrate --force
-
-      - name: Run PHPUnit tests
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: edusphere_erp
-          DB_USERNAME: root
-          DB_PASSWORD: root
-        run: php vendor/bin/phpunit
-
-      - name: PHPUnit deprecation check
-        run: php vendor/bin/phpunit --no-deprecations
-```
-
-## Root PHP CI (Existing)
-
-The existing `deploy.yml` quality job covers:
-- `php -l` syntax checks
-- `composer validate` (N/A for root — no composer deps)
-- `tests/run_tests.php` (264 tests)
-- `tests/concurrency_payment_test.php`
-- Playwright E2E (6 roles)
-- Browser smoke tests
+Manual dispatch. Builds `composer install --no-dev`, `npm ci`, `npm run build`, verifies
+the manifest, stages a Laravel-only directory and uploads `laravel-deploy.tar.gz` as an
+artifact. It **never uploads to a server**, cannot overwrite the root application, and the
+root deployment cannot overwrite it.
 
 ## Deployment
 
 ### Root PHP
-FTP deploy via `SamKirkland/FTP-Deploy-Action` to InfinityFree on push to `main`. **Needs rework for Hostinger** (see HOSTINGER_DEPLOYMENT.md).
+- FTP via `SamKirkland/FTP-Deploy-Action` to InfinityFree (`htdocs/`), or the Hostinger
+  procedure in `docs/production/HOSTINGER_DEPLOYMENT.md`.
+- The FTP exclusion list includes `**/laravel/**`; the manifest check enforces the same rule independently.
 
 ### Laravel ERP
-No automated deployment. Manual steps:
-1. `composer install --no-dev --optimize-autoloader`
-2. `php artisan migrate --force`
-3. `php artisan config:cache && route:cache && view:cache`
-4. Upload to Hostinger `/public_html/laravel/`
+- Build/download the `laravel-deploy` artifact, extract outside the root webroot, and point
+  the (sub)domain document root at `laravel/public`.
+- Install `vendor/` (already included in the artifact) and configure `.env`, then run
+  `php artisan migrate --force` and the production caches.
 
 ## Security
 
-- `.env*` excluded from FTP deploy
-- `tests/` excluded from deploy
-- `*.sql` fixtures excluded
-- `scratch/` excluded
-- CI guard step prevents re-tracking debug `.txt` files
+- `.env*`, tests, SQL dumps and dev scripts are excluded from deployments.
+- `laravel/` is excluded from the root deployment.
+- CI guards prevent re-tracking debug output and plaintext lab credentials.
+- FTP credentials are GitHub Actions secrets; nothing is stored in the repository.
 
-## Dependency Auditing
+## Dependency auditing
 
-Not yet implemented. Recommended:
-- `composer audit` (PHP dependencies)
-- `npm audit` (JavaScript dependencies — Laravel frontend)
+- `composer audit --no-dev` runs in Laravel CI (currently: no advisories).
+- `npm audit --audit-level=high` runs in Laravel CI with the committed `package-lock.json`
+  (currently: 0 vulnerabilities).
+- Root PHP has no Composer/npm dependency manifest of its own (Playwright is installed ad hoc in CI).
 
-Add to CI when Composer/NPM audit tools are available in the runner environment.
+## Not implemented
 
-## Not Implemented
-
-- Laravel CI workflow (needs to be created)
-- Hostinger FTP deploy target (currently InfinityFree)
-- Dependency audit in CI
-- Automated deployment on merge (manual approval required)
+- Hostinger FTP target selection (owner decision; currently InfinityFree).
+- Any automatic deployment of the Laravel ERP (artifact + owner upload only).
+- Branch protection rules (repository settings, not in code).

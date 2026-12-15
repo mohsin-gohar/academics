@@ -30,12 +30,13 @@ class LibraryCopy extends Model
 
     public function issues(): HasMany
     {
-        return $this->hasMany(LibraryIssue::class);
+        // library_issues uses copy_id (not the Eloquent-default library_copy_id).
+        return $this->hasMany(LibraryIssue::class, 'copy_id');
     }
 
     public function activeIssue()
     {
-        return $this->hasOne(LibraryIssue::class)->where('status', 'active');
+        return $this->hasOne(LibraryIssue::class, 'copy_id')->where('status', 'active');
     }
 
     public const STATUSES = ['available', 'issued', 'lost', 'damaged'];

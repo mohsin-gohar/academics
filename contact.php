@@ -300,7 +300,7 @@ $error = isset($_GET['contact_error']) ? (string)$_GET['contact_error'] : '';
             <span class="fw-bold" style="font-weight: 800; font-size: 1.5rem; letter-spacing: -0.04em;">Academics</span>
         </a>
 
-        <div class="d-flex gap-3">
+        <div class="d-flex gap-3 flex-wrap justify-content-end">
             <a class="nav-link" href="index.php">Home</a>
             <a class="nav-link active" href="contact.php">Contact</a>
             <a class="nav-link" href="public/index.php">Schools</a>
@@ -353,19 +353,19 @@ $error = isset($_GET['contact_error']) ? (string)$_GET['contact_error'] : '';
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Your name <span class="text-danger">*</span></label>
-                                <input type="text" name="name" class="form-control" required maxlength="100" placeholder="Your name">
+                                <input type="text" name="name" class="form-control" required maxlength="100" placeholder="Your name" aria-label="Your name">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Email <span class="text-danger">*</span></label>
-                                <input type="email" name="email" class="form-control" required maxlength="150" placeholder="you@example.com">
+                                <input type="email" name="email" class="form-control" required maxlength="150" placeholder="you@example.com" aria-label="Email address">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Subject</label>
-                                <input type="text" name="subject" class="form-control" maxlength="150" placeholder="How can we help?">
+                                <input type="text" name="subject" class="form-control" maxlength="150" placeholder="How can we help?" aria-label="Subject">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Message <span class="text-danger">*</span></label>
-                                <textarea name="message" class="form-control" rows="6" required minlength="10" maxlength="5000" placeholder="Tell us a little about your school..."></textarea>
+                                <textarea name="message" class="form-control" rows="6" required minlength="10" maxlength="5000" placeholder="Tell us a little about your school..." aria-label="Message"></textarea>
                             </div>
                             <div class="col-12 d-grid">
                                 <button type="submit" class="btn btn-primary btn-lg rounded-pill"><i class="fas fa-paper-plane me-2"></i>Send message</button>

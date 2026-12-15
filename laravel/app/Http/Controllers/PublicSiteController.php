@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -121,6 +122,21 @@ class PublicSiteController extends Controller
 
     public function submitContact(Request $request): RedirectResponse
     {
+        // Honeypot: real users never fill the hidden field. Pretend success so
+        // bots cannot tell they were rejected, and store nothing.
+        if ($request->filled('website')) {
+            return back()->with('success', 'Thank you! Your message has been received and our team will respond shortly.');
+        }
+
+        // Unauthenticated write endpoint: throttle per client address.
+        $throttleKey = 'public-contact:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            return back()
+                ->withErrors(['message' => 'Too many messages sent. Please try again later.'])
+                ->withInput();
+        }
+        RateLimiter::hit($throttleKey, 600);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150'],

@@ -1,8 +1,28 @@
 # Project Completion Checkpoint
 
-**Branch:** `repair/wave-1` @ 3e17448 (all waves + Phase 12 committed)
-**Phase:** 15 — Final production-readiness verification complete
+**Branch:** `repair/deep-audit-phase-1` @ 69389c6 (+ Phase 1 repair commit)
+**Phase:** Deep-audit repair Phase 1 complete (2026-12-15)
 **Last updated:** 2026-12-15
+
+## Deep-audit Phase 1 repairs (2026-12-15)
+
+Implemented from `docs/deep-audit/` (details in `docs/repair/DEEP_AUDIT_REPAIR_PHASE_1.md`):
+
+- Deployment separation: root FTP workflow now excludes `laravel/`, `scripts/` and `docs/`;
+  `scripts/deploy_manifest.php` verifies both manifests; a separate Laravel package
+  workflow (`laravel-package.yml`, artifact only) was added.
+- Auto-login: token consumption is atomic and pins the authoritative `session_version`;
+  `session_version_matches()` is now the single comparison used by `enforceSession()`.
+- SEO/GEO: `.htaccess` allows `llms.txt` and `index.md` while still denying private files;
+  `scripts/configure_public_domain.php` renders the owner-provided domain and the deploy
+  refuses to ship `{APP_DOMAIN}` placeholders.
+- Backup/restore: corrected commands, added `scripts/database_backup.php`; restoration into
+  disposable databases verified (56 and 64 tables).
+- Laravel: transactional registration, contact-form throttling + honeypot, CSP
+  (report-only by default), committed `package-lock.json`, verified `npm ci` + Vite build.
+- Documentation counts corrected: 30 Laravel migrations / 64 tables; 56 root tables.
+
+## Earlier completion (Waves 1-5 + Phases 1-15)
 
 ## Completed (all committed)
 
@@ -76,28 +96,34 @@
 | `index.md` | New — AI-readable documentation |
 | `docs/production/*.md` | 8 new production documentation files |
 
-## Test Status (ACTUALLY EXECUTED on isolated MySQL 3307)
+## Test Status (ACTUALLY EXECUTED on isolated MySQL 3307, re-run 2026-12-15 after Phase 1)
 
 | Suite | DB | Result |
 |-------|----|--------|
-| Root PHP `tests/run_tests.php` | `edusphere_standalone` (MySQL) | **264/264 PASSED** |
-| Root concurrency `tests/concurrency_payment_test.php` | `edusphere_standalone` | **4/4 PASSED** |
-| Root security `tests/security_invite_regression.php` | `edusphere_standalone` | **55/55 PASSED** |
-| Laravel `php vendor/bin/phpunit` | SQLite `:memory:` | **155/155 PASSED, 591 assertions** |
-| Laravel migrations `php artisan migrate` | `edusphere_erp` (MySQL) | **27/27 applied** |
+| Root PHP `tests/run_tests.php` | `edusphere_test` (MySQL) | **300/300 PASSED** |
+| Root concurrency `tests/concurrency_payment_test.php` | `edusphere_test` | **4/4 PASSED** |
+| Root security `tests/security_invite_regression.php` | `edusphere_test` | **55/55 PASSED** |
+| Laravel `php vendor/bin/phpunit` | SQLite `:memory:` | **167/167 PASSED, 630 assertions** |
+| Laravel migrations `php artisan migrate` | fresh MySQL database | **30/30 applied (64 tables)** |
 
 ## Database Setup (isolated, port 3307)
 
-- `edusphere_standalone` — root PHP app, 18 migrations applied, tables verified
-- `edusphere_erp` — Laravel ERP, 27 migrations applied, tables verified
-- XAMPP MySQL data dir (F:\Xampp\mysql\data) is CORRUPTED — never touched. Isolated instance at `C:\Users\mohsi\AppData\Local\Temp\kilo\mysql-test` on port 3307.
+- `edusphere_standalone` — root PHP app, 18 migrations applied, **56 tables** verified
+- `edusphere_erp` — Laravel ERP, **30 migrations applied, 64 tables** verified
+- Restoration tests: both databases dumped and restored into disposable `*_restore_test`
+  databases successfully (56 and 64 tables).
+- XAMPP MySQL data dir (F:\Xampp\mysql\data) is never touched; the isolated instance runs
+  at `C:\Users\mohsi\AppData\Local\Temp\kilo\mysql-test` on port 3307.
 
 ## Outstanding (Owner Decisions Only)
 
 1. **Deploy host**: Hostinger vs current InfinityFree FTP target
-2. **Credential rotation**: Seeded lab credentials previously exposed in webroot — treat as compromised, rotate at production setup
-3. **Push/deploy approval**: Commits on `repair/wave-1` branch, unpushed
-4. **Fee-structure module**: Confirm ad-hoc invoicing is acceptable or schedule module build
+2. **Production domain**: set `APP_DOMAIN` (GitHub variable + both `.env` files); deployment is blocked until it is provided
+3. **Credential rotation**: seeded lab credentials previously exposed in webroot — treat as compromised, rotate at production setup
+4. **Push/deploy approval**: commits on `repair/deep-audit-phase-1`, unpushed
+5. **Fee-structure module**: confirm ad-hoc invoicing is acceptable or schedule module build
+6. **Laravel module scope**: exams, results, timetable, subjects, fee structures, reports, settings, subscriptions need approved specs (`docs/repair/OWNER_DECISIONS_REQUIRED.md`)
+7. **Cloudflare activation** and **Vercel Analytics** consent policy
 
 ## Deferred (Not Defects)
 
@@ -111,9 +137,9 @@
 
 ## Next Exact Tasks
 
-1. Owner reviews `docs/final/FINAL_PROJECT_COMPLETION_REPORT.md` and `docs/production/PRODUCTION_READINESS.md`
-2. Owner approves push/deploy
-3. On approval: push `repair/wave-1`, then deploy per HOSTINGER_DEPLOYMENT.md
+1. Owner reviews `docs/repair/DEEP_AUDIT_REPAIR_PHASE_1.md`, `OWNER_DECISIONS_REQUIRED.md` and `DEPLOYMENT_SEPARATION_VERIFICATION.md`
+2. Owner approves push/deploy and provides `APP_DOMAIN`
+3. On approval: push `repair/deep-audit-phase-1`, then deploy per `docs/production/HOSTINGER_DEPLOYMENT.md`
 4. Stop + delete the disposable MariaDB once no further root test runs are needed
 
 ## Blockers

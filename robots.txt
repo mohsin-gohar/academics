@@ -32,4 +32,5 @@ Allow: /index.php
 Allow: /public/
 Allow: /public_events.php
 Allow: /contact.php
+# Rendered to an absolute URL at deployment from APP_DOMAIN.
 Sitemap: /sitemap.xml

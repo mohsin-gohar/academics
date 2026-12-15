@@ -29,6 +29,7 @@ require_once __DIR__ . '/HardeningTest.php';
 require_once __DIR__ . '/PushSecurityTest.php';
 require_once __DIR__ . '/EmailVerificationTest.php';
 require_once __DIR__ . '/EnterpriseRolesTest.php';
+require_once __DIR__ . '/DeepAuditRepairTest.php';
 
 // Expanded modular suites
 require_once __DIR__ . '/test_auth.php';
@@ -65,6 +66,7 @@ $suites = [
     'Enterprise roles, permissions & module schema' => new EnterpriseRolesTest($pdo),
     'Push subscription SSRF guards' => new PushSecurityTest($pdo),
     'Email verification & registration hardening' => new EmailVerificationTest($pdo),
+    'Deep-audit Phase 1 repairs (auto-login, SEO, deployment)' => new DeepAuditRepairTest($pdo),
 ];
 
 $totalTests = 0;

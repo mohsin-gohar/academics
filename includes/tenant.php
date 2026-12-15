@@ -227,30 +227,123 @@ function create_auto_login_token(PDO $pdo, int $userId, int $ttl = 604800): ?str
 }
 
 /**
- * Validate + consume an auto-login token.
+ * Is auto-login permitted for this role at this school?
+ *
+ * `school_settings.allow_parent_auto_login` is an explicit school-admin
+ * decision; when it is set to 0 a parent token must not create a session.
+ * Other roles are not affected by that setting.
+ */
+function auto_login_allowed_for_role(PDO $pdo, ?int $schoolId, string $role): bool
+{
+    if ($role !== 'parent' || $schoolId === null) {
+        return true;
+    }
+    try {
+        $st = $pdo->prepare("SELECT allow_parent_auto_login FROM school_settings WHERE school_id = ? LIMIT 1");
+        $st->execute([$schoolId]);
+        $allowed = $st->fetchColumn();
+        return $allowed === false || (int)$allowed === 1;
+    } catch (Throwable $e) {
+        // Fail closed for the optional feature when the setting cannot be read.
+        error_log('auto-login setting lookup failed: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Validate + consume an auto-login token atomically.
+ *
+ * Returns the joined cache/user row, including the user's CURRENT
+ * `session_version`, so the caller can never pin a stale version into the
+ * new session. The token is invalidated in the same transaction.
  */
 function consume_auto_login_token(PDO $pdo, string $token): ?array
 {
     if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
     $hash = hash('sha256', $token);
-    $st = $pdo->prepare("SELECT c.*, u.full_name, u.is_active, u.password
-                         FROM user_redis_cache c
-                         JOIN users u ON u.id = c.user_id
-                         WHERE c.token_hash = ? AND c.token_expires_at > NOW() LIMIT 1");
-    $st->execute([$hash]);
-    $row = $st->fetch();
-    if (!$row || !$row['is_active']) return null;
+    $hasVersion = dbTableHasColumn($pdo, 'users', 'session_version');
 
-    // Single use
-    $pdo->prepare("UPDATE user_redis_cache SET token_hash = NULL, token_expires_at = NULL WHERE id = ?")
-        ->execute([$row['id']]);
+    $ownsTransaction = !$pdo->inTransaction();
+    try {
+        if ($ownsTransaction) $pdo->beginTransaction();
 
-    if (!empty($row['school_id'])) {
-        $chk = $pdo->prepare("SELECT is_active FROM schools WHERE id = ?");
-        $chk->execute([$row['school_id']]);
-        if ((int)$chk->fetchColumn() !== 1) return null;
+        $columns = 'c.*, u.full_name, u.is_active, u.must_change_password, u.school_id, u.role, u.email';
+        if ($hasVersion) {
+            $columns .= ', u.session_version';
+        }
+        $st = $pdo->prepare("SELECT {$columns}
+                             FROM user_redis_cache c
+                             JOIN users u ON u.id = c.user_id
+                             WHERE c.token_hash = ? AND c.token_expires_at > NOW()
+                             LIMIT 1 FOR UPDATE");
+        $st->execute([$hash]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row || (int)$row['is_active'] !== 1) {
+            if ($ownsTransaction) $pdo->rollBack();
+            return null;
+        }
+
+        $schoolId = $row['school_id'] !== null ? (int)$row['school_id'] : null;
+        if ($schoolId !== null) {
+            $school = school_by_id($pdo, $schoolId);
+            $accessible = $school !== null && (function_exists('saas_school_is_accessible')
+                ? saas_school_is_accessible($school)
+                : ((int)($school['is_active'] ?? 1) === 1
+                    && !in_array(strtolower((string)($school['status'] ?? 'active')), ['suspended', 'disabled', 'expired', 'cancelled', 'past_due'], true)));
+            if (!$accessible || !auto_login_allowed_for_role($pdo, $schoolId, (string)$row['role'])) {
+                if ($ownsTransaction) $pdo->rollBack();
+                return null;
+            }
+        }
+
+        // Single use: invalidate before the caller can act on the row.
+        $pdo->prepare("UPDATE user_redis_cache SET token_hash = NULL, token_expires_at = NULL WHERE id = ?")
+            ->execute([(int)$row['id']]);
+
+        if ($ownsTransaction) $pdo->commit();
+        return $row;
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('auto-login token consumption failed: ' . $e->getMessage());
+        return null;
     }
-    return $row;
+}
+
+/**
+ * Turn a consumed auto-login row into an authenticated session.
+ *
+ * The session version always comes from the authoritative user row returned
+ * by consume_auto_login_token(), never from the client. Session fixation
+ * protection is preserved by regenerating the id first.
+ */
+function establish_auto_login_session(array $row): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        startSecureSession();
+    }
+    // CLI test runners may have produced output already; regeneration is only
+    // meaningful (and possible) before headers are sent.
+    if (!headers_sent()) {
+        session_regenerate_id(true);
+    }
+
+    $_SESSION['user_id']    = (int)$row['user_id'];
+    $_SESSION['user_name']  = (string)$row['full_name'];
+    $_SESSION['user_email'] = (string)$row['email'];
+    $_SESSION['user_role']  = (string)$row['role'];
+    $_SESSION['logged_in']  = true;
+    $_SESSION['last_activity'] = time();
+    $_SESSION['remember_me'] = true;
+    $_SESSION['must_change_password'] = ((int)($row['must_change_password'] ?? 0) === 1);
+    $_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
+    $_SESSION['auto_login_attempts'] = 0;
+
+    if ($row['school_id'] !== null) {
+        $_SESSION['school_id'] = (int)$row['school_id'];
+    } else {
+        unset($_SESSION['school_id']);
+    }
 }
 
 /* -------------------------------------------------------------------------

@@ -1517,6 +1517,21 @@ function accountProvisionedMessage(string $email, bool $setupEmailSent): string
 
 // Enforce session validation on every request (C4: live session invalidation)
 /**
+ * Compare a session's stored version with the authoritative user row.
+ *
+ * Installations that predate the `session_version` column keep working
+ * (no column => no version check). A session that never stored a version is
+ * rejected once the column exists, so a password reset always wins.
+ */
+function session_version_matches(array $user, $sessionVersion): bool
+{
+    if (!array_key_exists('session_version', $user)) {
+        return true;
+    }
+    return $sessionVersion !== null && (int)$user['session_version'] === (int)$sessionVersion;
+}
+
+/**
  * Re-validate the authenticated session against the database on every request.
  *
  * Unlike a pure structural check, this re-reads:
@@ -1613,11 +1628,8 @@ function enforceSession(?PDO $pdo = null): void
         $fail('role_changed', $isAjax);
     }
 
-    if (array_key_exists('session_version', $user)) {
-        $liveVersion = (int)$user['session_version'];
-        if (!isset($_SESSION['session_version']) || (int)$_SESSION['session_version'] !== $liveVersion) {
-            $fail('session_revoked', $isAjax);
-        }
+    if (!session_version_matches($user, $_SESSION['session_version'] ?? null)) {
+        $fail('session_revoked', $isAjax);
     }
 
     // School-scoped roles must have a live, non-suspended, non-expired school.

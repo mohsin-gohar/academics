@@ -1,5 +1,6 @@
 # Academics — School Management Platform
 # llms.txt — AI-readable public information
+# {APP_DOMAIN} is rendered at deployment by scripts/configure_public_domain.php.
 
 ## Organization
 - Name: Academics

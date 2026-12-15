@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- {APP_DOMAIN} is rendered at deployment by scripts/configure_public_domain.php.
+     The deploy workflow refuses to publish this file while the placeholder remains. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
         <loc>https://{APP_DOMAIN}/</loc>

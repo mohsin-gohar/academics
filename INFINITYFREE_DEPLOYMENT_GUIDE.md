@@ -43,7 +43,7 @@ MAIL_FROM_NAME="Academics"
 
 ## 3. Database migrations چلائیں
 
-موجودہ schema version کے لیے migrations `database/migrations/` میں ترتیب وار `0001` سے `0014` تک ہیں۔
+موجودہ schema version کے لیے migrations `database/migrations/` میں ترتیب وار `0001` سے `0017` تک ہیں (18 SQL files؛ دو `0008_*` files ہیں، runner filename order استعمال کرتا ہے)۔
 
 **اگر hosting پر PHP CLI/Terminal دستیاب ہے:**
 
@@ -67,7 +67,7 @@ php database/create_super_admin.php
 **اگر hosting پر CLI دستیاب نہیں اور صرف phpMyAdmin ہے:**
 
 1. Database select کریں۔
-2. `database/migrations/` کی SQL files کو filename order میں ایک ایک کر کے import کریں: `0001`, `0002` ... `0014`۔
+2. `database/migrations/` کی SQL files کو filename order میں ایک ایک کر کے import کریں: `0001`, `0002` ... `0017`۔
 3. کسی migration میں error آئے تو آگے والی files import نہ کریں؛ پہلے error resolve کریں۔
 4. Manual import کے بعد CLI migration runner خود سے نہ چلائیں جب تک `schema_migrations` میں applied versions/checksums درست طور پر record نہ کر دیے جائیں؛ ورنہ runner پرانی migrations دوبارہ چلانے کی کوشش کر سکتا ہے۔
 
@@ -81,6 +81,8 @@ GitHub Actions workflow:
 - FTP deployment صرف `main` branch پر push ہونے کے بعد چلتا ہے؛ repair branch یا pull request خود production deploy نہیں کرتی۔
 - FTP deployment SQL migrations خود execute نہیں کرتا۔ یہ صرف versioned migration files کو server پر رکھتا ہے؛ database changes اوپر والے مرحلے کے مطابق CLI یا phpMyAdmin سے الگ apply کرنا ضروری ہے۔
 - Legacy `database.sql`, `database/schema.sql` اور demo `database/seed.sql` deployment سے exclude ہیں؛ انہیں production پر upload/import نہ کریں۔
+- **Root deployment میں `laravel/` کبھی شامل نہ کریں.** یہ دو الگ applications ہیں۔ Laravel ERP اپنے document root `laravel/public` سے الگ deploy ہوتا ہے (separate artifact workflow: `.github/workflows/laravel-package.yml`)۔ Deploy سے پہلے `php scripts/deploy_manifest.php root --verify` چلائیں؛ کوئی بھی Laravel یا private file ملنے پر یہ fail ہو جاتا ہے۔
+- **Domain configuration:** `APP_DOMAIN` (GitHub repository variable اور `.env`) set کریں۔ Deployment `php scripts/configure_public_domain.php` سے sitemap/robots/llms.txt render کرتا ہے اور unresolved `{APP_DOMAIN}` placeholder کے ساتھ deploy refuse کرتا ہے۔
 
 GitHub repository میں یہ Actions secrets configure کریں:
 

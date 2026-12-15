@@ -35,7 +35,7 @@ $contactError = $_GET['contact_error'] ?? '';
     <!-- SECTION 1: HERO SECTION (Pixel-Matched to Image 2) -->
     <section class="learnify-hero-section">
         <div class="container py-lg-5">
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center g-3 g-lg-5">
                 <!-- Left Title & Lead -->
                 <div class="col-lg-6">
                     <h1 class="learnify-hero-title mb-4" style="font-family: 'Plus Jakarta Sans', sans-serif;">
@@ -147,7 +147,7 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 1: View Student Screen (Image 2) -->
-            <div class="row align-items-center g-5 mb-5 pb-lg-4">
+            <div class="row align-items-center g-3 g-lg-5 mb-5 pb-lg-4">
                 <div class="col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80" 
@@ -167,7 +167,7 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 2: Assignment & Quiz (Matching Image 2 Top Right) -->
-            <div class="row align-items-center g-5 mb-5 pb-lg-4 flex-lg-row-reverse">
+            <div class="row align-items-center g-3 g-lg-5 mb-5 pb-lg-4 flex-lg-row-reverse">
                 <div class="col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80" 
@@ -187,7 +187,7 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 3: Automatically Grading (Matching Image 2) -->
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center g-3 g-lg-5">
                 <div class="col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80" 
@@ -385,19 +385,19 @@ $contactError = $_GET['contact_error'] ?? '';
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Your name</label>
-                                    <input type="text" name="name" class="form-control" required maxlength="100" placeholder="Your name">
+                                    <input type="text" name="name" class="form-control" required maxlength="100" placeholder="Your name" aria-label="Your name">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Email</label>
-                                    <input type="email" name="email" class="form-control" required maxlength="150" placeholder="you@example.com">
+                                    <input type="email" name="email" class="form-control" required maxlength="150" placeholder="you@example.com" aria-label="Email address">
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label">Subject</label>
-                                    <input type="text" name="subject" class="form-control" maxlength="150" placeholder="How can we help?">
+                                    <input type="text" name="subject" class="form-control" maxlength="150" placeholder="How can we help?" aria-label="Subject">
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label">Message</label>
-                                    <textarea name="message" class="form-control" rows="4" required minlength="10" maxlength="5000" placeholder="Tell us a little about your school..."></textarea>
+                                    <textarea name="message" class="form-control" rows="4" required minlength="10" maxlength="5000" placeholder="Tell us a little about your school..." aria-label="Message"></textarea>
                                 </div>
                                 <div class="col-12 d-grid">
                                     <button type="submit" class="btn btn-primary btn-lg rounded-pill"><i class="fas fa-paper-plane me-2"></i>Send message</button>

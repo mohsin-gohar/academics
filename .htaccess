@@ -25,7 +25,7 @@ AddDefaultCharset UTF-8
 # *.txt is blocked with an explicit robots.txt exception (Wave 1 repair:
 # test/debug outputs such as full_test_output.txt previously disclosed
 # seeded lab credentials).
-<FilesMatch "^(\.env.*|\.git.*|\.htaccess|.*\.sql|.*\.log|composer\.(json|lock)|package(-lock)?\.json|README\.md|.*\.md|(?!robots\.txt$).*\.txt)$">
+<FilesMatch "^(\.env.*|\.git.*|\.htaccess|.*\.sql|.*\.log|composer\.(json|lock)|package(-lock)?\.json|README\.md|(?!index\.md$).*\.md|(?!robots\.txt$|llms\.txt$).*\.txt)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -41,13 +41,13 @@ AddDefaultCharset UTF-8
 # laravel/public remains deployable.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(storage|tests|database|config|includes|scratch)/ - [F,L]
+    RewriteRule ^(storage|tests|database|config|includes|scratch|scripts)/ - [F,L]
     RewriteRule ^laravel/(app|bootstrap/cache|config|database|node_modules|resources|routes|storage|tests|vendor)/ - [F,L]
 </IfModule>
 
 # Fallback for hosts without mod_rewrite: deny these directories outright.
 <IfModule !mod_rewrite.c>
-    RedirectMatch 403 ^/(storage|tests|database|config|includes|scratch)/
+    RedirectMatch 403 ^/(storage|tests|database|config|includes|scratch|scripts)/
     RedirectMatch 403 ^/laravel/(app|bootstrap/cache|config|database|node_modules|resources|routes|storage|tests|vendor)/
 </IfModule>
 

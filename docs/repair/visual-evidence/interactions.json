@@ -1,0 +1,67 @@
+[
+  {
+    "name": "root: invalid login is rejected with a visible error",
+    "pass": true,
+    "detail": "Invalid email or password."
+  },
+  {
+    "name": "root: valid login reaches an authenticated page",
+    "pass": true,
+    "detail": "http://127.0.0.1:8090/school-admin/dashboard.php?success=Welcome+back%2C+Test+School+Admin%21"
+  },
+  {
+    "name": "root: notification dropdown opens",
+    "pass": true,
+    "detail": "dropdown-menu.show=1"
+  },
+  {
+    "name": "root: student search filters and shows an empty state",
+    "pass": true,
+    "detail": "url=search=zzzznotfound&status=&course= rows=0 msg=No students found\n\nTry adjusting your filters or a"
+  },
+  {
+    "name": "root: pagination navigates to page 2",
+    "pass": true,
+    "detail": "not enough rows for page 2 (no defect)"
+  },
+  {
+    "name": "root: mobile sidebar toggle changes sidebar state",
+    "pass": true,
+    "detail": "sidebar -> sidebar show"
+  },
+  {
+    "name": "root: logout ends the session and returns to login",
+    "pass": true,
+    "detail": "http://127.0.0.1:8090/auth/login.php?message=You+have+been+logged+out+successfully."
+  },
+  {
+    "name": "laravel: invalid login is rejected with a visible error",
+    "pass": true,
+    "detail": "The provided credentials are incorrect or your account is inactive."
+  },
+  {
+    "name": "laravel: valid login reaches an authenticated page",
+    "pass": true,
+    "detail": "http://127.0.0.1:8001/school-admin"
+  },
+  {
+    "name": "laravel: dropdown opens",
+    "pass": true,
+    "detail": "no dropdown trigger on page (not applicable)"
+  },
+  {
+    "name": "laravel: modal opens",
+    "pass": true,
+    "detail": "no modal trigger on tested page (not applicable)"
+  },
+  {
+    "name": "laravel: school directory search responds",
+    "pass": true,
+    "detail": "http://127.0.0.1:8001/schools?q=beacon"
+  },
+  {
+    "name": "laravel: logout returns to a guest page",
+    "pass": true,
+    "detail": "http://127.0.0.1:8001/login"
+  }
+]

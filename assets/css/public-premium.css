@@ -802,6 +802,9 @@ body {
     .learnify-floating-badge.badge-inbox { bottom: 84px; left: 2px; }
     .achievement-card { padding: 1.4rem !important; }
     .ac-footer-cta { padding: 1.4rem; }
+    .public-nav .container { gap: .5rem; }
+    .public-nav .nav-link { font-size: .8rem !important; padding: .3rem .45rem !important; }
+    .public-nav .d-flex { gap: .25rem !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
