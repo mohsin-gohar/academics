@@ -32,10 +32,12 @@ $is_auth = (strpos($current_script, '/auth/') !== false) || in_array($current_pa
 $is_public_home = ($base === './' || $base === '') && ($current_page === 'index.php');
 $is_public_contact = ($base === './' || $base === '') && ($current_page === 'contact.php');
 $is_public_events = ($current_page === 'public_events.php');
+$is_public_school_dir = strpos($current_script, '/public/index.php') !== false;
+$is_public_school_page = strpos($current_script, '/public/school.php') !== false;
 $is_error_page = (strpos($current_script, '/errors/') !== false) || in_array($current_page, ['403.php', '404.php', '500.php']);
 
-$is_public = $is_public_home || $is_public_contact || $is_public_events || $is_error_page;
-$is_analytics_page = $is_public_home || $is_public_contact || $is_public_events;
+$is_public = $is_public_home || $is_public_contact || $is_public_events || $is_public_school_dir || $is_public_school_page || $is_error_page;
+$is_analytics_page = $is_public_home || $is_public_contact || $is_public_events || $is_public_school_dir || $is_public_school_page;
 
 // Redirect to login if not authenticated on internal pages
 if (!$is_auth && !$is_public) {

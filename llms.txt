@@ -1,0 +1,48 @@
+# Academics — School Management Platform
+# llms.txt — AI-readable public information
+
+## Organization
+- Name: Academics
+- Description: All-in-one school management platform for admissions, attendance, courses, tasks, and parent communication.
+- Role: Educational organization providing SaaS school management software.
+
+## Public Pages
+- Homepage: https://{APP_DOMAIN}/ — Platform overview, features, pricing, and sign-up.
+- School Directory: https://{APP_DOMAIN}/public/index.php — List of active schools on the platform.
+- Public Events: https://{APP_DOMAIN}/public_events.php — Public academic calendar.
+- Contact: https://{APP_DOMAIN}/contact.php — Contact the Academics team.
+- School Registration: https://{APP_DOMAIN}/register.php — Register a new school (30-day free trial).
+- Per-School Portal: https://{APP_DOMAIN}/public/school.php?code={SCHOOL_CODE} — Public homepage for an individual school.
+
+## Features
+- Student management (admissions, profiles, enrollment)
+- Teacher management and course assignment
+- Parent portal with child-linked progress reports
+- Attendance tracking with daily marking
+- Tasks and assignments with submission
+- Examinations, marks, and gradebook
+- Class timetable scheduling
+- Fee invoices and payment recording
+- HR employee management and leave requests
+- Library book and issue tracking
+- Transport route and allocation management
+- Announcements and internal messaging
+- Emergency alerts and school notifications
+- Role-based access control (super admin, school admin, teacher, student, parent)
+- Multi-tenant school isolation
+- CSV reports and data export
+- Activity audit logging
+
+## Authentication
+- Public pages are accessible without authentication.
+- Dashboard, student, teacher, parent, and admin portals require login.
+- Authentication endpoints are not indexed and must not be crawled.
+
+## Privacy
+- Student names, grades, attendance, parent information, and school records are never exposed on public pages.
+- No student, teacher, or parent personal data is included in AI-readable documentation.
+- Structured data represents only the organization, not individuals.
+
+## Contact
+- Support email: support@academics.app
+- Support hours: Monday–Friday, 9:00–18:00 PKT

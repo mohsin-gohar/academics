@@ -67,6 +67,15 @@ $activeAlert = getActiveEmergencyAlert($pdo, (int)$school['id']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <?php renderVercelAnalytics(); ?>
+    <link rel="canonical" href="https://{APP_DOMAIN}/public/school.php?code=<?php echo urlencode((string)($school['school_code'] ?? '')); ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Academics">
+    <meta property="og:title" content="<?php echo e($school['school_name']); ?> — Official Website">
+    <meta property="og:description" content="<?php echo e($school['public_page_description'] ?: $school['school_name'] . ' official public portal'); ?>">
+    <meta property="og:url" content="https://{APP_DOMAIN}/public/school.php?code=<?php echo urlencode((string)($school['school_code'] ?? '')); ?>">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="<?php echo e($school['school_name']); ?> — Official Website">
+    <meta name="twitter:description" content="<?php echo e($school['public_page_description'] ?: $school['school_name'] . ' official public portal'); ?>">
     <link rel="icon" type="image/svg+xml" href="../assets/img/academics-mark.svg">
     <title><?php echo e($school['school_name']); ?> — Official Website</title>
     <meta name="description" content="<?php echo e($school['public_page_description'] ?: $school['school_name'] . ' official public portal'); ?>">

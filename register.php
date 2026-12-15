@@ -90,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $page_title = 'Register Your School';
+$page_description = 'Register a new school on Academics. Start with a 1-month free trial — full access to all modules, no credit card required.';
 require_once __DIR__ . '/includes/header.php';
 
 $domainLabel = (defined('APP_DOMAIN') && APP_DOMAIN !== '') ? APP_DOMAIN : 'your-domain.com';

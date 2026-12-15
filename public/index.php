@@ -31,6 +31,16 @@ $schools = $stmt->fetchAll();
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Directory of active schools on the Academics platform. Find and explore schools using the school management system.">
+<link rel="canonical" href="https://{APP_DOMAIN}/public/index.php">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Academics">
+<meta property="og:title" content="Schools Directory — Academics">
+<meta property="og:description" content="Directory of active schools on the Academics platform.">
+<meta property="og:url" content="https://{APP_DOMAIN}/public/index.php">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Schools Directory — Academics">
+<meta name="twitter:description" content="Directory of active schools on the Academics platform.">
 <title>Schools Directory — Academics</title>
 <link rel="icon" type="image/svg+xml" href="../assets/img/academics-mark.svg">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">

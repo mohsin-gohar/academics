@@ -20,6 +20,7 @@ if ($subdomainSchool) {
 }
 
 $page_title = 'Run your school with clarity';
+$page_description = 'All-in-one school management platform for admissions, attendance, courses, tasks and parent communication. Secure, role-based school isolation with a parent portal.';
 require_once 'includes/header.php';
 
 $contactSuccess = $_GET['contact_success'] ?? '';
