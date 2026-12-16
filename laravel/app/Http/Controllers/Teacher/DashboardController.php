@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\Attendance;
 use App\Models\Course;
+use App\Services\MalwareScan\Scanner;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -179,6 +183,9 @@ class DashboardController extends Controller
 
         $filePath = null;
         if ($request->hasFile('submission_file')) {
+            // Malware gate: runs before the file is accepted into storage.
+            $this->scanUpload($request->file('submission_file'));
+
             // Private disk: files are never publicly served.
             $filePath = $request->file('submission_file')->store('assignment-submissions', 'local');
         }
@@ -204,6 +211,54 @@ class DashboardController extends Controller
         }
 
         return back()->with('success', 'Assignment submission recorded successfully.');
+    }
+
+    /**
+     * Scan an uploaded file for malware before it is accepted.
+     *
+     * An infected file is rejected outright. When no scanning engine is
+     * reachable, behaviour depends on configuration: with
+     * security.malware_scan.required set the upload fails safe (rejected);
+     * otherwise it is accepted but logged as NOT scanned. A file is never
+     * treated as scanned unless a scanner actually executed.
+     */
+    private function scanUpload(UploadedFile $file): void
+    {
+        $result = app(Scanner::class)->scan($file->getRealPath());
+
+        if ($result->scanned && $result->isClean()) {
+            return;
+        }
+
+        if ($result->scanned) {
+            Log::warning('Malware detected in upload; file rejected.', [
+                'signature' => $result->signature,
+                'original_name' => $file->getClientOriginalName(),
+                'user_id' => Auth::id(),
+            ]);
+
+            throw ValidationException::withMessages([
+                'submission_file' => 'The uploaded file was rejected: malware was detected.',
+            ]);
+        }
+
+        // No verdict: the scanner could not run. Fail safe when scanning is
+        // mandatory, otherwise accept but record that the file is unscanned.
+        if ((bool) config('security.malware_scan.required', false)) {
+            Log::error('Upload rejected: malware scanning is required but no scanner is available.', [
+                'original_name' => $file->getClientOriginalName(),
+                'user_id' => Auth::id(),
+            ]);
+
+            throw ValidationException::withMessages([
+                'submission_file' => 'The file could not be scanned for malware, so the upload was rejected. Please try again later.',
+            ]);
+        }
+
+        Log::warning('Upload accepted WITHOUT malware scan: no scanner is available.', [
+            'original_name' => $file->getClientOriginalName(),
+            'user_id' => Auth::id(),
+        ]);
     }
 
     /**

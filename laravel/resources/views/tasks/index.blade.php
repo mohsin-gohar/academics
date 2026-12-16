@@ -115,7 +115,7 @@
                             <td>
                                 @if ($task->status !== 'Completed' && ((int) $task->user_id === (int) auth()->id() || in_array(auth()->user()->role, ['super_admin', 'school_admin', 'admin'])))
                                 <form method="POST" action="{{ route('tasks.complete', $task->id) }}" class="inline"
-                                      onsubmit="return confirm('Mark this task as completed?');">
+                                      data-confirm="Mark this task as completed?">
                                     @csrf
                                     <button class="btn btn-sm btn-outline-success">Complete</button>
                                 </form>

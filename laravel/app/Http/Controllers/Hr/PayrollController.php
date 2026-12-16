@@ -129,41 +129,56 @@ class PayrollController extends Controller
             return back()->withErrors(['start_date' => 'A payroll period already exists for those dates.']);
         }
 
-        $generated = DB::transaction(function () use ($validated, $schoolId, $user) {
-            $period = PayrollPeriod::create([
-                'school_id' => $schoolId,
-                'period_label' => $validated['period_label'],
-                'start_date' => $validated['start_date'],
-                'end_date' => $validated['end_date'],
-                'status' => 'open',
-                'created_by' => $user->id,
-            ]);
-
-            $structures = SalaryStructure::where('school_id', $schoolId)
-                ->where('is_active', 1)
-                ->get();
-
-            foreach ($structures as $structure) {
-                $gross = (float) $structure->basic_salary
-                    + (float) $structure->housing_allowance
-                    + (float) $structure->transport_allowance
-                    + (float) $structure->other_allowance;
-                $tax = round($gross * ((float) $structure->tax_rate / 100), 2);
-
-                PayrollItem::create([
+        // The (school_id, start_date, end_date) unique key is the real guard
+        // against concurrent generates; the pre-check above is only UX. A
+        // losing concurrent request must surface as a validation error, not
+        // an uncaught query exception (HTTP 500).
+        try {
+            $generated = DB::transaction(function () use ($validated, $schoolId, $user) {
+                $period = PayrollPeriod::create([
                     'school_id' => $schoolId,
-                    'period_id' => $period->id,
-                    'user_id' => $structure->user_id,
-                    'gross_salary' => round($gross, 2),
-                    'deductions' => 0,
-                    'tax_amount' => $tax,
-                    'net_salary' => round($gross - $tax, 2),
-                    'status' => 'draft',
+                    'period_label' => $validated['period_label'],
+                    'start_date' => $validated['start_date'],
+                    'end_date' => $validated['end_date'],
+                    'status' => 'open',
+                    'created_by' => $user->id,
                 ]);
+
+                $structures = SalaryStructure::where('school_id', $schoolId)
+                    ->where('is_active', 1)
+                    ->get();
+
+                foreach ($structures as $structure) {
+                    $gross = (float) $structure->basic_salary
+                        + (float) $structure->housing_allowance
+                        + (float) $structure->transport_allowance
+                        + (float) $structure->other_allowance;
+                    $tax = round($gross * ((float) $structure->tax_rate / 100), 2);
+
+                    PayrollItem::create([
+                        'school_id' => $schoolId,
+                        'period_id' => $period->id,
+                        'user_id' => $structure->user_id,
+                        'gross_salary' => round($gross, 2),
+                        'deductions' => 0,
+                        'tax_amount' => $tax,
+                        'net_salary' => round($gross - $tax, 2),
+                        'status' => 'draft',
+                    ]);
+                }
+
+                return $period;
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            $driverCode = $e->errorInfo[1] ?? null;
+
+            // 1062 = MySQL duplicate entry, 19 = SQLite constraint failure.
+            if (in_array($driverCode, [1062, 19], true)) {
+                return back()->withErrors(['start_date' => 'A payroll period already exists for those dates.']);
             }
 
-            return $period;
-        });
+            throw $e;
+        }
 
         $count = $generated->items()->count();
 
@@ -188,13 +203,32 @@ class PayrollController extends Controller
             'payment_reference' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $period = PayrollPeriod::where('school_id', $schoolId)->findOrFail($id);
+        // The status check must run inside the transaction while the period
+        // row is locked, so two concurrent "mark paid" requests cannot both
+        // report success (mirrors FinanceDeskController::storePayment).
+        $outcome = DB::transaction(function () use ($schoolId, $id, $validated) {
+            $period = PayrollPeriod::where('school_id', $schoolId)
+                ->lockForUpdate()
+                ->find($id);
 
-        if ($period->status === 'paid') {
-            return back()->withErrors(['period' => 'This payroll period is already paid.']);
-        }
+            if (! $period) {
+                abort(404);
+            }
 
-        DB::transaction(function () use ($period, $validated) {
+            if ($period->status === 'paid') {
+                return ['error' => 'paid', 'label' => $period->period_label];
+            }
+
+            $itemCount = PayrollItem::where('period_id', $period->id)
+                ->where('school_id', $period->school_id)
+                ->count();
+
+            // An empty period carries no salaries: marking it paid would
+            // create a paid payroll record that pays nobody.
+            if ($itemCount === 0) {
+                return ['error' => 'empty', 'label' => $period->period_label];
+            }
+
             $now = now();
 
             PayrollItem::where('period_id', $period->id)
@@ -207,8 +241,18 @@ class PayrollController extends Controller
                 ]);
 
             $period->update(['status' => 'paid']);
+
+            return ['label' => $period->period_label];
         });
 
-        return back()->with('success', 'Payroll period "' . $period->period_label . '" marked as paid.');
+        if (isset($outcome['error'])) {
+            return back()->withErrors(['period' => match ($outcome['error']) {
+                'paid' => 'This payroll period is already paid.',
+                'empty' => 'This payroll period has no salary items and cannot be marked as paid.',
+                default => 'This payroll period cannot be marked as paid.',
+            }]);
+        }
+
+        return back()->with('success', 'Payroll period "' . $outcome['label'] . '" marked as paid.');
     }
 }

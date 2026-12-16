@@ -43,7 +43,7 @@
         </p>
     </div>
 
-    <script>
+    <script nonce="{{ \App\Support\Csp::nonce() }}">
         document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var input = document.getElementById(btn.getAttribute('data-pw-toggle'));

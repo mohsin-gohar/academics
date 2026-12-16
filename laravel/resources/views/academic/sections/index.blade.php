@@ -63,7 +63,7 @@
                             <td>
                                 <a href="{{ route('academic.sections.edit', $section->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
                                 <form action="{{ route('academic.sections.destroy', $section->id) }}" method="POST" class="d-inline"
-                                      onsubmit="return confirm('Delete this section?');">
+                                      data-confirm="Delete this section?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>

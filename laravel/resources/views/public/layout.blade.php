@@ -185,7 +185,7 @@
         </div>
     </footer>
 
-    <script>
+    <script nonce="{{ \App\Support\Csp::nonce() }}">
         (function () {
             var btn = document.getElementById('acMenuBtn'), menu = document.getElementById('acMobileMenu');
             if (!btn || !menu) return;
@@ -198,6 +198,7 @@
             menu.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<i class="fas fa-bars"></i>'; }); });
         })();
     </script>
+    @include('partials.app-behaviors')
     @stack('scripts')
 </body>
 </html>

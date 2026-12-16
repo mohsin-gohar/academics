@@ -16,7 +16,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="student_name">Student <span class="text-danger">*</span></label>
-                            <select name="student_id" id="student_id" class="form-control" onchange="loadStudentDetails(this.value)" required>
+                            <select name="student_id" id="student_id" class="form-control" required>
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
                                     <option value="{{ $student->id }}">{{ $student->full_name }} ({{ $student->student_number }})</option>
@@ -70,9 +70,4 @@
     </div>
 </div>
 
-<script>
-function loadStudentDetails(studentId) {
-    // Could fetch student details via AJAX if needed
-}
-</script>
 @endsection

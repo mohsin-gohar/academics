@@ -35,11 +35,20 @@ function startSecureSession() {
         exit('Session storage is unavailable.');
     }
 
+    // X-Forwarded-Proto is client-controllable and is only honoured when the
+    // direct peer is an explicitly trusted proxy (TRUST_PROXY_HEADERS=1 plus
+    // TRUSTED_PROXIES listing the proxy IP/CIDR). On a default install the
+    // header is ignored, so a plain-HTTP client cannot spoof the secure-cookie
+    // decision.
     $forwardedProto = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
     $isHttps = getenv('VERCEL') === '1'
         || (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
-        || $forwardedProto === 'https'
         || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+    if (!$isHttps && $forwardedProto === 'https' && getenv('TRUST_PROXY_HEADERS') === '1') {
+        if (clientAddrBehindTrustedProxy($_SERVER['REMOTE_ADDR'] ?? '')) {
+            $isHttps = true;
+        }
+    }
 
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Strict');
@@ -1278,6 +1287,50 @@ function hashPassword($password) {
 // Password verification helper
 function verifyPassword($password, $hash) {
     return password_verify($password, $hash);
+}
+
+/**
+ * Is the direct peer address inside the trusted-proxy allowlist?
+ *
+ * TRUSTED_PROXIES is a comma separated list of exact IPv4 addresses or
+ * IPv4 CIDR ranges. Empty or unset means "no proxy is trusted", which is the
+ * safe default: forwarded headers from unlisted peers are never honoured.
+ */
+function clientAddrBehindTrustedProxy($remoteAddr) {
+    $remoteAddr = trim((string)$remoteAddr);
+    if ($remoteAddr === '') {
+        return false;
+    }
+
+    $configured = array_values(array_filter(array_map('trim', explode(',', (string)(getenv('TRUSTED_PROXIES') ?: '')))));
+    if (!$configured) {
+        return false;
+    }
+
+    $ipLong = @ip2long($remoteAddr);
+    if ($ipLong === false) {
+        // IPv6 or invalid: only exact string match is supported here.
+        return in_array($remoteAddr, $configured, true);
+    }
+
+    foreach ($configured as $entry) {
+        if (strpos($entry, '/') !== false) {
+            [$subnet, $bits] = explode('/', $entry, 2);
+            $subnetLong = @ip2long($subnet);
+            $bits = (int)$bits;
+            if ($subnetLong === false || $bits < 0 || $bits > 32) {
+                continue;
+            }
+            $mask = $bits === 0 ? 0 : (-1 << (32 - $bits)) & 0xFFFFFFFF;
+            if (($ipLong & $mask) === ($subnetLong & $mask)) {
+                return true;
+            }
+        } elseif (strcasecmp($entry, $remoteAddr) === 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 // Check login rate limit

@@ -113,7 +113,7 @@
                             <td class="px-6 py-3 text-right">
                                 @if ($period->status !== 'paid')
                                 <form method="POST" action="{{ route('hr.payroll.pay', $period->id) }}" class="inline"
-                                      onsubmit="return confirm('Mark this period and all of its salary items as paid?');">
+                                      data-confirm="Mark this period and all of its salary items as paid?">
                                     @csrf
                                     <input type="hidden" name="payment_reference" value="">
                                     <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">Mark Paid</button>

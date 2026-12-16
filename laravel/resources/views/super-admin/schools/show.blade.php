@@ -45,7 +45,7 @@
 
             @if ($school->isAccessible())
                 <form method="POST" action="{{ route('super-admin.schools.suspend', $school->id) }}"
-                      onsubmit="return confirm('Suspend this school? All of its users will be locked out immediately.');">
+                      data-confirm="Suspend this school? All of its users will be locked out immediately.">
                     @csrf
                     <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700">
                         <i class="fas fa-ban me-1.5"></i> Suspend School

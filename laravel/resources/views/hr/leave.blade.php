@@ -25,13 +25,13 @@
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $lr->leave_type }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $lr->start_date }} to {{ $lr->end_date }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right">
-                                    <form method="POST" action="{{ route('hr.leave.decide') }}" class="inline" onsubmit="return confirm('Approve?')">
+                                    <form method="POST" action="{{ route('hr.leave.decide') }}" class="inline" data-confirm="Approve?">
                                         @csrf
                                         <input type="hidden" name="id" value="{{ $lr->id }}">
                                         <input type="hidden" name="decision" value="approve">
                                         <button class="text-xs px-2 py-1 bg-green-50 text-green-600 rounded hover:bg-green-100">Approve</button>
                                     </form>
-                                    <form method="POST" action="{{ route('hr.leave.decide') }}" class="inline" onsubmit="return confirm('Reject?')">
+                                    <form method="POST" action="{{ route('hr.leave.decide') }}" class="inline" data-confirm="Reject?">
                                         @csrf
                                         <input type="hidden" name="id" value="{{ $lr->id }}">
                                         <input type="hidden" name="decision" value="reject">

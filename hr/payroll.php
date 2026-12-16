@@ -53,28 +53,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             } elseif ($action === 'process_period') {
                 $periodId = (int)($_POST['period_id'] ?? 0);
-                $p = $pdo->prepare("SELECT id FROM payroll_periods WHERE id = ? AND school_id = ?");
-                $p->execute([$periodId, $schoolId]);
-                if (!$p->fetchColumn()) throw new RuntimeException('Payroll period not found in this school.');
 
                 $pdo->beginTransaction();
-                $created = 0;
-                $stmt = $pdo->prepare("SELECT * FROM salary_structures WHERE school_id = ? AND is_active = 1");
-                $stmt->execute([$schoolId]);
-                $structures = $stmt->fetchAll();
-                $ins = $pdo->prepare("INSERT INTO payroll_items (school_id, period_id, user_id, gross_salary, deductions, tax_amount, net_salary)
-                    VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id = id");
-                foreach ($structures as $s) {
-                    $gross = (float)$s['basic_salary'] + (float)$s['housing_allowance'] + (float)$s['transport_allowance'] + (float)$s['other_allowance'];
-                    $tax = round($gross * (float)$s['tax_rate'] / 100, 2);
-                    $deductions = 0.0;
-                    $net = round($gross - $tax - $deductions, 2);
-                    $ins->execute([$schoolId, $periodId, (int)$s['user_id'], $gross, $deductions, $tax, $net]);
-                    $created += $ins->rowCount();
+                try {
+                    // Lock the period row inside the transaction and re-check
+                    // its status, so two concurrent runs cannot both append
+                    // payslips to the same period: the loser blocks here until
+                    // the winner commits, then sees a non-open period.
+                    $p = $pdo->prepare("SELECT id, status FROM payroll_periods WHERE id = ? AND school_id = ? FOR UPDATE");
+                    $p->execute([$periodId, $schoolId]);
+                    $period = $p->fetch();
+                    if (!$period) throw new RuntimeException('Payroll period not found in this school.');
+
+                    if ($period['status'] !== 'open') {
+                        $pdo->rollBack();
+                        setFlashMessage('warning', 'That payroll period is no longer open and was left unchanged.');
+                    } else {
+                        $created = 0;
+                        $stmt = $pdo->prepare("SELECT * FROM salary_structures WHERE school_id = ? AND is_active = 1");
+                        $stmt->execute([$schoolId]);
+                        $structures = $stmt->fetchAll();
+                        $ins = $pdo->prepare("INSERT INTO payroll_items (school_id, period_id, user_id, gross_salary, deductions, tax_amount, net_salary)
+                            VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id = id");
+                        foreach ($structures as $s) {
+                            $gross = (float)$s['basic_salary'] + (float)$s['housing_allowance'] + (float)$s['transport_allowance'] + (float)$s['other_allowance'];
+                            $tax = round($gross * (float)$s['tax_rate'] / 100, 2);
+                            $deductions = 0.0;
+                            $net = round($gross - $tax - $deductions, 2);
+                            $ins->execute([$schoolId, $periodId, (int)$s['user_id'], $gross, $deductions, $tax, $net]);
+                            $created += $ins->rowCount();
+                        }
+                        $pdo->prepare("UPDATE payroll_periods SET status = 'processed' WHERE id = ? AND school_id = ? AND status = 'open'")->execute([$periodId, $schoolId]);
+                        $pdo->commit();
+                        setFlashMessage('success', "Payroll processed. $created new payslip(s) generated (existing entries were kept).");
+                    }
+                } catch (Throwable $inner) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    throw $inner;
                 }
-                $pdo->prepare("UPDATE payroll_periods SET status = 'processed' WHERE id = ? AND school_id = ? AND status = 'open'")->execute([$periodId, $schoolId]);
-                $pdo->commit();
-                setFlashMessage('success', "Payroll processed. $created new payslip(s) generated (existing entries were kept).");
 
             } elseif ($action === 'approve_item') {
                 $itemId = (int)($_POST['item_id'] ?? 0);

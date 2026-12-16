@@ -75,19 +75,37 @@ class FinanceDeskController extends Controller
             })
             ->firstOrFail();
 
-        $invoiceNumber = 'INV-' . $schoolId . '-' . now()->format('ymdHis') . '-' . random_int(10, 99);
+        // invoice_number is globally unique; two invoices created in the same
+        // second can collide on the timestamp+random suffix. Retry on the
+        // unique violation instead of failing with HTTP 500.
+        $created = false;
 
-        Invoice::create([
-            'school_id' => $schoolId,
-            'student_id' => $student->id,
-            'invoice_number' => $invoiceNumber,
-            'title' => $data['title'],
-            'amount' => $data['amount'],
-            'due_date' => $data['due_date'],
-            'status' => 'unpaid',
-            'notes' => $data['notes'] ?? null,
-            'created_by' => $user->id,
-        ]);
+        for ($attempt = 0; $attempt < 5 && ! $created; $attempt++) {
+            try {
+                Invoice::create([
+                    'school_id' => $schoolId,
+                    'student_id' => $student->id,
+                    'invoice_number' => 'INV-' . $schoolId . '-' . now()->format('ymdHis') . '-' . random_int(10, 99),
+                    'title' => $data['title'],
+                    'amount' => $data['amount'],
+                    'due_date' => $data['due_date'],
+                    'status' => 'unpaid',
+                    'notes' => $data['notes'] ?? null,
+                    'created_by' => $user->id,
+                ]);
+                $created = true;
+            } catch (\Illuminate\Database\QueryException $e) {
+                $driverCode = $e->errorInfo[1] ?? null;
+
+                if (! in_array($driverCode, [1062, 19], true)) {
+                    throw $e;
+                }
+            }
+        }
+
+        if (! $created) {
+            return back()->withErrors(['title' => 'Could not allocate a unique invoice number, please try again.'])->withInput();
+        }
 
         return redirect()->route('accountant.finance-desk')->with('success', 'Invoice created successfully.');
     }

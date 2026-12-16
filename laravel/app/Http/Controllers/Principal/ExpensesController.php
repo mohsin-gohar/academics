@@ -121,16 +121,22 @@ class ExpensesController extends Controller
 
         $this->authorize('expenses.approve', $user);
 
-        $expense = Expense::where('school_id', $schoolId)
+        // Single conditional UPDATE: the status predicate is the lock. Two
+        // concurrent approvals cannot both succeed, and the audit fields
+        // (approved_by/approved_at) of the winner can never be clobbered by
+        // a losing request that raced past a stale pending check.
+        $approved = Expense::where('school_id', $schoolId)
             ->where('id', $id)
             ->where('status', 'pending')
-            ->firstOrFail();
+            ->update([
+                'status' => 'approved',
+                'approved_by' => $user->id,
+                'approved_at' => now(),
+            ]);
 
-        $expense->update([
-            'status' => 'approved',
-            'approved_by' => $user->id,
-            'approved_at' => now(),
-        ]);
+        if ($approved === 0) {
+            abort(404);
+        }
 
         return back()->with('success', 'Expense approved successfully.');
     }
@@ -142,14 +148,16 @@ class ExpensesController extends Controller
 
         $this->authorize('expenses.approve', $user);
 
-        $expense = Expense::where('school_id', $schoolId)
+        $rejected = Expense::where('school_id', $schoolId)
             ->where('id', $id)
             ->where('status', 'pending')
-            ->firstOrFail();
+            ->update([
+                'status' => 'rejected',
+            ]);
 
-        $expense->update([
-            'status' => 'rejected',
-        ]);
+        if ($rejected === 0) {
+            abort(404);
+        }
 
         return back()->with('success', 'Expense rejected successfully.');
     }

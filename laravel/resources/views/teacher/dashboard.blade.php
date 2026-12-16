@@ -75,8 +75,8 @@
     <!-- Action Buttons -->
     <div class="row mt-4">
         <div class="col-12">
-            <button type="button" onclick="openAttendanceModal()" class="btn btn-primary">Mark Attendance</button>
-            <button type="button" onclick="openAssignmentModal()" class="btn btn-secondary">Create Assignment</button>
+            <button type="button" data-action="open-attendance-modal" class="btn btn-primary">Mark Attendance</button>
+            <button type="button" data-action="open-assignment-modal" class="btn btn-secondary">Create Assignment</button>
         </div>
     </div>
 </div>
@@ -172,14 +172,14 @@
     </div>
 </div>
 
-<script>
-function openAttendanceModal() {
+<script nonce="{{ \App\Support\Csp::nonce() }}">
+document.querySelector('[data-action="open-attendance-modal"]')?.addEventListener('click', function () {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('attendanceModal')).show();
-}
+});
 
-function openAssignmentModal() {
+document.querySelector('[data-action="open-assignment-modal"]')?.addEventListener('click', function () {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('assignmentModal')).show();
-}
+});
 
 // Keep the student dropdown limited to students enrolled in the selected course.
 document.getElementById('attendanceCourse')?.addEventListener('change', function () {

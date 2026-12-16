@@ -33,14 +33,14 @@
                                 <p class="text-xs text-gray-500">{{ $lr['leave_type'] }} &bull; {{ $lr['dates'] }}</p>
                             </div>
                             <div class="flex gap-2">
-                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" onsubmit="return confirm('Approve this leave?')">
+                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" data-confirm="Approve this leave?">
                                     @csrf
                                     <input type="hidden" name="action" value="leave_decide">
                                     <input type="hidden" name="id" value="{{ $lr['id'] }}">
                                     <input type="hidden" name="decision" value="approve">
                                     <button class="text-xs px-2 py-1 bg-green-50 text-green-600 rounded hover:bg-green-100">Approve</button>
                                 </form>
-                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" onsubmit="return confirm('Reject this leave?')">
+                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" data-confirm="Reject this leave?">
                                     @csrf
                                     <input type="hidden" name="action" value="leave_decide">
                                     <input type="hidden" name="id" value="{{ $lr['id'] }}">
@@ -67,14 +67,14 @@
                                 <p class="text-xs text-gray-500">{{ $ex['created'] }} &bull; ${{ number_format($ex['amount'], 2) }}</p>
                             </div>
                             <div class="flex gap-2">
-                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" onsubmit="return confirm('Approve this expense?')">
+                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" data-confirm="Approve this expense?">
                                     @csrf
                                     <input type="hidden" name="action" value="expense_decide">
                                     <input type="hidden" name="id" value="{{ $ex['id'] }}">
                                     <input type="hidden" name="decision" value="approve">
                                     <button class="text-xs px-2 py-1 bg-green-50 text-green-600 rounded hover:bg-green-100">Approve</button>
                                 </form>
-                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" onsubmit="return confirm('Reject this expense?')">
+                                <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" data-confirm="Reject this expense?">
                                     @csrf
                                     <input type="hidden" name="action" value="expense_decide">
                                     <input type="hidden" name="id" value="{{ $ex['id'] }}">

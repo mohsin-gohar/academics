@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <script>
+    <script nonce="{{ \App\Support\Csp::nonce() }}">
         tailwind.config = {
             theme: {
                 extend: {
@@ -47,7 +47,7 @@
                     <div class="text-[11px] text-slate-400 truncate max-w-[145px]">{{ $schoolName ?: 'Platform Console' }}</div>
                 </div>
             </a>
-            <button type="button" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
+            <button type="button" data-action="toggle-sidebar" aria-label="Close menu" class="text-slate-400 hover:text-white sm:hidden">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -173,7 +173,7 @@
     <!-- Top nav -->
     <header class="fixed left-0 sm:left-64 right-0 top-0 z-40 h-16 bg-white border-b border-[#E5E8ED] flex items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-3">
-            <button type="button" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-800 sm:hidden">
+            <button type="button" data-action="toggle-sidebar" aria-label="Open menu" class="text-gray-500 hover:text-gray-800 sm:hidden">
                 <i class="fas fa-bars text-lg"></i>
             </button>
             <h1 class="text-base font-bold text-[#14243B] mb-0 brand-heading">{{ $title ?? $pageTitle ?? 'Workspace' }}</h1>
@@ -216,10 +216,13 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('-translate-x-full');
-        }
+    <script nonce="{{ \App\Support\Csp::nonce() }}">
+        document.querySelectorAll('[data-action="toggle-sidebar"]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            });
+        });
     </script>
+    @include('partials.app-behaviors')
 </body>
 </html>

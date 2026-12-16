@@ -24,7 +24,7 @@
         <form method="GET" action="{{ route('public.events') }}" class="mb-3" style="max-width:420px;">
             <input type="hidden" name="type" value="{{ $type }}"><input type="hidden" name="view" value="{{ $view }}">
             <label for="schoolFilter" class="visually-hidden">Filter by school</label>
-            <select id="schoolFilter" name="code" class="form-select" onchange="this.form.submit()">
+            <select id="schoolFilter" name="code" class="form-select" data-autosubmit>
                 <option value="">All Member Schools</option>
                 @foreach($schools as $sch)
                     <option value="{{ $sch->school_code }}" {{ $code === $sch->school_code ? 'selected' : '' }}>{{ $sch->school_name }} ({{ $sch->school_code }})</option>

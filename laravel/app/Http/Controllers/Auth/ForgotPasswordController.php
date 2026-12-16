@@ -18,12 +18,17 @@ class ForgotPasswordController extends Controller
 
     public function store(ForgotPasswordRequest $request): RedirectResponse
     {
-        $status = Password::sendResetLink(
+        Password::sendResetLink(
             $request->only('email')
         );
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', __($status))
-            : back()->withErrors(['email' => __($status)]);
+        // Enumeration-safe response: the broker result is deliberately not
+        // surfaced. Whether or not the email exists (or the broker throttled
+        // the send), the visitor sees the same generic confirmation, so the
+        // endpoint cannot be used to discover which addresses are registered.
+        return back()->with(
+            'status',
+            __('If an account exists for that email address, a password reset link has been sent.')
+        );
     }
 }

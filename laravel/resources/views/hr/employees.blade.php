@@ -51,7 +51,7 @@
                                 <form action="{{ route('hr.employees.destroy', $employee->id) }}" method="POST" class="d-inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this employee profile?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this employee profile?">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>

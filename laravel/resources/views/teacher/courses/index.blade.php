@@ -46,7 +46,7 @@
                                 </a>
                                 <form action="{{ route('teacher.courses.destroy', $course->id) }}" method="POST" class="d-inline">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Are you sure?">
                                         <i class="fas fa-trash"></i> Delete
                                     </button>
                                 </form>
