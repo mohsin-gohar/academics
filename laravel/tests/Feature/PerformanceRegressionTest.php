@@ -120,11 +120,17 @@ class PerformanceRegressionTest extends TestCase
         $user = $this->staff('teacher');
 
         for ($i = 0; $i < 30; $i++) {
-            Notification::create([
+            $notification = new Notification([
                 'school_id' => $this->school->id,
                 'user_id' => $user->id,
                 'message' => 'Notification number ' . $i,
             ]);
+            // Explicit timestamps (created_at is not mass-assignable): index
+            // ordering is created_at DESC, id DESC, so rows created in the same
+            // second must not depend on the DB's unspecified tie order.
+            $notification->created_at = now()->subMinutes($i);
+            $notification->updated_at = $notification->created_at;
+            $notification->save();
         }
 
         $response = $this->actingAs($user)
