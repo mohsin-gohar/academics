@@ -38,6 +38,7 @@ class LibraryBook extends Model
 
     public function copies(): HasMany
     {
-        return $this->hasMany(LibraryCopy::class);
+        // The library_copies table uses book_id, not library_book_id.
+        return $this->hasMany(LibraryCopy::class, 'book_id');
     }
 }

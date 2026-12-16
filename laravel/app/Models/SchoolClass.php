@@ -43,7 +43,8 @@ class SchoolClass extends Model
 
     public function examinations(): HasMany
     {
-        return $this->hasMany(Examination::class);
+        // The examinations table uses class_id, not school_class_id.
+        return $this->hasMany(Examination::class, 'class_id');
     }
 
     public function scopeActive($query)

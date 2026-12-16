@@ -44,12 +44,14 @@ class Examination extends Model
 
     public function grades(): HasMany
     {
-        return $this->hasMany(Grade::class);
+        // The grades table uses exam_id, not examination_id.
+        return $this->hasMany(Grade::class, 'exam_id');
     }
 
     public function results(): HasMany
     {
-        return $this->hasMany(Result::class);
+        // The results table uses exam_id, not examination_id.
+        return $this->hasMany(Result::class, 'exam_id');
     }
 
     public function scopeScheduled($query)

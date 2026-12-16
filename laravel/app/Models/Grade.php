@@ -32,7 +32,8 @@ class Grade extends Model
 
     public function examination(): BelongsTo
     {
-        return $this->belongsTo(Examination::class);
+        // The column is exam_id, not the convention-derived examination_id.
+        return $this->belongsTo(Examination::class, 'exam_id');
     }
 
     public function subject(): BelongsTo
