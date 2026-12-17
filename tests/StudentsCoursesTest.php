@@ -49,7 +49,8 @@ class StudentsCoursesTest {
             $insDup = $this->pdo->prepare("INSERT INTO students (school_id, user_id, student_number, full_name, email, enrollment_date, status) VALUES (?, ?, 'STU-DIFF', 'Dup Student', ?, CURDATE(), 'Active')");
             $insDup->execute([$this->schoolId, $dupUserId, $testEmail]);
         } catch (PDOException $e) {
-            $dupCaught = true;
+            $dupCaught = $this->isDuplicateKeyViolation($e);
+            if (!$dupCaught) throw $e;
         }
         $results[] = [
             'name' => 'Database enforces UNIQUE constraint on student email (school-scoped)',
@@ -72,7 +73,8 @@ class StudentsCoursesTest {
             $insCourseDup = $this->pdo->prepare("INSERT INTO courses (school_id, course_code, course_name, credits, status, created_by) VALUES (?, ?, 'Duplicate Course', 3, 'Active', 1)");
             $insCourseDup->execute([$this->schoolId, $testCode]);
         } catch (PDOException $e) {
-            $dupCourseCodeCaught = true;
+            $dupCourseCodeCaught = $this->isDuplicateKeyViolation($e);
+            if (!$dupCourseCodeCaught) throw $e;
         }
         $results[] = [
             'name' => 'Database enforces UNIQUE constraint on course code (school-scoped)',
@@ -89,26 +91,50 @@ class StudentsCoursesTest {
             'pass' => ($enrId > 0)
         ];
 
-        // Unique enrollment pair constraint
+        // Phase 3 design: enrollment uniqueness is enforced per
+        // (school_id, student_id, class_id, academic_year_id) via
+        // uq_enrollment_student_class_year (migration 0016/0017 retired the
+        // legacy course-level key).
+        $acyYearId = (int)academic_create_year($this->pdo, $this->schoolId, '2032-2033', '2032-09-01', '2033-06-30');
+        $acyClassId = (int)academic_create_class($this->pdo, $this->schoolId, $acyYearId, 4, 'S', 25);
+        $acyEnrId = (int)academic_enroll_student($this->pdo, $this->schoolId, $stuId, $acyClassId, $acyYearId, $courseId, 'Enrolled');
+        $results[] = [
+            'name' => 'Student successfully enrolled via academic class foundation',
+            'pass' => $acyEnrId > 0,
+        ];
+
+        // Duplicate enrollment prevention (same student / class / academic year)
         $dupEnrollCaught = false;
         try {
-            $insEnrDup = $this->pdo->prepare("INSERT INTO enrollments (school_id, student_id, course_id, enrollment_date, status) VALUES (?, ?, ?, CURDATE(), 'Enrolled')");
-            $insEnrDup->execute([$this->schoolId, $stuId, $courseId]);
-        } catch (PDOException $e) {
+            academic_enroll_student($this->pdo, $this->schoolId, $stuId, $acyClassId, $acyYearId, $courseId, 'Enrolled');
+        } catch (RuntimeException $e) {
             $dupEnrollCaught = true;
         }
         $results[] = [
-            'name' => 'Database prevents duplicate enrollment of same student in same course',
+            'name' => 'Database prevents duplicate enrollment of same student in same class and academic year',
             'pass' => $dupEnrollCaught
         ];
 
         // Cleanup test student, users, and course
         $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$enrId]);
+        if ($acyEnrId > 0) { $this->pdo->prepare("DELETE FROM enrollments WHERE id = ?")->execute([$acyEnrId]); }
+        if ($acyClassId > 0) { $this->pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$acyClassId]); }
+        if ($acyYearId > 0) { $this->pdo->prepare("DELETE FROM academic_years WHERE id = ?")->execute([$acyYearId]); }
         $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$stuId]);
         $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$courseId]);
         $this->pdo->prepare("DELETE FROM users WHERE id IN (?, ?)")->execute([$testUserId, $dupUserId]);
 
         return $results;
+    }
+
+    private function isDuplicateKeyViolation(PDOException $exception): bool {
+        $errorInfo = $exception->errorInfo ?? [];
+        $sqlState = (string)($errorInfo[0] ?? $exception->getCode());
+        $driverCode = (int)($errorInfo[1] ?? 0);
+
+        // MySQL/MariaDB duplicate-entry error. Other integrity, connection,
+        // syntax, and schema failures must fail the test instead of passing.
+        return $sqlState === '23000' && $driverCode === 1062;
     }
 
     private function ensureTestSchool(): void {

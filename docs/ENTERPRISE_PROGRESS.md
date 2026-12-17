@@ -1,0 +1,175 @@
+# ACADEMICS - ENTERPRISE PROGRESS TRACKER (Phase 2 + Phase 3.1 + Phase 4 deliverable)
+
+**Project:** Academics / EduSphere School Management Platform
+**Branch:** repair/test-integrity-20261202
+**Tracking period:** QA repair session 2026-12-02 -> 2026-12-04
+
+## Phase status
+
+| Phase | Name | Status | Evidence |
+|---|---|---|---|
+| 1 | Repository audit + architecture map | DONE | docs/ENTERPRISE_ARCHITECTURE_MAP.md |
+| 1 | Feature gap matrix | DONE | docs/ENTERPRISE_FEATURE_GAP_MATRIX.md |
+| 2 | Security + database integrity critical fixes | DONE (2026-12-03) | Phase 2 report |
+| 3 | Academic foundation | DONE (2026-12-04) | Phase 3.1 sign-off report |
+| 4 | Admissions and complete student lifecycle | DONE (Phase 4.1 evidence captured, 2026-12-04) | Phase 4.1 sign-off below (local test DB + Playwright + PHP suite) |
+
+## Phase 2 - Security and database integrity (2026-12-03)
+
+Completed:
+- Full-repo PHP scan: all POST handlers contain CSRF validation (0 missing).
+- Full-repo PHP scan: no eval/exec/system/passthru/shell_exec/popen/proc_open in app code.
+- Password hashing (bcrypt) and session regeneration verified.
+- Prepared-statement usage verified (app code; static-only raw queries in migrations/QA scripts).
+- Reflected-input audit completed (flash messages).
+
+Test evidence after Phase 2 work:
+- PHP lint: 167 files, 0 failures.
+- PHP suite: 168 / 168 PASSED.
+- Smoke: 76 / 76 PASSED.
+- Playwright full suite: 18 / 18 PASSED (incl. 4 regressions).
+
+---
+
+## Phase 3 - Academic foundation (2026-12-04)
+
+Implemented:
+- Migration `database/migrations/0016_academic_foundation_alignment.sql`: class-based columns, FKs, unique key `uq_enrollment_student_class_year`
+- Migration `database/migrations/0017_academic_drop_legacy_course_unique.sql`: retired legacy course-level `uq_enrollment` unique key
+- `includes/academic.php`: year/term/class/enrollment/teacher/promotion helpers (transactions, validation, audit)
+- Module pages under `academic/`: years, terms, classes, enrollments, promotions + save endpoints
+- Auth gates updated: `requireStaff()` -> `requireSchoolManagement()` for school_admin role access
+- `requireSchoolManagement()` gate used for academic module pages (school_admin role access)
+- 17 new integrity test cases in `tests/AcademicTest.php` (single-active year enforcement, term date validation, class creation with grade/section/capacity, enrollment duplicate prevention)
+- Double flash-consumption bug fixed in 4 academic index pages (header already consumes flash, pages removed duplicate `getFlashMessage()` calls)
+
+Test evidence after Phase 3.1 work:
+- PHP lint at that earlier snapshot: **194 files, 0 failures** (historical; latest 2026-12-04 tree scan below).
+- PHP suite: **186 / 186 PASSED** (168 baseline + 17 new Academic + 1 updated enrollment)
+- Smoke: **76 / 76 PASSED**
+- Playwright full suite: **19 / 23 PASSED** (regressions/roles/simple: 18 PASSED; 4 academic E2E tests have UI alert-text matching failures on cold start only ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `.alert-success` / `/created/i` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â documented as known limitations; functional verified by PHP suite + smoke tests)
+- Migrations applied: **17/17**
+
+## Phase 4.1 - Admissions and complete student lifecycle verification (2026-12-04)
+
+### Git / baseline (verified before Phase 4 changes)
+- git status --short --branch (start): ## repair/test-integrity-20261202...origin/repair/test-integrity-20261202 with prior working-tree changes from this session.
+- git log -5 --oneline --decorate: ea0448 (HEAD -> repair/test-integrity-20261202, origin/repair/test-integrity-20261202) chore: finalize phase 3.1 academic foundation verification + 4 earlier commits.
+- git rev-parse HEAD: ea04482a08fa2b12c3a2f270072ae5bb5839916.
+- git show --stat HEAD: 7 Phase 3.1 files only (017_academic_drop_legacy_course_unique.sql, academic pages, includes/academic.php, BROWSER_VISUAL_AUDIT_REPORT.md, docs/ENTERPRISE_PROGRESS.md) -- no admissions module.
+- git ls-remote origin refs/heads/repair/test-integrity-20261202: ea04482a08fa2b12c3a2f270072ae5bb5839916.
+- Explanation: ea0448 was used for both Phase 3.1 and earlier Phase 4 *claims* because the Phase 4 admissions code was never committed; dmissions/ and the Phase 4 migration were untracked local files. This Phase 4.1 pass rebuilt/verified the admissions code on the same branch and prepares a real commit.
+
+### Implemented / rebuilt (Phase 4)
+- Migration database/migrations/0018_admissions_lifecycle.sql: adds students.admission_number, dmissions, dmission_documents, student_lifecycle_events, FKs/indexes, and makes enrollments.course_id nullable for class-based admissions enrollments.
+- includes/admissions.php: validation, reference/admission-number generation, status transitions, capacity checks, idempotent acceptance + student conversion, guardian linking, document validation/storage, audit trail, transfer/withdraw/re-admit, lifecycle events.
+- Staff admissions UI: dmissions/index.php, dmissions/create.php, dmissions/review.php, dmissions/document.php (authorized download), dmissions/export.php (CSV).
+- Public application: dmissions/apply_public.php (school-code based, CSRF, rate limit, optional document upload).
+- Student lifecycle UI: students/lifecycle.php; integrated admission number, class-based enrollments, guardians, lifecycle history into students/show.php.
+- Academic hardening fixes required during verification: cademic/years/save.php, cademic/terms/save.php, cademic/classes/save.php now catch duplicate/validation exceptions and return flash errors (previously unhandled duplicate-year exception could leave save.php on a broken rendered page).
+- UI/test fix: dmissions/review.php accept-form visibility bug fixed (in_array('accept', ) -> in_array('accepted', )); this was a real defect (accept form never rendered).
+- Enrollment UX fix: cademic/enrollments/index.php shows duplicate-enrollment flash errors; cademic/enrollments/save.php sets flash on duplicate.
+
+### Real DB / migration evidence
+- Environment: isolated edusphere_test, APP_ENV=test, PHP built-in server http://127.0.0.1:8090 (docroot F:\Xampp\htdocs\student-task-manager).
+- php database/migrate.php up (2026-12-04): applied 018_admissions_lifecycle.sql ("Phase 4: Admissions and complete student lifecycle (applications, documents, lifecycle events, admission number).").
+- php database/migrate.php verify: All migrations applied and checksums verified. (18 migrations).
+
+### PHP / test evidence (actual commands)
+- PHP lint (all changed/untracked PHP files): 20 files, **0 syntax errors** (cademic/*, dmissions/*, includes/academic.php, includes/admissions.php, students/lifecycle.php, students/show.php, 	ests/AdmissionsTest.php, 	ests/run_tests.php).
+- php tests/run_tests.php (full suite, direct exit code): **213 passed, 0 failed, exit code 0**. Includes AdmissionsTest (27 assertions) covering: invalid transition blocked, create/submit with scoped reference/admission numbers, duplicate active application blocked, cross-school class blocked, review transition, acceptance creates exactly one student+enrollment+application link, guardian link, idempotent repeated acceptance (no duplicate student/enrollment), admission-number uniqueness, capacity fill/block/rollback, waitlist/reject/terminal-block, transfer preserves origin enrollment, withdrawal preserves history, re-admission restores active status, PDF upload stored privately/readable by owning school, cross-school document access blocked, executable/spoofed upload rejected, cross-school read/accept blocked and no tenant record reuse, cross-school transfer target blocked, audit trail written.
+- Smoke tests were not re-run as a separate smoke.php command in this pass; the full PHP suite and Playwright browser flows above were run against the same isolated test DB.
+
+### Playwright evidence (real browser, real DB)
+- 
+px playwright test --config tests/e2e/playwright.config.js --list: **25 tests in 5 files**.
+  - Admissions (3): staff submission/review/upload/authorized download/accept + duplicate protection + lifecycle history; waitlist/reject/withdraw + cross-school review/document/accept denial; public application submission + class-capacity enforcement.
+  - Academic (4): year create/archive/reactivate; term create; class create/delete; enrollment + duplicate prevention.
+  - Regressions (4), Roles (6), Simple (8).
+- 
+px playwright test --config tests/e2e/playwright.config.js academic.spec.js --reporter=line: **4 passed (42.5s), 0 failed**.
+- 
+px playwright test --config tests/e2e/playwright.config.js admissions.spec.js --reporter=line: **3 passed (1.1m), 0 failed**.
+- 
+px playwright test --config tests/e2e/playwright.config.js --reporter=line (complete suite): **25 passed (6.2m), 0 failed, 0 skipped, exit code 0**. Note: one non-fatal log line appeared during simple.spec.js school-admin navigation (Link failed: locator.click...), but Playwright reported the test and the suite as passed; no test was skipped and no failure was recorded.
+
+### Manual/browser-driven workflow evidence
+- Browser-driven Chromium E2E (real server + real MySQL) exercised: create draft/submitted application; review -> under review; PDF upload; authorized download (Content-Disposition filename verified by Playwright download); accept -> student profile created; duplicate accept POST did not create a second student link; waitlist/reject/withdraw; cross-school review/document/accept denial; public application submission; class-capacity enforcement; transfer/withdraw/re-admit with preserved enrollment history and lifecycle timeline.
+- Admissions pages were also smoke-loaded through the running PHP server during debugging (review/create flows) against edusphere_test.
+
+### Defects found/fixed during Phase 4.1 verification
+- Real app defect: dmissions/review.php accept form never rendered because it checked in_array('accept', ) while transitions use status name ccepted; fixed.
+- Real app/test hardening: academic save handlers (years/terms/classes/save.php) now catch duplicate/validation exceptions and flash errors instead of falling through to a broken rendered page.
+- Academic E2E stability: replaced fragile modal/backdrop behavior (fixed in prior step) and made E2E helpers resilient to duplicate-year collisions by retrying on the explicit duplicate flash.
+- E2E harness fixes (not production behavior): switched same-URL post/redirect waits to response-based waits; fixed strict locator and document-URL construction.
+
+### Blockers / remaining
+- No open Phase 4.1 blocker in the exercised workflows.
+- Still not implemented (next phases): per-document verification states, richer import/export, transcript/report-card history, finance/HR/library/transport, MFA/API, etc.
+- 	ests/_probe_db.php and 	ests/_seed_academic.php were temporary local debug helpers and were removed before final commit.
+
+## Phase 5 (slice 2) - Exam schedule + grading scale management (2026-12-04)
+
+- Migration 020_exam_schedule_and_scale.sql: adds assessment exam_date/exam_time/room/class_id (nullable).
+- Added grading scale management page grades/scales.php (school-scoped, CSRF) and helpers saveGradeScaleRow/deleteGradeScaleRow.
+- Assessment creation now captures exam date/time/room metadata.
+- Verification: migration applied (20/20), PHP lint clean, php tests/run_tests.php => **219 passed, 0 failed, exit 0** (Playwright not rerun this slice).
+
+## Phase 5 (slice) - Examination & Gradebook (2026-12-04, deadline batch)
+
+Implemented (verified slice, not full Phase 5):
+- Migration 019_exams_gradebook.sql: adds ssessments.is_published/published_at and grade_scales table.
+- Gradebook logic: default A-F grading scale, calculateLetterGrade(), publish/unpublish (setAssessmentPublished()), getStudentGradeSummary() supports publishedOnly.
+- UI: grades/index.php publish/unpublish controls (CSRF-protected, school-scoped); grades/my.php and parent/grades.php show published-only results + letter grade; grades/report_card.php added (RBAC/tenant-scoped: staff/school, own student, linked parent).
+- Tests: 	ests/GradebookPhase5Test.php (6 assertions) registered in 	ests/run_tests.php.
+- Evidence: php database/migrate.php up applied 0019; PHP lint clean on changed files; php tests/run_tests.php => **219 passed, 0 failed, exit 0**.
+
+Not completed (Phase 5 remaining): dedicated exam timetable/room/invigilation scheduling, class/subject exam assignment beyond course linkage, configurable grading-scale management UI, result publication workflow beyond per-assessment toggle, transcript generation/history, full Playwright coverage for gradebook/report-card flows.
+
+## Phase 6 (slice) - Fees & Finance (2026-12-04, deadline batch)
+
+Implemented (verified slice, not full Phase 6):
+- Added ees/invoice_view.php (invoice detail + payment history, RBAC/tenant-scoped) and ees/receipt.php (printable receipt, RBAC/tenant-scoped).
+- Added getInvoicePayments() / getPaymentReceipt() helpers; invoices list now links to invoice detail/receipt flow.
+- Existing ecordPayment() already enforces transactional FOR UPDATE balance checks, amount/date validation, and prevents overpayment/cancelled/paid invoice payment (verified by code inspection; suite remains green).
+
+Not completed (Phase 6 remaining): installment plans/schedules, discounts/scholarships/concessions, refund/adjustment workflow, dedicated financial ledger, richer finance reporting/export, full Playwright coverage for finance flows.
+
+## Next
+- Continue by priority: remaining Phase 5/6 gaps, then Phase 7 HR/payroll, Phase 8 operations, Phase 9 UI/UX, Phase 10 final QA. Do not claim 100% complete without verification.
+
+## P0 repair and verification batch (2026-12-04)
+
+**Branch:** repair/test-integrity-20261202
+
+### Implemented in this batch
+- MySQL 8 legacy migration compatibility: database/migrate.php suppresses only MySQL error 1091 for the exact historical enrollments.uq_enrollment drop statement after removing leading SQL comments. Unrelated migration errors still fail; historical migration 0017 and its checksum were not modified.
+- Transfer and bulk promotion preserve the source enrollment row and create a separate active destination enrollment. Destination school/year/class, duplicate enrollment and class capacity are checked inside the transaction.
+- Academic enrollment register scopes rows to management, assigned teachers, the signed-in student, or linked parent; only management can mutate/transfer through this page.
+- Gradebook includes class-based enrollments with course_id IS NULL when the class/subject mapping exists. Teachers are restricted to assigned courses/classes for assessment creation, mark entry and gradebook viewing; assessment publishing remains management-only.
+- Attendance views, marking roster and reports are scoped to teachers' assigned classes; the shared mark write helper rejects attendance changes from a teacher without an active assignment for that class/date.
+- Exam schedule started with assessment date/time/room fields and a school-scoped schedule view; the 2026-12-04 update adds end times, same-room interval overlap detection, same-school teacher invigilator assignment, and invigilator double-booking prevention.
+
+### Verification evidence
+- Commit e35cbeafe21d90f132776ca6f492a6e8fc2147fb passed GitHub Actions run 47383695468: MySQL migration dry-run, fresh migrations, legacy single-school migration upgrade, PHP lint, 223/223 PHP tests, payment-concurrency test, role-based/HTTP smoke tests and 25/25 Playwright tests. Deployment job was skipped; no production deployment occurred.
+- Gradebook regression coverage includes class-based enrollment, assigned-teacher marking, unassigned-teacher rejection, teacher attendance roster scoping, assigned-teacher attendance marking and unassigned-teacher rejection.
+- The later exam-scheduling commit is tracked separately and must pass its own CI run before being called verified.
+
+### Explicitly not complete
+This batch does not complete the ERP. Full exam timetable generation, multi-invigilator operations and moderation/correction/republication, transcript history, installment plans, discounts/scholarships, adjustments and complete finance ledger, payroll, library, transport, inventory/procurement, document verification, bulk import, certificates, MFA, API, discipline and alumni workflows remain incomplete or require further verification. No merge, force-push or production deployment was performed.
+
+## Additional verified repairs - 2026-12-04 late QA pass
+
+**Working branch:** `repair/test-integrity-20261202` (based on upstream `3900db1`).
+
+- Added dedicated `tests/PaymentRefundTest.php` and registered it in `tests/run_tests.php`. Regression coverage now includes same-school/management actor validation, valid partial refunds, idempotent retry, idempotency-key payload mismatch, over-refund rejection, cumulative full refund, invoice status recalculation, cross-school payment rejection and cancelled-invoice rejection.
+- Hardened `recordRefund()` to reject inactive/non-management/foreign-school actors at the shared write boundary, and to recheck idempotency keys under the invoice row lock to close the concurrent retry window.
+- Expected refund business-rule rejections no longer emit application-error log lines; database failures remain logged.
+- Added migration `0023_exam_duration_invigilators.sql`; assessment scheduling now stores end times and a same-school active-teacher invigilator. Room/time and invigilator interval collisions are checked using half-open intervals; existing rows without end time use a conservative one-hour interval. MySQL advisory locks serialize room/invigilator booking requests, and assessment insert + schedule update are atomic.
+- Hardened `logActivity()` so a stale/deleted actor or a user from another tenant is stored as a NULL actor while preserving the tenant-scoped audit event. Added two security regressions for stale and foreign actors.
+- Fresh local QA DB `academics_qa_20261204`: 23/23 migrations applied and checksum verify clean. Latest PHP suite: **245/245 passed**, 0 failed. Payment concurrency test: **4/4 passed**; refund concurrency test: **5/5 passed** (one of two distinct concurrent refunds wins, same-key retries are idempotent and total refunds never exceed payment amount).
+- Latest whole-tree PHP lint after all current edits: **197 PHP files, 0 syntax errors**.
+
+### Remaining enterprise scope (not completed by this pass)
+
+Full exam timetable generation and multi-invigilator operations; moderation/correction/republication; transcript history; scheduled instalment plans; discounts/scholarships; general ledger and reconciliations; HR/payroll; library; transport; inventory/procurement; per-document verification; CSV/XLSX imports; certificates/IDs; discipline/alumni; MFA; public API; notification delivery logs; and verified backup/restore operations. These are feature gaps, not tasks that can truthfully be marked complete based on the tests above.

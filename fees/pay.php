@@ -12,7 +12,7 @@ if ($schoolId <= 0) { header('Location: ../dashboard.php'); exit; }
 $invoiceId = (int)($_GET['id'] ?? $_POST['invoice_id'] ?? 0);
 if ($invoiceId <= 0) { header('Location: invoices.php'); exit; }
 
-$stmt = $pdo->prepare("SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id WHERE i.id = ? AND i.school_id = ?");
+$stmt = $pdo->prepare("SELECT i.*, st.full_name, st.student_number FROM invoices i JOIN students st ON st.id = i.student_id AND st.school_id = i.school_id WHERE i.id = ? AND i.school_id = ?");
 $stmt->execute([$invoiceId, $schoolId]);
 $invoice = $stmt->fetch();
 if (!$invoice) { header('Location: invoices.php'); exit; }

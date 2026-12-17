@@ -12,7 +12,7 @@ $parentId = (int)$_SESSION['user_id'];
 $stmt = $pdo->prepare("
     SELECT st.*, ps.relationship
     FROM parent_student ps
-    JOIN students st ON st.id = ps.student_id
+    JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
     WHERE ps.parent_id = ? AND ps.school_id = ?
     ORDER BY st.full_name
 ");
@@ -34,11 +34,11 @@ $tasks = [];
 $enrollments = [];
 $stats = ['total' => 0, 'done' => 0, 'open' => 0, 'overdue' => 0, 'pct' => 0];
 if ($selected) {
-    $stmt = $pdo->prepare("SELECT t.*, c.course_name FROM tasks t LEFT JOIN courses c ON c.id = t.course_id WHERE t.student_id = ? AND t.school_id = ? ORDER BY t.created_at DESC LIMIT 50");
+    $stmt = $pdo->prepare("SELECT t.*, c.course_name FROM tasks t LEFT JOIN courses c ON c.id = t.course_id AND c.school_id = t.school_id WHERE t.student_id = ? AND t.school_id = ? ORDER BY t.created_at DESC LIMIT 50");
     $stmt->execute([$selectedId, $schoolId]);
     $tasks = $stmt->fetchAll();
 
-    $stmt = $pdo->prepare("SELECT e.*, c.course_name, c.course_code FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND e.school_id = ? ORDER BY e.created_at DESC");
+    $stmt = $pdo->prepare("SELECT e.*, c.course_name, c.course_code FROM enrollments e JOIN courses c ON c.id = e.course_id AND c.school_id = e.school_id WHERE e.student_id = ? AND e.school_id = ? ORDER BY e.created_at DESC");
     $stmt->execute([$selectedId, $schoolId]);
     $enrollments = $stmt->fetchAll();
 

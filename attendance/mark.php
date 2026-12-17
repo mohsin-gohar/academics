@@ -19,9 +19,13 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
     $date = date('Y-m-d');
 }
 
-$stmt = $pdo->prepare("SELECT id, full_name, student_number FROM students WHERE school_id = ? AND status = 'Active' ORDER BY full_name ASC");
-$stmt->execute([$schoolId]);
-$students = $stmt->fetchAll();
+if (isTeacher()) {
+    $students = getTeacherAssignedStudents($pdo, $schoolId, (int)($_SESSION['user_id'] ?? 0), $date, $date);
+} else {
+    $stmt = $pdo->prepare("SELECT id, full_name, student_number FROM students WHERE school_id = ? AND status = 'Active' ORDER BY full_name ASC");
+    $stmt->execute([$schoolId]);
+    $students = $stmt->fetchAll();
+}
 $existing = getAttendanceForDate($pdo, $schoolId, $date);
 
 $errors = [];
@@ -74,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h2 class="page-title mb-1"><i class="fas fa-calendar-check me-2 text-primary"></i>Mark Attendance</h2>
-        <p class="text-muted mb-0 small">Record daily presence for every active student in your school.</p>
+        <p class="text-muted mb-0 small">Record daily presence for students in your authorized school/classes.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="index.php?date=<?php echo urlencode($date); ?>" class="btn btn-outline-secondary btn-sm"><i class="fas fa-list me-1"></i>View Day</a>

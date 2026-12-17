@@ -111,8 +111,37 @@ class TestSecuritySuite {
             'pass' => (int)$logStmt->fetchColumn() > 0
         ];
 
+        // Stale actors must not cause the activity event itself to be lost.
+        $previousSchoolId = $_SESSION['school_id'] ?? null;
+        $_SESSION['school_id'] = 1;
+        recordActivity($this->pdo, 99999999, 'stale_actor_test', 'system', 0, 'Stale actor regression');
+        $staleStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM activity_logs WHERE school_id = 1 AND action = 'stale_actor_test' AND user_id IS NULL"
+        );
+        $staleStmt->execute();
+        $results[] = [
+            'name' => 'Activity audit event is retained with NULL actor when supplied user was deleted',
+            'pass' => (int)$staleStmt->fetchColumn() === 1
+        ];
+
+        // A real user from a different school must not be attributed to this school's event.
+        recordActivity($this->pdo, 9, 'foreign_actor_test', 'system', 0, 'Foreign actor regression');
+        $foreignStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM activity_logs WHERE school_id = 1 AND action = 'foreign_actor_test' AND user_id IS NULL"
+        );
+        $foreignStmt->execute();
+        $results[] = [
+            'name' => 'Activity audit event cannot be attributed to a user from another school',
+            'pass' => (int)$foreignStmt->fetchColumn() === 1
+        ];
+        if ($previousSchoolId === null) {
+            unset($_SESSION['school_id']);
+        } else {
+            $_SESSION['school_id'] = $previousSchoolId;
+        }
+
         // Clean test log
-        $this->pdo->exec("DELETE FROM activity_logs WHERE action = 'security_test'");
+        $this->pdo->exec("DELETE FROM activity_logs WHERE action IN ('security_test', 'stale_actor_test', 'foreign_actor_test')");
 
         return $results;
     }

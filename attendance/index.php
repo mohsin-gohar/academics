@@ -22,12 +22,27 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
     $date = date('Y-m-d');
 }
 
-$students = [];
-$stmt = $pdo->prepare("SELECT id, full_name, student_number, status FROM students WHERE school_id = ? ORDER BY full_name ASC");
-$stmt->execute([$schoolId]);
-$students = $stmt->fetchAll();
+if (isTeacher()) {
+    $students = getTeacherAssignedStudents($pdo, $schoolId, (int)($_SESSION['user_id'] ?? 0), $date, $date);
+} else {
+    $stmt = $pdo->prepare("SELECT id, full_name, student_number, status FROM students WHERE school_id = ? ORDER BY full_name ASC");
+    $stmt->execute([$schoolId]);
+    $students = $stmt->fetchAll();
+}
+
 $records = getAttendanceForDate($pdo, $schoolId, $date);
-$stats = getTodayAttendanceStats($pdo, $schoolId, $date);
+$allowedStudentIds = array_fill_keys(array_map('intval', array_column($students, 'id')), true);
+$stats = ['present' => 0, 'absent' => 0, 'late' => 0, 'excused' => 0, 'total' => 0];
+foreach ($records as $recordStudentId => $record) {
+    if (!isset($allowedStudentIds[(int)$recordStudentId])) {
+        continue;
+    }
+    $status = (string)$record['status'];
+    if (isset($stats[$status])) {
+        $stats[$status]++;
+        $stats['total']++;
+    }
+}
 $isStaff = isStaff();
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">

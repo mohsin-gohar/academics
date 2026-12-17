@@ -45,16 +45,71 @@ class ExpandedTenantIsolationTest {
         // 2. Parents Scoping (Linked Child vs Unlinked / Other School)
         $parentUser = $this->createTestUser($this->school1, 'parent', "parent_$marker@test.com");
         $this->linkParentStudent($this->school1, $parentUser, $s1Stu);
+        // Simulate a stale/corrupt relationship whose link says school 1 while
+        // the linked student belongs to school 2. Parent pages must reject it.
+        $this->linkParentStudent($this->school1, $parentUser, $s2Stu);
 
-        // Parent querying leave requests for children
+        $parentChildrenQuery = $this->pdo->prepare(
+            "SELECT st.id FROM parent_student ps
+             JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+             WHERE ps.parent_id = ? AND ps.school_id = ?
+             ORDER BY st.id"
+        );
+        $parentChildrenQuery->execute([$parentUser, $this->school1]);
+        $visibleChildIds = array_map('intval', $parentChildrenQuery->fetchAll(PDO::FETCH_COLUMN));
+        $add('Parents: child roster excludes a linked student whose school differs from relationship school',
+            $visibleChildIds === [$s1Stu] && !in_array($s2Stu, $visibleChildIds, true));
+
+        // Add an unrelated child in the same school so the parent check proves
+        // relationship-based access, not merely school-level filtering.
+        $unlinkedUser = $this->createTestUser($this->school1, 'student', "unlinked_$marker@test.com");
+        $unlinkedStu = $this->createTestStudent($this->school1, $unlinkedUser, "NUMU-$marker", "unlinked_$marker@test.com");
+
+        $linkedLeaveId = $this->createTestLeaveRequest($this->school1, $s1User);
+        $unlinkedLeaveId = $this->createTestLeaveRequest($this->school1, $unlinkedUser);
+        $otherSchoolLeaveId = $this->createTestLeaveRequest($this->school2, $s2User);
+
+        $linkedChildTaskId = $this->createTestTask($this->school1, $s1User, $s1Stu);
+        $unlinkedChildTaskId = $this->createTestTask($this->school1, $s1User, $unlinkedStu);
+        $foreignChildTaskId = $this->createTestTask($this->school2, $s2User, $s2Stu);
+
+        $parentTasksQuery = $this->pdo->prepare(
+            "SELECT t.id FROM tasks t
+             WHERE t.school_id = ?
+               AND t.student_id IN (
+                   SELECT ps.student_id FROM parent_student ps
+                   JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+                   WHERE ps.parent_id = ? AND ps.school_id = ?
+               )
+             ORDER BY t.id"
+        );
+        $parentTasksQuery->execute([$this->school1, $parentUser, $this->school1]);
+        $parentTaskIds = array_map('intval', $parentTasksQuery->fetchAll(PDO::FETCH_COLUMN));
+        $add('Parents: task list exposes a linked child task', in_array($linkedChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list hides an unlinked same-school child task', !in_array($unlinkedChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list hides a different-school task', !in_array($foreignChildTaskId, $parentTaskIds, true));
+        $add('Parents: task list returns exactly the linked child task', $parentTaskIds === [$linkedChildTaskId]);
+
+        // Keep this predicate aligned with leave/index.php. A zero-row or empty
+        // result must fail rather than being accepted by a nonnegative check.
         $parentLeaveQuery = $this->pdo->prepare(
             "SELECT lr.id FROM leave_requests lr
-             JOIN students s ON s.user_id = lr.user_id
-             JOIN parent_student ps ON ps.student_id = s.id
-             WHERE ps.parent_id = ? AND lr.school_id = ?"
+             WHERE lr.school_id = ?
+               AND EXISTS (
+                   SELECT 1 FROM parent_student ps
+                   JOIN students st ON st.id = ps.student_id AND st.school_id = ps.school_id
+                   WHERE st.user_id = lr.user_id
+                     AND ps.parent_id = ?
+                     AND ps.school_id = lr.school_id
+               )"
         );
-        $parentLeaveQuery->execute([$parentUser, $this->school1]);
-        $add('Parents: Parent query resolves only linked child user records', $parentLeaveQuery->rowCount() >= 0);
+        $parentLeaveQuery->execute([$this->school1, $parentUser]);
+        $parentLeaveIds = array_map('intval', $parentLeaveQuery->fetchAll(PDO::FETCH_COLUMN));
+
+        $add('Parents: Parent can read a linked child leave request', in_array($linkedLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent cannot read an unlinked same-school child leave request', !in_array($unlinkedLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent cannot read another school leave request', !in_array($otherSchoolLeaveId, $parentLeaveIds, true));
+        $add('Parents: Parent result contains exactly the linked child leave request', $parentLeaveIds === [$linkedLeaveId]);
 
         // 3. Teachers Scoping
         $t1User = $this->createTestUser($this->school1, 'teacher', "t1_$marker@test.com");
@@ -73,6 +128,21 @@ class ExpandedTenantIsolationTest {
         $attQuery->execute([$this->school1, $s2Stu]);
         $add('Attendance: School 1 query cannot read School 2 student attendance', $attQuery->fetch() === false);
 
+        // Corrupt attendance data must not expose a foreign-school student's name.
+        $foreignAttendanceDate = $this->pdo->query("SELECT DATE_ADD(CURDATE(), INTERVAL 365 DAY)")->fetchColumn();
+        $foreignAttendance = $this->pdo->prepare(
+            "INSERT INTO attendance (school_id, student_id, attendance_date, status)
+             VALUES (?, ?, ?, 'Present')"
+        );
+        $foreignAttendance->execute([$this->school1, $s2Stu, $foreignAttendanceDate]);
+        $foreignAttendanceId = (int)$this->pdo->lastInsertId();
+        $attendanceRecords = getAttendanceRecords(
+            $this->pdo, $this->school1, (string)$foreignAttendanceDate, (string)$foreignAttendanceDate
+        );
+        $attendanceRecordIds = array_map('intval', array_column($attendanceRecords, 'id'));
+        $add('Attendance: attendance listing excludes a student from another school',
+            !in_array($foreignAttendanceId, $attendanceRecordIds, true));
+
         // 5. Grades & Assessments Scoping
         $insCourse1 = $this->createTestCourse($this->school1, "C1-$marker");
         $insCourse2 = $this->createTestCourse($this->school2, "C2-$marker");
@@ -80,6 +150,24 @@ class ExpandedTenantIsolationTest {
         $gradeQuery = $this->pdo->prepare("SELECT id FROM courses WHERE school_id = ? AND id = ?");
         $gradeQuery->execute([$this->school1, $insCourse2]);
         $add('Grades: School 1 query cannot read School 2 course or gradebook', $gradeQuery->fetch() === false);
+
+        $foreignAssessmentTitle = "Foreign assessment $marker";
+        $foreignAssessment = $this->pdo->prepare(
+            "INSERT INTO assessments (school_id, course_id, title, assessment_type, max_marks, weight, created_by)
+             VALUES (?, ?, ?, 'exam', 100, 1, ?)"
+        );
+        $foreignAssessment->execute([$this->school2, $insCourse2, $foreignAssessmentTitle, $t2User]);
+        $foreignAssessmentId = (int)$this->pdo->lastInsertId();
+        // Simulate corrupt cross-tenant data: a school-1 marks row references a
+        // school-2 assessment. The student grade summary must not surface it.
+        $this->pdo->prepare(
+            "INSERT INTO student_marks (school_id, assessment_id, student_id, marks_obtained, graded_by)
+             VALUES (?, ?, ?, 91, ?)"
+        )->execute([$this->school1, $foreignAssessmentId, $s1Stu, $t1User]);
+        $gradeSummary = getStudentGradeSummary($this->pdo, $this->school1, $s1Stu);
+        $summaryTitles = array_column($gradeSummary['rows'], 'title');
+        $add('Grades: student summary excludes a foreign-school assessment referenced by a local mark',
+            !in_array($foreignAssessmentTitle, $summaryTitles, true));
 
         // 6. Fees Scoping
         $insFeeStruct = $this->pdo->prepare("INSERT INTO fee_structures (school_id, title, amount, frequency) VALUES (?, 'Tuition', 500.00, 'one-time')");
@@ -93,6 +181,18 @@ class ExpandedTenantIsolationTest {
         // 7. Invoices Scoping
         $inv1 = $this->createTestInvoice($this->school1, $s1Stu, "INV1-$marker", 300.00);
         $inv2 = $this->createTestInvoice($this->school2, $s2Stu, "INV2-$marker", 300.00);
+
+        // A mismatched local invoice must not render another school's student details.
+        $mismatchedInvoice = $this->pdo->prepare(
+            "INSERT INTO invoices (school_id, student_id, fee_structure_id, invoice_number, title, amount, due_date, status, created_by)
+             VALUES (?, ?, NULL, ?, 'Tenant mismatch fixture', 125.00, CURDATE(), 'unpaid', ?)"
+        );
+        $mismatchedInvoice->execute([$this->school1, $s2Stu, "INV-MISMATCH-$marker", $s1User]);
+        $mismatchedInvoiceId = (int)$this->pdo->lastInsertId();
+        $schoolOneInvoices = getInvoices($this->pdo, $this->school1);
+        $schoolOneInvoiceIds = array_map('intval', array_column($schoolOneInvoices, 'id'));
+        $add('Invoices: invoice list excludes a foreign-school student with a mismatched local invoice',
+            !in_array($mismatchedInvoiceId, $schoolOneInvoiceIds, true));
 
         $invQuery = $this->pdo->prepare("SELECT id FROM invoices WHERE school_id = ? AND id = ?");
         $invQuery->execute([$this->school1, $inv2]);
@@ -129,7 +229,18 @@ class ExpandedTenantIsolationTest {
         $add('Exports: CSV export query for School 1 filters out School 2 email addresses', $exportQuery->fetch() === false);
 
         // Cleanup
-        $this->cleanupTestRecords([$s1Stu, $s2Stu], [$s1User, $s2User, $parentUser, $t1User, $t2User], [$insCourse1, $insCourse2], [$inv1, $inv2], [$feeStruct1], [$msg2Id], [$att1Id]);
+        $this->cleanupTestRecords(
+            [$s1Stu, $s2Stu, $unlinkedStu],
+            [$s1User, $s2User, $parentUser, $unlinkedUser, $t1User, $t2User],
+            [$insCourse1, $insCourse2],
+            [$inv1, $inv2, $mismatchedInvoiceId],
+            [$feeStruct1],
+            [$msg2Id],
+            [$att1Id, $foreignAttendanceId],
+            [$linkedLeaveId, $unlinkedLeaveId, $otherSchoolLeaveId],
+            [$linkedChildTaskId, $unlinkedChildTaskId, $foreignChildTaskId],
+            [[$parentUser, $s1Stu], [$parentUser, $s2Stu]]
+        );
 
         return $results;
     }
@@ -169,9 +280,43 @@ class ExpandedTenantIsolationTest {
         return (int)$this->pdo->lastInsertId();
     }
 
-    private function cleanupTestRecords(array $students, array $users, array $courses, array $invoices, array $fees, array $notes, array $attendance): void {
+    private function createTestTask(int $schoolId, int $userId, int $studentId): int {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO tasks (school_id, user_id, student_id, title, description, priority, status)
+             VALUES (?, ?, ?, 'Tenant isolation task fixture', 'Parent access regression fixture', 'Medium', 'Pending')"
+        );
+        $stmt->execute([$schoolId, $userId, $studentId]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    private function createTestLeaveRequest(int $schoolId, int $userId): int {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO leave_requests (school_id, user_id, leave_type, start_date, end_date, reason, status)
+             VALUES (?, ?, 'Sick', CURDATE(), CURDATE(), 'Tenant isolation fixture', 'Pending')"
+        );
+        $stmt->execute([$schoolId, $userId]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    private function cleanupTestRecords(
+        array $students,
+        array $users,
+        array $courses,
+        array $invoices,
+        array $fees,
+        array $notes,
+        array $attendance,
+        array $leaveRequests,
+        array $tasks,
+        array $parentLinks
+    ): void {
         foreach ($invoices as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM invoices WHERE id = ?")->execute([$id]); }
+        foreach ($leaveRequests as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM leave_requests WHERE id = ?")->execute([$id]); }
+        foreach ($tasks as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM tasks WHERE id = ?")->execute([$id]); }
         foreach ($attendance as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM attendance WHERE id = ?")->execute([$id]); }
+        foreach ($parentLinks as [$parentId, $studentId]) {
+            $this->pdo->prepare("DELETE FROM parent_student WHERE parent_id = ? AND student_id = ?")->execute([$parentId, $studentId]);
+        }
         foreach ($students as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$id]); }
         foreach ($users as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$id]); }
         foreach ($courses as $id) { if ($id > 0) $this->pdo->prepare("DELETE FROM courses WHERE id = ?")->execute([$id]); }

@@ -69,6 +69,9 @@ $requestHost = strtolower((string)parse_url('http://' . ($_SERVER['HTTP_HOST'] ?
 $isLocalDev = (APP_ENV === 'local' || APP_ENV === 'development')
     && (PHP_SAPI === 'cli' || in_array($requestHost, ['localhost', '127.0.0.1', '::1'], true));
 $isTestEnv = (APP_ENV === 'test' || APP_ENV === 'testing');
+$isMigrationDryRun = defined('MIGRATION_RUNNING')
+    && PHP_SAPI === 'cli'
+    && in_array('--dry-run', $_SERVER['argv'] ?? [], true);
 
 // Load external hosting configuration if available
 if (file_exists(__DIR__ . '/db_config.php')) {
@@ -188,7 +191,7 @@ $connectionErrors = [];
 // whose MySQL listens on a non-default port (e.g. XAMPP on 3307) pays the
 // connect timeout for every dead candidate on every single page load.
 $dbTargetCache = dirname(__DIR__) . '/storage/cache/db_target.json';
-if ($isLocalDev && !$isTestEnv && is_file($dbTargetCache)) {
+if ($isLocalDev && !$isTestEnv && !$isMigrationDryRun && is_file($dbTargetCache)) {
     $cachedTarget = json_decode((string)@file_get_contents($dbTargetCache), true);
     if (is_array($cachedTarget) && !empty($cachedTarget['host']) && !empty($cachedTarget['port'])) {
         array_unshift($targets, [
@@ -220,7 +223,7 @@ foreach ($targets as $target) {
 
 // Self-healing (local CLI only): if MySQL is not running, try to start XAMPP mysqld.
 // Never do this from a web request: starting processes from HTTP is unsafe.
-if (!$serverPdo && $isLocalDev && PHP_SAPI === 'cli' && PHP_OS_FAMILY === 'Windows') {
+if (!$serverPdo && $isLocalDev && !$isMigrationDryRun && PHP_SAPI === 'cli' && PHP_OS_FAMILY === 'Windows') {
     $mysqldPath = 'F:\\Xampp\\mysql\\bin\\mysqld.exe';
     $myIniPath = 'F:\\Xampp\\mysql\\bin\\my.ini';
     if (file_exists($mysqldPath)) {
@@ -247,7 +250,7 @@ if (!$serverPdo && $isLocalDev && PHP_SAPI === 'cli' && PHP_OS_FAMILY === 'Windo
     }
 }
 
-if ($serverPdo && $isLocalDev && !$isTestEnv) {
+if ($serverPdo && $isLocalDev && !$isTestEnv && !$isMigrationDryRun) {
     // Persist the working local endpoint so the next request connects first-try.
     @file_put_contents(
         $dbTargetCache,
@@ -288,30 +291,40 @@ if (!defined('DB_HOST')) define('DB_HOST', $workingHost);
 if (!defined('DB_PORT')) define('DB_PORT', $workingPort);
 if (!defined('DB_PASS')) define('DB_PASS', $workingPass);
 
-// Ensure the application database exists; create if missing (do NOT auto-import schema in production)
+// Ensure the application database exists; dry-run migration previews must never create it.
+$databaseExists = false;
 try {
     $exists = $serverPdo->query(
         "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = " . $serverPdo->quote(DB_NAME)
     )->fetchColumn();
+    $databaseExists = (bool)$exists;
 
-    if (!$exists && ($isLocalDev || $isTestEnv || getenv('DB_ALLOW_CREATE') === '1')) {
+    if (!$exists && !$isMigrationDryRun && ($isLocalDev || $isTestEnv || getenv('DB_ALLOW_CREATE') === '1')) {
         $serverPdo->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $databaseExists = true;
         error_log("Database '" . DB_NAME . "' created. Run 'php database/migrate.php' to apply schema.");
-    } elseif (!$exists) {
+    } elseif (!$exists && !$isMigrationDryRun) {
         error_log("Database '" . DB_NAME . "' does not exist and automatic creation is disabled. Create it and run 'php database/migrate.php'.");
         http_response_code(503);
         exit('Database is not configured for this installation.');
-    } else {
+    } elseif ($exists) {
         // Check if schema_migrations table exists (canonical migrations applied)
         $tblExists = $serverPdo->query(
             "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = " . $serverPdo->quote(DB_NAME) . " AND TABLE_NAME = 'schema_migrations'"
         )->fetchColumn();
         if (!$tblExists && !$isTestEnv && !$isLocalDev) {
-            error_log("Database '$DB_NAME' exists but canonical migrations not applied. Run 'php database/migrate.php'.");
+            error_log("Database '" . DB_NAME . "' exists but canonical migrations not applied. Run 'php database/migrate.php'.");
         }
     }
 } catch (PDOException $e) {
     error_log("Database bootstrap notice: " . $e->getMessage());
+}
+
+if ($isMigrationDryRun && !$databaseExists) {
+    // Connect only to the MySQL server. The migration runner can then report
+    // every migration as pending without creating the missing database.
+    $pdo = $serverPdo;
+    return;
 }
 
 // Connect directly to the application database

@@ -48,6 +48,17 @@ if (!$schoolId) {
 } elseif (isTeacher()) {
     $baseWhere = 't.school_id = ? AND t.user_id = ?';
     $baseParams = [currentSchoolId(), $user_id];
+} elseif (isParent()) {
+    // Parents can see only tasks assigned to a linked child in their school.
+    $baseWhere = 't.school_id = ? AND t.student_id IN (
+        SELECT ps.student_id
+        FROM parent_student ps
+        JOIN students linked_student
+          ON linked_student.id = ps.student_id
+         AND linked_student.school_id = ps.school_id
+        WHERE ps.parent_id = ? AND ps.school_id = ?
+    )';
+    $baseParams = [(int)$schoolId, (int)$user_id, (int)$schoolId];
 } else {
     // Student sees their assigned tasks within their own school
     $stStmt = $pdo->prepare("SELECT id FROM students WHERE user_id = ? AND school_id = ?");
@@ -99,8 +110,8 @@ try {
     // Fetch tasks
     $sql = "SELECT t.*, s.full_name as student_name, s.student_number, c.course_name, c.course_code 
             FROM tasks t 
-            LEFT JOIN students s ON t.student_id = s.id 
-            LEFT JOIN courses c ON t.course_id = c.id 
+            LEFT JOIN students s ON t.student_id = s.id AND s.school_id = t.school_id 
+            LEFT JOIN courses c ON t.course_id = c.id AND c.school_id = t.school_id 
             WHERE $whereClause 
             ORDER BY t.created_at DESC 
             LIMIT $perPage OFFSET $offset";

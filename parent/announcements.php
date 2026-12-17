@@ -13,7 +13,7 @@ try {
     $stmt = $pdo->prepare("
         SELECT a.*, u.full_name AS author_name
         FROM announcements a
-        LEFT JOIN users u ON u.id = a.created_by
+        LEFT JOIN users u ON u.id = a.created_by AND u.school_id = a.school_id
         WHERE a.school_id = ? AND a.is_active = 1
           AND a.start_date <= NOW() AND (a.end_date IS NULL OR a.end_date >= NOW())
           AND (a.target_roles = 'all' OR a.target_roles = 'parent')

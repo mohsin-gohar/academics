@@ -173,6 +173,16 @@ function ensureTestFixture(PDO $pdo): void
              ON DUPLICATE KEY UPDATE school_id = 2, user_id = 8, student_id = 3, course_id = 2, status = 'Pending'"
         )->execute();
 
+        // Same-school task for a student who is NOT linked to the demo parent.
+        // Used to verify parent task detail pages enforce relationship-level access.
+        $pdo->prepare(
+            "INSERT INTO tasks (id, school_id, user_id, student_id, course_id, title, description, priority, status, due_date)
+             VALUES (3, 1, 5, 1, 1, 'Unlinked Child Task', 'Parent access denial fixture', 'Medium', 'Pending',
+                     DATE_ADD(CURDATE(), INTERVAL 7 DAY))
+             ON DUPLICATE KEY UPDATE school_id = 1, user_id = 5, student_id = 1, course_id = 1,
+                 title = 'Unlinked Child Task', status = 'Pending'"
+        )->execute();
+
         $pdo->prepare(
             "INSERT INTO assessments (id, school_id, course_id, title, assessment_type, max_marks, weight, due_date, created_by)
              VALUES (1, 1, 1, 'Test Assessment', 'exam', 100, 1, DATE_ADD(CURDATE(), INTERVAL 7 DAY), 1)

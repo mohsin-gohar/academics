@@ -159,13 +159,48 @@ function apply_migration(PDO $pdo, string $version, string $sql): bool
         foreach ($statements as $stmt) {
             $stmt = trim($stmt);
             if ($stmt !== '') {
-                // Use query() + fetchAll() so statements that return result sets
-                // (e.g. SET @x = (SELECT ...)) are drained instead of leaving an
-                // active unbuffered query that breaks subsequent exec() calls.
-                $res = $pdo->query($stmt);
-                if ($res instanceof PDOStatement) {
-                    $res->fetchAll();
-                    $res->closeCursor();
+                try {
+                    // Use query() + fetchAll() so statements that return result sets
+                    // (e.g. SET @x = (SELECT ...)) are drained instead of leaving an
+                    // active unbuffered query that breaks subsequent exec() calls.
+                    $res = $pdo->query($stmt);
+                    if ($res instanceof PDOStatement) {
+                        $res->fetchAll();
+                        $res->closeCursor();
+                    }
+                } catch (PDOException $e) {
+                    // Compatibility guard: legacy schemas may already lack an index a
+                    // historical migration drops. Treat missing-index DROP INDEX as a
+                    // no-op so fresh legacy upgrades can complete without editing
+                    // already-applied migration checksums.
+                    $msg = $e->getMessage();
+                    $mysqlErrorCode = (int)($e->errorInfo[1] ?? 0);
+
+                    // split_sql_statements intentionally keeps leading SQL comments.
+                    // Compare the normalized statement exactly so unrelated DDL errors
+                    // are never swallowed by this legacy compatibility exception.
+                    $normalizedStatement = trim($stmt);
+                    do {
+                        $before = $normalizedStatement;
+                        $normalizedStatement = preg_replace(
+                            '/^\s*(?:--[^\r\n]*(?:\r?\n|$)|\#[^\r\n]*(?:\r?\n|$)|\/\*.*?\*\/)\s*/s',
+                            '',
+                            $normalizedStatement
+                        );
+                    } while ($normalizedStatement !== $before);
+                    $normalizedStatement = preg_replace('/\s+/', ' ', trim($normalizedStatement));
+
+                    $isSpecificLegacyIndexDrop = preg_match(
+                        '/^ALTER\s+TABLE\s+`?enrollments`?\s+DROP\s+INDEX\s+`?uq_enrollment`?$/i',
+                        $normalizedStatement
+                    ) === 1;
+                    $isMissingIndex = $mysqlErrorCode === 1091 || strpos($msg, '1091') !== false;
+
+                    if ($isMissingIndex && $isSpecificLegacyIndexDrop) {
+                        echo "[compat: legacy uq_enrollment index already absent; ignored] ";
+                        continue;
+                    }
+                    throw $e;
                 }
             }
         }
@@ -282,8 +317,10 @@ function run_migrations(bool $dryRun = false): void
 
     if (!$dryRun) {
         prepare_legacy_users_schema($pdo);
+        ensure_schema_table($pdo);
     }
-    ensure_schema_table($pdo);
+    // A dry run may inspect an existing schema_migrations table, but it must
+    // not create that table or perform legacy schema preflight changes.
     $appliedChecksums = get_applied_migration_checksums($pdo);
     $applied = array_keys($appliedChecksums);
     $files = get_migration_files();

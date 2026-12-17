@@ -34,9 +34,9 @@ $contactError = $_GET['contact_error'] ?? '';
     <!-- SECTION 1: HERO SECTION (Pixel-Matched to Image 2) -->
     <section class="learnify-hero-section">
         <div class="container py-lg-5">
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center gy-5 gx-4">
                 <!-- Left Title & Lead -->
-                <div class="col-lg-6">
+                <div class="col-12 col-lg-6">
                     <h1 class="learnify-hero-title mb-4" style="font-family: 'Plus Jakarta Sans', sans-serif;">
                         Run your school<br>with clarity<br>and confidence
                     </h1>
@@ -54,7 +54,7 @@ $contactError = $_GET['contact_error'] ?? '';
                 </div>
 
                 <!-- Right Hero Image with 3 Floating Badges (Image 2) -->
-                <div class="col-lg-6 position-relative text-center">
+                <div class="col-12 col-lg-6 position-relative text-center">
                     <div class="position-relative d-inline-block" style="max-width: 520px; width: 100%;">
                         <!-- Floating Badge 1: Top Left (Course is started) -->
                         <div class="learnify-floating-badge badge-started">
@@ -96,7 +96,7 @@ $contactError = $_GET['contact_error'] ?? '';
 
             <div class="row g-4 justify-content-center">
                 <!-- Card 1: 125+ University -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="achievement-card">
                         <div class="achievement-icon-wrap" style="background-color: #fef3c7; color: #d97706;">
                             <i class="fas fa-university"></i>
@@ -109,7 +109,7 @@ $contactError = $_GET['contact_error'] ?? '';
                 </div>
 
                 <!-- Card 2: 304+ School -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="achievement-card">
                         <div class="achievement-icon-wrap" style="background-color: #fee2e2; color: #dc2626;">
                             <i class="fas fa-school"></i>
@@ -122,7 +122,7 @@ $contactError = $_GET['contact_error'] ?? '';
                 </div>
 
                 <!-- Card 3: 50K+ Students -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="achievement-card">
                         <div class="achievement-icon-wrap" style="background-color: #e0f2fe; color: #0284c7;">
                             <i class="fas fa-user-graduate"></i>
@@ -146,15 +146,15 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 1: View Student Screen (Image 2) -->
-            <div class="row align-items-center g-5 mb-5 pb-lg-4">
-                <div class="col-lg-6">
+            <div class="row align-items-center gy-5 gx-4 mb-5 pb-lg-4">
+                <div class="col-12 col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80" 
                              alt="View Student Screen" 
                              loading="lazy">
                     </div>
                 </div>
-                <div class="col-lg-6 ps-lg-5">
+                <div class="col-12 col-lg-6 ps-lg-5">
                     <h3 class="fw-bold text-dark mb-3" style="font-size: 2.1rem; font-family: 'Plus Jakarta Sans', sans-serif;">View Student Screen</h3>
                     <p class="text-muted mb-4" style="line-height: 1.8; font-size: 1.1rem;">
                         Teacher can see everything your students are doing on their computers. Be able to see at a glance who is on track and who needs some extra help.
@@ -166,15 +166,15 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 2: Assignment & Quiz (Matching Image 2 Top Right) -->
-            <div class="row align-items-center g-5 mb-5 pb-lg-4 flex-lg-row-reverse">
-                <div class="col-lg-6">
+            <div class="row align-items-center gy-5 gx-4 mb-5 pb-lg-4 flex-lg-row-reverse">
+                <div class="col-12 col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80" 
                              alt="Assignment & Quiz" 
                              loading="lazy">
                     </div>
                 </div>
-                <div class="col-lg-6 pe-lg-5">
+                <div class="col-12 col-lg-6 pe-lg-5">
                     <h3 class="fw-bold text-dark mb-3" style="font-size: 2.1rem; font-family: 'Plus Jakarta Sans', sans-serif;">Assignment & Quiz</h3>
                     <p class="text-muted mb-4" style="line-height: 1.8; font-size: 1.1rem;">
                         Teacher can create a assignment or quiz or in Classroom and also schedule it to post later, add a due date and time and add attachments.
@@ -186,15 +186,15 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <!-- Feature Row 3: Automatically Grading (Matching Image 2) -->
-            <div class="row align-items-center g-5">
-                <div class="col-lg-6">
+            <div class="row align-items-center gy-5 gx-4">
+                <div class="col-12 col-lg-6">
                     <div class="feature-img-box">
                         <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80" 
                              alt="Automatically Grading" 
                              loading="lazy">
                     </div>
                 </div>
-                <div class="col-lg-6 ps-lg-5">
+                <div class="col-12 col-lg-6 ps-lg-5">
                     <h3 class="fw-bold text-dark mb-3" style="font-size: 2.1rem; font-family: 'Plus Jakarta Sans', sans-serif;">Automatically Grading</h3>
                     <p class="text-muted mb-4" style="line-height: 1.8; font-size: 1.1rem;">
                         It automatically grade the quiz and import the grades into Classroom. Students can see their grades after teacher review their answers.
@@ -217,7 +217,7 @@ $contactError = $_GET['contact_error'] ?? '';
             </div>
 
             <div class="row justify-content-center">
-                <div class="col-lg-9 col-xl-8">
+                <div class="col-12 col-lg-9 col-xl-8">
                     <div class="es-price-card es-trial-card is-featured">
                         <span class="es-price-badge">No credit card required</span>
 
@@ -266,7 +266,7 @@ $contactError = $_GET['contact_error'] ?? '';
 
             <div class="row g-4">
                 <!-- Card 1: Easy Collaborating -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="testimonial-card">
                         <div>
                             <h5 class="fw-bold text-dark mb-3" style="font-size: 1.25rem;">Easy Collaborating</h5>
@@ -289,7 +289,7 @@ $contactError = $_GET['contact_error'] ?? '';
                 </div>
 
                 <!-- Card 2: Very Efficient -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="testimonial-card">
                         <div>
                             <h5 class="fw-bold text-dark mb-3" style="font-size: 1.25rem;">Very Efficient</h5>
@@ -312,7 +312,7 @@ $contactError = $_GET['contact_error'] ?? '';
                 </div>
 
                 <!-- Card 3: Time Saving -->
-                <div class="col-md-4">
+                <div class="col-12 col-md-4">
                     <div class="testimonial-card">
                         <div>
                             <h5 class="fw-bold text-dark mb-3" style="font-size: 1.25rem;">Time Saving</h5>
@@ -348,7 +348,7 @@ $contactError = $_GET['contact_error'] ?? '';
     <section id="contact" class="es-contact-section py-5">
         <div class="container py-lg-4">
             <div class="row g-4 g-lg-5 align-items-center">
-                <div class="col-lg-5">
+                <div class="col-12 col-lg-5">
                     <span class="es-eyebrow">Contact us</span>
                     <h2 class="fw-bold mb-3" style="font-size: 2.2rem; letter-spacing: -0.03em; color: var(--learnify-heading, #0f172a); font-family: 'Plus Jakarta Sans', sans-serif;">Talk to the Academics team</h2>
                     <p class="text-muted mb-4" style="line-height: 1.8;">Questions about onboarding or bringing your school onto Academics? Send us a message and we will get back to you.</p>
@@ -367,7 +367,7 @@ $contactError = $_GET['contact_error'] ?? '';
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-7">
+                <div class="col-12 col-lg-7">
                     <div class="es-contact-card">
                         <?php if ($contactSuccess): ?>
                             <div class="alert alert-success"><i class="fas fa-check-circle me-2"></i>Thanks! Your message has been sent. We will reply soon.</div>
@@ -382,11 +382,11 @@ $contactError = $_GET['contact_error'] ?? '';
                                 <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
                             </div>
                             <div class="row g-3">
-                                <div class="col-md-6">
+                                <div class="col-12 col-md-6">
                                     <label class="form-label">Your name</label>
                                     <input type="text" name="name" class="form-control" required maxlength="100" placeholder="Your name">
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-12 col-md-6">
                                     <label class="form-label">Email</label>
                                     <input type="email" name="email" class="form-control" required maxlength="150" placeholder="you@example.com">
                                 </div>
@@ -414,7 +414,7 @@ $contactError = $_GET['contact_error'] ?? '';
         <div class="container py-lg-3">
             <div class="ready-cta-banner">
                 <div class="row align-items-center g-4">
-                    <div class="col-md-7 ps-md-4">
+                    <div class="col-12 col-md-7 ps-md-4">
                         <h2 class="fw-bold text-dark mb-3" style="font-size: 2.45rem; line-height: 1.25; font-family: 'Plus Jakarta Sans', sans-serif;">
                             Ready to bring your school online with Academics?
                         </h2>
@@ -422,7 +422,7 @@ $contactError = $_GET['contact_error'] ?? '';
                             Start your free month
                         </a>
                     </div>
-                    <div class="col-md-5 text-center text-md-end">
+                    <div class="col-12 col-md-5 text-center text-md-end">
                         <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=500&q=80" 
                              alt="Student giving two thumbs up" 
                              loading="lazy"
