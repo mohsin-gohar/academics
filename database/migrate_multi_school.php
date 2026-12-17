@@ -201,8 +201,11 @@ $schools = [
 foreach ($schools as $s) {
     $exists = q($pdo, "SELECT id FROM schools WHERE school_code = ?", [$s['school_code']])->fetchColumn();
     if (!$exists) {
-        q($pdo, "INSERT INTO schools (school_name, school_code, school_email, school_phone, school_address, primary_color, secondary_color, motto, website, subscription_plan, is_active) VALUES (?,?,?,?,?,?,?,?,?,?,1)",
-            [$s['school_name'], $s['school_code'], $s['school_email'], $s['school_phone'], $s['school_address'], $s['primary_color'], $s['secondary_color'], $s['motto'], $s['website'], $s['subscription_plan']]);
+        // owner_name is NOT NULL in the reconciled schema; default to the
+        // school name when a migration seed entry does not name an owner.
+        $s += ['owner_name' => $s['school_name']];
+        q($pdo, "INSERT INTO schools (school_name, school_code, school_email, school_phone, school_address, owner_name, primary_color, secondary_color, motto, website, subscription_plan, is_active) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)",
+            [$s['school_name'], $s['school_code'], $s['school_email'], $s['school_phone'], $s['school_address'], $s['owner_name'], $s['primary_color'], $s['secondary_color'], $s['motto'], $s['website'], $s['subscription_plan']]);
         echo "[ok] seeded {$s['school_code']}\n";
     }
 }

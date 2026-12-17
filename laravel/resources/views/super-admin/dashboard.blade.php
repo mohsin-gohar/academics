@@ -17,7 +17,7 @@
                 <h2 class="text-2xl font-extrabold text-[#14243B]">Platform Super Admin Console</h2>
                 <p class="text-sm text-[#667085] mb-0">Multi-tenant SaaS overview across all onboarded schools.</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a href="{{ route('super-admin.schools.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">
                     <i class="fas fa-school me-1.5"></i> Manage Schools
                 </a>
