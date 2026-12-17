@@ -104,7 +104,7 @@ class SectionsController extends Controller
     private function scopedSection(string $id): Section
     {
         $user = Auth::user();
-        $section = Section::find($id);
+        $section = Section::findForAuthorization($id);
 
         if (! $section) {
             abort(404);

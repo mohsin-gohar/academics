@@ -28,9 +28,6 @@ jobs:
           extensions: mbstring, pdo, pdo_mysql, openssl, json, curl, fileinfo
           coverage: none
 
-      - name: Install production PHP dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress --no-dev --optimize-autoloader
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -44,24 +41,14 @@ jobs:
       - name: Build production frontend assets
         run: npm run build
 
-      - name: Verify deployment separation (Laravel app only)
-        run: php ../scripts/deploy_manifest.php laravel --verify
-
       - name: Stage the Laravel-only package
-        run: |
-          rm -rf ../deploy-package
-          mkdir -p ../deploy-package/laravel
-          rsync -a ./ ../deploy-package/laravel/ \
-            --exclude '.env' --exclude '.env.*' \
-            --exclude 'tests/' --exclude 'node_modules/' \
-            --exclude 'storage/logs/*' --exclude 'storage/framework/*' \
-            --exclude 'bootstrap/cache/*.php' \
-            --exclude 'public/hot' --exclude '.git*' \
-            --exclude 'database/*.sqlite'
-          test -f ../deploy-package/laravel/public/index.php
-          test ! -e ../deploy-package/laravel/.env
-          test ! -e ../deploy-package/laravel/auth
-          test ! -e ../deploy-package/laravel/includes
+        run: php ../scripts/deploy_manifest.php laravel --stage=../deploy-package
+
+      - name: Install locked production dependencies in the package
+        run: composer --working-dir=../deploy-package/laravel install --prefer-dist --no-interaction --no-progress --no-dev --optimize-autoloader --no-scripts
+
+      - name: Verify the files that will be archived
+        run: php ../scripts/deploy_manifest.php laravel --package-dir=../deploy-package --verify
 
       - name: Archive the package
         run: tar -czf laravel-deploy.tar.gz -C ../deploy-package laravel

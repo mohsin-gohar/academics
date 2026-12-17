@@ -253,7 +253,7 @@ class StudentsController extends Controller
     private function scopedStudent(string $id): Student
     {
         $user = Auth::user();
-        $student = Student::find($id);
+        $student = Student::findForAuthorization($id);
 
         if (! $student) {
             abort(404);

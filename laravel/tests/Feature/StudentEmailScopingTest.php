@@ -81,9 +81,12 @@ class StudentEmailScopingTest extends TestCase
             ->assertSessionHasNoErrors();
 
         // Two student profiles share the email; two distinct logins exist.
-        $this->assertSame(2, \App\Models\Student::where('email', 'login@example.com')->count());
-        $this->assertSame(4, User::count());
-        $logins = User::where('email', 'like', '%login%')->orderBy('id')->pluck('email')->all();
+        // The count is over the whole table on purpose: the assertion is that
+        // two schools each stored a profile with the same email, so the
+        // tenant scope must be bypassed here.
+        $this->assertSame(2, \App\Models\Student::withoutGlobalScope('tenantSchool')->where('email', 'login@example.com')->count());
+        $this->assertSame(4, User::withoutGlobalScope('tenantSchool')->count());
+        $logins = User::withoutGlobalScope('tenantSchool')->where('email', 'like', '%login%')->orderBy('id')->pluck('email')->all();
         $this->assertSame(2, count($logins));
         $this->assertNotEquals($logins[0], $logins[1]);
     }

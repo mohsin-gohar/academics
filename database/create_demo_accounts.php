@@ -73,7 +73,7 @@ if (preg_match('/prod|live|production/i', (string)DB_NAME)) {
 $allowlist = array_filter(array_map('trim', explode(',', (string)(
     getenv('FIXTURE_DB_ALLOWLIST') ?: getenv('DB_NAME_TEST') ?: ''
 ))));
-if ($allowlist && !in_array(DB_NAME, $allowlist, true)) {
+if (!in_array(DB_NAME, $allowlist, true)) {
     demo_fail('Database "' . DB_NAME . '" is not in the allowlist (' . implode(',', $allowlist) . ').');
 }
 

@@ -12,7 +12,7 @@ class UpdateSectionRequest extends StoreSectionRequest
      */
     public function authorize(): bool
     {
-        $section = Section::find($this->route('id'));
+        $section = Section::findForAuthorization($this->route('id'));
 
         if (! $section) {
             return true;

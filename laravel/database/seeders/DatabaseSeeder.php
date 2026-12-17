@@ -10,6 +10,12 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $password = config('app.demo_seed_password');
+        if (! app()->environment('local', 'testing') || ! is_string($password) || strlen($password) < 20) {
+            throw new \RuntimeException('Demo seeding needs a local or test environment and DEMO_SEED_PASSWORD of at least 20 characters.');
+        }
+
+        $demoHash = Hash::make($password);
         $now = now();
         $today = $now->toDateString();
 
@@ -20,15 +26,13 @@ class DatabaseSeeder extends Seeder
                 'school_id' => null,
                 'full_name' => 'Platform Super Admin',
                 'email' => $superAdminEmail,
-                'password' => Hash::make('Acad#b981e86f9c9Z!'),
+                'password' => $demoHash,
                 'role' => 'super_admin',
                 'is_active' => 1,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
         }
-
-        $demoHash = Hash::make('ClientDemo#2026!');
 
         $schoolsData = [
             [

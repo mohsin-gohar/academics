@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,13 @@ class Notification extends Model
         'is_read' => 'boolean',
         'read_at' => 'datetime',
     ];
+
+    /** Platform notices are visible only to their intended recipient. */
+    public function scopeForRecipient(Builder $query, User $user): Builder
+    {
+        return $query->where('user_id', $user->id)
+            ->where(fn (Builder $school) => $school->where('school_id', $user->school_id)->orWhereNull('school_id'));
+    }
 
     public function user(): BelongsTo
     {

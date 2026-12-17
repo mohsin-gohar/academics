@@ -99,7 +99,7 @@ class ClassesController extends Controller
     private function scopedSchoolClass(string $id): SchoolClass
     {
         $user = Auth::user();
-        $class = SchoolClass::find($id);
+        $class = SchoolClass::findForAuthorization($id);
 
         if (! $class) {
             abort(404);

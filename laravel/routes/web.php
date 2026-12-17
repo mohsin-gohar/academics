@@ -169,6 +169,15 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
 
     // ----- Academic: Classes & Sections -----
     Route::prefix('academic')->name('academic.')->group(function () {
+        Route::get('/subjects', [\App\Http\Controllers\Academic\SubjectsController::class, 'index'])
+            ->middleware('role.only:school_admin,admin,principal,teacher')->name('subjects.index');
+        Route::middleware('role.only:school_admin,admin,principal')->group(function () {
+            Route::get('/subjects/create', [\App\Http\Controllers\Academic\SubjectsController::class, 'create'])->name('subjects.create');
+            Route::post('/subjects', [\App\Http\Controllers\Academic\SubjectsController::class, 'store'])->name('subjects.store');
+            Route::get('/subjects/{id}/edit', [\App\Http\Controllers\Academic\SubjectsController::class, 'edit'])->whereNumber('id')->name('subjects.edit');
+            Route::put('/subjects/{id}', [\App\Http\Controllers\Academic\SubjectsController::class, 'update'])->whereNumber('id')->name('subjects.update');
+        });
+
         // Students and parents are not allowed into the academic administration
         // screens (see AcademicClassesTest / AcademicSectionsTest).
         Route::middleware(['role'])->group(function () {

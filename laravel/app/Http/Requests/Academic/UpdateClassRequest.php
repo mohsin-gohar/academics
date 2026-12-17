@@ -14,7 +14,7 @@ class UpdateClassRequest extends StoreClassRequest
      */
     public function authorize(): bool
     {
-        $class = SchoolClass::find($this->route('id'));
+        $class = SchoolClass::findForAuthorization($this->route('id'));
 
         if (! $class) {
             // Let the controller produce a 404.

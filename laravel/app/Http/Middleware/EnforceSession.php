@@ -81,6 +81,24 @@ class EnforceSession
             }
         }
 
-        return $next($request);
+        // Defense-in-depth tenant binding: every Eloquent model using the
+        // BelongsToSchool concern now scopes itself to this school without
+        // each query site having to remember. Super admins are bound to no
+        // tenant (they manage all schools by design).
+        Auth::setUser($fresh);
+        $app = app();
+        $hasPreviousTenant = $app->bound('tenant.school_id');
+        $previousTenant = $hasPreviousTenant ? $app->make('tenant.school_id') : null;
+        $app->instance('tenant.school_id', $fresh->isSuperAdmin() ? null : $fresh->school_id);
+
+        try {
+            return $next($request);
+        } finally {
+            if ($hasPreviousTenant) {
+                $app->instance('tenant.school_id', $previousTenant);
+            } else {
+                $app->forgetInstance('tenant.school_id');
+            }
+        }
     }
 }

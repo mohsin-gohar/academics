@@ -300,7 +300,7 @@ Lab account passwords are deliberately not published in this repository. They ar
 | Student | `student@edusphere.com` | (local developer note) | Demo School only |
 | Parent | `parent@edusphere.com` | (local developer note) | Demo School only |
 
-The application does **not** insert these accounts on startup unless `ALLOW_DEMO_ACCOUNTS=1` and the request is localhost. New staff and students created in the app do not receive a password on screen. They get a one-time setup email.
+Provision local demo accounts explicitly with `php database/create_demo_accounts.php` against an allowlisted disposable database. The command generates one-time setup credentials. New staff and students created through Academics get a one-time setup email.
 
 ### Production accounts and email
 

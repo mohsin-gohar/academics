@@ -2,6 +2,8 @@
 
 return [
 
+    'demo_seed_password' => env('DEMO_SEED_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Name
