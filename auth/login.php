@@ -11,7 +11,7 @@ if (isLoggedIn()) {
 }
 
 $error = $_GET['error'] ?? '';
-$success = $_GET['success'] ?? '';
+$success = $_GET['success'] ?? ($_GET['message'] ?? '');
 
 // Resolve a school from the subdomain, or from ?school=subdomain / ?school=SCH001.
 $contextSchool = saas_bootstrap_school_context($pdo);

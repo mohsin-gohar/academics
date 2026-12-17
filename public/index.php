@@ -14,6 +14,7 @@ $sql = "SELECT s.*,
         (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role='teacher' AND u.is_active=1) AS teacher_count
         FROM schools s
         WHERE s.is_active = 1
+          AND s.school_code IS NOT NULL
           AND (s.status IS NULL OR s.status <> 'suspended')
           AND (s.status <> 'trial' OR s.trial_ends_at IS NULL OR s.trial_ends_at >= NOW())";
 $params = [];
@@ -102,8 +103,8 @@ p.lead{color:#64748b;max-width:620px;margin:0}
                 <span><i class="fas fa-chalkboard-teacher"></i><?php echo (int)$s['teacher_count']; ?> teachers</span>
             </div>
             <div class="actions">
-                <a class="btn-main" href="school.php?code=<?php echo urlencode($s['school_code']); ?>">Visit School</a>
-                <a class="btn-sec" href="school_events.php?code=<?php echo urlencode($s['school_code']); ?>" aria-label="View events for <?php echo e($s['school_name']); ?>"><i class="far fa-calendar" aria-hidden="true"></i></a>
+                <a class="btn-main" href="school.php?code=<?php echo urlencode((string)($s['school_code'] ?? '')); ?>">Visit School</a>
+                <a class="btn-sec" href="school_events.php?code=<?php echo urlencode((string)($s['school_code'] ?? '')); ?>" aria-label="View events for <?php echo e($s['school_name']); ?>"><i class="far fa-calendar" aria-hidden="true"></i></a>
             </div>
         </div>
         <?php endforeach; ?>

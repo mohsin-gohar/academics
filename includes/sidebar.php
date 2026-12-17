@@ -202,6 +202,27 @@
                 <span>Events Calendar</span>
             </a>
         </div>
+
+        <div class="nav-item">
+            <a href="<?php echo $base; ?>notes/index.php" class="nav-link <?php echo strpos($_SERVER['PHP_SELF'], 'notes/') !== false ? 'active' : ''; ?>">
+                <i class="fas fa-bullseye"></i>
+                <span>Announcements</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            <a href="<?php echo $base; ?>schedule/index.php" class="nav-link <?php echo strpos($_SERVER['PHP_SELF'], 'schedule/') !== false ? 'active' : ''; ?>">
+                <i class="fas fa-table"></i>
+                <span>Timetable</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            <a href="<?php echo $base; ?>leave/index.php" class="nav-link <?php echo strpos($_SERVER['PHP_SELF'], 'leave/') !== false ? 'active' : ''; ?>">
+                <i class="fas fa-plane-departure"></i>
+                <span>Leave Requests</span>
+            </a>
+        </div>
         <?php endif; ?>
 
         <?php if (isSuperAdmin() || (isSchoolManagement() && currentSchoolId() !== null)): ?>

@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-    header('Location: ../admin/schools.php?success=' . urlencode('Invalid security token.'));
+    header('Location: ../admin/schools.php?error=' . urlencode('Invalid security token.'));
     exit;
 }
 

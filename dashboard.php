@@ -323,7 +323,12 @@ $heroDescription = $isParentUser
                 <li><h6 class="dropdown-header"><?php echo e($_SESSION['user_name'] ?? 'User'); ?></h6></li>
                 <li><a class="dropdown-item" href="profile.php"><i class="fas fa-user me-2"></i>My Profile</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" href="auth/logout.php"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                <li>
+                    <form action="auth/logout.php" method="POST">
+                        <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token ?? ''); ?>">
+                        <button type="submit" class="dropdown-item text-danger bg-transparent border-0 w-100 text-start"><i class="fas fa-sign-out-alt me-2"></i>Logout</button>
+                    </form>
+                </li>
             </ul>
         </div>
     </div>

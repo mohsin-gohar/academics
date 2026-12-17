@@ -160,6 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (isset($_GET['success'])) $success = $_GET['success'];
+if (isset($_GET['error'])) $errors[] = $_GET['error'];
 if (!$editSchool && isset($_GET['edit'])) {
     $editSchool = school_by_id($pdo, (int)$_GET['edit']);
     if (!$editSchool) $errors[] = 'School not found.';
@@ -278,7 +279,7 @@ $mrr = saas_monthly_recurring_revenue($pdo);
                                 <td class="text-center text-nowrap"><?php echo (int)$s['user_count']; ?> / <?php echo (int)$s['student_count']; ?></td>
                                 <td class="text-end text-nowrap">
                                     <a href="../super-admin/school.php?id=<?php echo (int)$s['id']; ?>" class="btn btn-sm btn-outline-secondary" title="Details"><i class="fas fa-eye"></i></a>
-                                    <a href="../public/school.php?code=<?php echo urlencode($s['school_code']); ?>" target="_blank" class="btn btn-sm btn-outline-secondary" title="Public page"><i class="fas fa-external-link-alt"></i></a>
+                                    <a href="../public/school.php?code=<?php echo urlencode((string)($s['school_code'] ?? '')); ?>" target="_blank" class="btn btn-sm btn-outline-secondary" title="Public page"><i class="fas fa-external-link-alt"></i></a>
                                     <a href="schools.php?edit=<?php echo (int)$s['id']; ?>" class="btn btn-sm btn-outline-primary" title="Edit"><i class="fas fa-edit"></i></a>
                                     <form method="POST" class="d-inline" onsubmit="return confirm('Change status for <?php echo e($s['school_name']); ?>?');">
                                         <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
