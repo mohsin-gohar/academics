@@ -13,13 +13,13 @@ use Illuminate\View\View;
 
 class SectionsController extends Controller
 {
-    private const WRITE_ROLES = ['super_admin', 'admin', 'principal'];
+    private const WRITE_ROLES = ['super_admin', 'school_admin', 'admin', 'principal'];
 
     public function index(Request $request): View
     {
         $user = Auth::user();
         $query = Section::whereHas('classModel', function ($q) use ($user) {
-            $q->where('classModel.school_id', $user->school_id);
+            $q->where('classes.school_id', $user->school_id);
         });
 
         if ($request->filled('search')) {
@@ -34,7 +34,7 @@ class SectionsController extends Controller
             $query->where('class_id', $request->input('class_id'));
         }
 
-        $sections = $query->orderBy('section_name')->paginate(15)->withQueryString();
+        $sections = $query->with('classModel')->orderBy('section_name')->paginate(15)->withQueryString();
 
         return view('academic.sections.index', compact('sections'));
     }
@@ -86,7 +86,7 @@ class SectionsController extends Controller
 
         $section->update($request->validated());
 
-        return redirect()->route('sections.index')->with('success', 'Section updated successfully.');
+        return redirect()->route('academic.sections.index')->with('success', 'Section updated successfully.');
     }
 
     public function destroy(string $id)
@@ -105,7 +105,7 @@ class SectionsController extends Controller
         $user = Auth::user();
 
         return Section::whereHas('classModel', function ($q) use ($user) {
-            $q->where('classModel.school_id', $user->school_id);
+            $q->where('classes.school_id', $user->school_id);
         })->where('id', $id)->firstOrFail();
     }
 

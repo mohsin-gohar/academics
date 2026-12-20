@@ -86,7 +86,6 @@ class WorkspaceController extends Controller
                 $record->update([
                     'status' => $request->decision === 'approve' ? 'approved' : 'rejected',
                     'approved_by' => $user->id,
-                    'approved_at' => now(),
                 ]);
                 return back()->with('success', 'Expense ' . $request->decision . '.');
             }

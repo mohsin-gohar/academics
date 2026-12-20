@@ -63,8 +63,8 @@ class StudentsController extends Controller
         }
 
         $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'full_name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -104,9 +104,9 @@ class StudentsController extends Controller
                         'full_name' => $validated['full_name'],
                         'email' => $validated['email'],
                         'phone' => $validated['phone'] ?? '',
-                        'date_of_birth' => $validated['date_of_birth'],
-                        'gender' => $validated['gender'],
-                        'address' => $validated['address'],
+                        'date_of_birth' => $validated['date_of_birth'] ?? null,
+                        'gender' => $validated['gender'] ?? null,
+                        'address' => $validated['address'] ?? null,
                         'enrollment_date' => $validated['enrollment_date'],
                         'status' => $validated['status'],
                         'school_id' => $schoolId,
@@ -161,8 +161,8 @@ class StudentsController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', "unique:users,email,{$student->user_id}"],
+            'full_name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'email', 'max:150', "unique:users,email,{$student->user_id}"],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],

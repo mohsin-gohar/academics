@@ -14,7 +14,7 @@ Route::get('/schools', [PublicSiteController::class, 'directory'])->name('school
 Route::get('/school/{identifier}', [PublicSiteController::class, 'school'])->name('school.portal');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
 Route::get('/contact', [PublicSiteController::class, 'contact'])->name('public.contact');
-Route::post('/contact', [PublicSiteController::class, 'submitContact'])->name('public.contact.store');
+Route::post('/contact', [PublicSiteController::class, 'submitContact'])->middleware('throttle:5,1')->name('public.contact.store');
 
 // Legacy PHP URL compatibility aliases so existing bookmarks continue working seamlessly
 Route::get('/index.php', fn () => redirect()->route('home'));
@@ -33,9 +33,9 @@ Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::post('/logout', [LogoutController::class, 'destroy'])->name('logout');
 Route::get('/register', [RegisterController::class, 'create'])->name('register');
-Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
+Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:5,1')->name('register.store');
 Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
-Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->name('password.email');
+Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.email');
 Route::get('/reset-password', fn () => redirect()->route('password.request'));
-Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
-Route::post('/reset-password', [ResetPasswordController::class, 'store'])->name('password.update');
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->middleware('throttle:15,1')->name('password.reset');
+Route::post('/reset-password', [ResetPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.update');

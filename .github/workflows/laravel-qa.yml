@@ -1,0 +1,65 @@
+name: Laravel release validation (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'laravel/**'
+      - '.github/workflows/laravel-qa.yml'
+  push:
+    branches:
+      - 'fix/academics-hostinger-readiness'
+    paths:
+      - 'laravel/**'
+      - '.github/workflows/laravel-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  laravel-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: laravel
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only
+          MYSQL_DATABASE: academics_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: ${{ matrix.database }}
+      DB_DATABASE: ${{ matrix.database == 'sqlite' && ':memory:' || 'academics_ci' }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: test-only
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, dom, curl, fileinfo, openssl
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction
+      - run: cp .env.example .env && php artisan key:generate
+      - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n 1 php -l
+      - run: php artisan route:list
+      - run: php artisan view:cache
+      - run: php artisan test
+      - if: always()
+        run: composer audit --locked

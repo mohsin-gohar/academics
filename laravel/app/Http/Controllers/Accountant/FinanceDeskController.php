@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 class FinanceDeskController extends Controller
 {
@@ -44,9 +46,7 @@ class FinanceDeskController extends Controller
         // Authorization: only accountant, principal, or admin can create fees
         Gate::authorize('fees.manage', $user);
 
-        $students = \App\Models\User::where('school_id', $schoolId)
-            ->where('role', 'student')
-            ->with('studentProfile')
+        $students = \App\Models\Student::where('school_id', $schoolId)
             ->orderBy('full_name')
             ->get();
 
@@ -63,18 +63,16 @@ class FinanceDeskController extends Controller
         $data = $request->validate([
             'student_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'due_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
 
         $student = \App\Models\Student::where('school_id', $schoolId)
-            ->where(function ($q) use ($data) {
-                $q->where('id', $data['student_id'])->orWhere('user_id', $data['student_id']);
-            })
+            ->where('id', $data['student_id'])
             ->firstOrFail();
 
-        $invoiceNumber = 'INV-' . $schoolId . '-' . now()->format('ymdHis') . '-' . random_int(10, 99);
+        $invoiceNumber = 'INV-' . Str::upper(Str::random(24));
 
         Invoice::create([
             'school_id' => $schoolId,
@@ -83,6 +81,7 @@ class FinanceDeskController extends Controller
             'title' => $data['title'],
             'amount' => $data['amount'],
             'due_date' => $data['due_date'],
+            'issued_at' => now(),
             'status' => 'unpaid',
             'notes' => $data['notes'] ?? null,
             'created_by' => $user->id,
@@ -97,32 +96,33 @@ class FinanceDeskController extends Controller
         $schoolId = $user->school_id;
 
         // Authorization: only accountant, principal, or admin can record payments
-        Gate::authorize('fees.manage', $user);
+        Gate::authorize('payments.record');
 
         $request->validate([
             'invoice_id' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', 'in:cash,bank,cheque'],
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $invoice = Invoice::where('school_id', $schoolId)
-            ->where('id', $request->invoice_id)
-            ->whereIn('status', ['unpaid', 'overdue'])
-            ->lockForUpdate()
-            ->first();
+        DB::transaction(function () use ($schoolId, $request, $user) {
+            $invoice = Invoice::where('school_id', $schoolId)
+                ->where('id', $request->invoice_id)
+                ->whereIn('status', ['unpaid', 'overdue'])
+                ->lockForUpdate()
+                ->first();
 
-        if (! $invoice) {
-            return back()->withErrors(['invoice_id' => 'Invoice not found or already settled.']);
-        }
+            if (! $invoice) {
+                throw ValidationException::withMessages(['invoice_id' => 'Invoice not found or already settled.']);
+            }
 
-        DB::transaction(function () use ($invoice, $request, $user) {
-            // Re-calculate outstanding inside transaction with row lock
-            $alreadyPaid = $invoice->payments->sum('amount');
-            $outstanding = $invoice->amount - $alreadyPaid;
-            if ($request->amount > $outstanding) {
-                throw new \Exception('Amount exceeds outstanding balance.');
+            // Compare currency in integer minor units to avoid floating-point rounding.
+            $alreadyPaid = (int) round((float) $invoice->payments()->sum('amount') * 100);
+            $outstanding = (int) round((float) $invoice->amount * 100) - $alreadyPaid;
+            $amount = (int) round((float) $request->amount * 100);
+            if ($amount > $outstanding) {
+                throw ValidationException::withMessages(['amount' => 'Amount exceeds outstanding balance.']);
             }
 
             Payment::create([
@@ -135,8 +135,7 @@ class FinanceDeskController extends Controller
                 'received_by' => $user->id,
             ]);
 
-            $totalPaid = $invoice->fresh()->payments->sum('amount');
-            if ($totalPaid >= $invoice->amount - 0.005) {
+            if ($amount === $outstanding) {
                 $invoice->update([
                     'status' => 'paid',
                     'paid_at' => now(),
