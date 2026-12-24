@@ -62,9 +62,10 @@ class StudentsController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $request->merge(['email'=>is_string($request->email)?Str::lower(trim($request->email)):$request->email]);
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email', 'unique:students,email'],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -82,16 +83,9 @@ class StudentsController extends Controller
 
             try {
                 DB::transaction(function () use ($user, $schoolId, $validated) {
-                    // Create associated user with randomly generated temporary password
-                    $tempPassword = Str::random(16);
-
-                    $createdUser = $user->school->users()->create([
-                        'full_name' => $validated['full_name'],
-                        'email' => $validated['email'],
-                        'role' => 'student',
-                        'password' => bcrypt($tempPassword),
-                        'is_active' => 1,
-                    ]);
+                    \App\Models\School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+                    $createdUser = \App\Services\SchoolAccountProvisioner::create($schoolId, $validated['full_name'], $validated['email'], 'student');
+                    if ($validated['status'] !== 'Active') $createdUser->update(['is_active'=>false]);
 
                     // Generate a school-scoped student number. The unique index on
                     // students.student_number protects against duplicates; if a
@@ -113,7 +107,7 @@ class StudentsController extends Controller
                     ]);
                 });
 
-                return redirect()->route('student.students.index')->with('success', 'Student created successfully.');
+                return redirect()->route('student.students.index')->with('success', 'Student created successfully. Active students can set their own password using Forgot Password.');
             } catch (\Illuminate\Database\QueryException $e) {
                 // Unique constraint violation on student_number: regenerate and retry.
                 if ($this->isStudentNumberConflict($e) && $attempt < $maxAttempts) {
@@ -162,9 +156,10 @@ class StudentsController extends Controller
             ->first();
         abort_unless($student, 403);
 
+        $request->merge(['email'=>is_string($request->email)?Str::lower(trim($request->email)):$request->email]);
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:150', "unique:users,email,{$student->user_id}"],
+            'email' => ['required', 'string', 'email', 'max:150', \Illuminate\Validation\Rule::unique('users','email')->ignore($student->user_id), \Illuminate\Validation\Rule::unique('students','email')->ignore($student->id)],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -174,12 +169,18 @@ class StudentsController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $student) {
+            \App\Models\School::whereKey($student->school_id)->lockForUpdate()->firstOrFail();
             $studentUser = $student->user;
             if ($studentUser) {
-                $studentUser->update([
-                    'full_name' => $validated['full_name'],
-                    'email' => $validated['email'],
-                ]);
+                abort_unless($studentUser->school_id == $student->school_id && $studentUser->role === 'student', 409, 'Student account linkage requires reconciliation.');
+                $updates = ['full_name' => $validated['full_name'], 'email' => $validated['email']];
+                if ($studentUser->email !== $validated['email'] || $validated['status'] !== 'Active') {
+                    \Illuminate\Support\Facades\Password::broker()->deleteToken($studentUser);
+                    $updates += ['session_version'=>Str::random(20), 'remember_token'=>null];
+                    if ($studentUser->email !== $validated['email']) $updates['email_verified_at'] = null;
+                    if ($validated['status'] !== 'Active') $updates['is_active'] = false;
+                }
+                $studentUser->forceFill($updates)->save();
             }
 
             $student->update([
@@ -221,6 +222,7 @@ class StudentsController extends Controller
             }
             // Delete associated user if one exists (avoid null dereference).
             if ($student->user) {
+                abort_unless($student->user->school_id == $student->school_id && $student->user->role === 'student', 409, 'Student account linkage requires reconciliation.');
                 $student->user->delete();
             }
 
@@ -235,9 +237,10 @@ class StudentsController extends Controller
      */
     private function generateStudentNumber(string $schoolId): string
     {
-        $count = Student::where('school_id', $schoolId)->count();
-
-        return 'STU-' . date('Y') . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        $prefix = 'STU-' . date('Y') . '-';
+        $last = Student::where('school_id', $schoolId)->where('student_number', 'like', $prefix.'%')
+            ->pluck('student_number')->map(fn ($number) => (int) substr($number, strlen($prefix)))->max() ?? 0;
+        return $prefix . str_pad($last + 1, 3, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -248,8 +251,6 @@ class StudentsController extends Controller
         $message = $e->getMessage();
         $sqlState = $e->getCode();
 
-        return $sqlState === '23000'
-            || str_contains($message, 'student_number')
-            || str_contains($message, 'Duplicate entry');
+        return $sqlState === '23000' && str_contains(strtolower($message), 'student_number');
     }
 }

@@ -140,10 +140,22 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SuperAdmin\DashboardController::class)->name('dashboard');
+        Route::prefix('schools')->name('schools.')->controller(\App\Http\Controllers\SuperAdmin\SchoolManagementController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('/{id}/access', 'access')->whereNumber('id')->name('access');
+        });
     });
 
     Route::prefix('school-admin')->name('school-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SchoolAdmin\DashboardController::class)->name('dashboard');
+        Route::prefix('accounts')->name('accounts.')->controller(\App\Http\Controllers\SchoolAdmin\AccountsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('/{id}/access', 'access')->whereNumber('id')->name('access');
+            Route::post('/guardian-link', 'link')->name('link');
+            Route::delete('/guardian-link/{id}', 'unlink')->whereNumber('id')->name('unlink');
+        });
         Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->middleware('role:announcements.manage')->name('announcements');
         Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->middleware('role:announcements.manage')->name('announcements.create');
         Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->middleware('role:announcements.manage')->name('announcements.store');

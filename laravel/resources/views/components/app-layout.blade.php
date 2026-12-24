@@ -59,14 +59,17 @@
 
             @if($role === 'super_admin')
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Platform</div>
-                <a href="{{ route('super-admin.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
-                    <i class="fas fa-building-columns w-5 text-center"></i> All Schools & Plans
+                <a href="{{ route('super-admin.schools.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
+                    <i class="fas fa-building-columns w-5 text-center"></i> School Management
                 </a>
                 <a href="{{ route('schools.directory') }}" target="_blank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
                     <i class="fas fa-globe w-5 text-center"></i> Public Directory
                 </a>
             @endif
 
+            @if(in_array($role, ['school_admin', 'admin'], true))
+                <a href="{{ route('school-admin.accounts.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">School Accounts</a>
+            @endif
             @if(in_array($role, ['super_admin', 'school_admin', 'admin'], true))
                 <a href="{{ route('school-groups.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-building w-5 text-center"></i> School Branches</a>
             @endif

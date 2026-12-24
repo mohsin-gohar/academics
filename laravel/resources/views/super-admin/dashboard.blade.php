@@ -4,11 +4,11 @@
         'users as teachers_count' => fn($q) => $q->where('role', 'teacher')->where('is_active', 1),
     ])->orderBy('school_name')->get();
     $totalSchools = $schoolsList->count();
-    $activeSchools = $schoolsList->where('is_active', true)->where('status', '!=', 'suspended')->count();
+    $activeSchools = $schoolsList->filter(fn($school) => $school->isAccessible())->count();
     $totalStudents = \App\Models\Student::where('status', 'Active')->count();
     $activeSubs = \Illuminate\Support\Facades\Schema::hasTable('school_subscriptions')
         ? \App\Models\SchoolSubscription::where('status', 'active')->count()
-        : $activeSchools;
+        : 0;
 @endphp
 <x-app-layout title="Platform Overview">
     <div class="space-y-6">
@@ -21,7 +21,7 @@
                 <a href="{{ route('schools.directory') }}" target="_blank" class="px-4 py-2 rounded-lg text-sm font-semibold border border-[#E5E8ED] bg-white text-[#14243B] hover:bg-gray-50">
                     <i class="fas fa-globe me-1.5 text-[#168F8A]"></i> View Public Directory
                 </a>
-                <a href="{{ route('register') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white hover:bg-[#315EAA]">
+                <a href="{{ route('super-admin.schools.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white hover:bg-[#315EAA]">
                     <i class="fas fa-plus me-1.5"></i> Onboard School
                 </a>
             </div>
