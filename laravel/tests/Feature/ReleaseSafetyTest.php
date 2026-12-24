@@ -12,6 +12,23 @@ use Tests\TestCase;
 
 class ReleaseSafetyTest extends TestCase
 {
+    public function test_preflight_rejects_mixed_or_incomplete_schema_without_mutation(): void
+    {
+        \Illuminate\Support\Facades\Schema::create('schema_migrations', function ($table) {
+            $table->id();
+        });
+        $migration = \Illuminate\Support\Facades\DB::table('migrations')->value('migration');
+        \Illuminate\Support\Facades\DB::table('migrations')->where('migration', $migration)->delete();
+        $before = \Illuminate\Support\Facades\DB::table('migrations')->count();
+        $this->artisan('academics:preflight')
+            ->expectsOutputToContain('Legacy or mixed database detected')
+            ->expectsOutputToContain('A Laravel migration is pending or missing from history.')
+            ->expectsOutputToContain('Production release requires the reviewed MySQL or MariaDB connection.')
+            ->assertExitCode(1);
+        $this->assertSame($before, \Illuminate\Support\Facades\DB::table('migrations')->count());
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('schema_migrations'));
+    }
+
     private function user(string $role = 'teacher'): User
     {
         $school = School::create([

@@ -21,7 +21,14 @@ composer check-platform-reqs --no-dev
 php artisan --version
 ```
 
-Do not run dependency updates on production. Current templates use CDN styling; plan a separately tested, pinned local asset build before claiming frontend performance is complete.
+Do not run dependency updates on production. Styles, icons, fonts and JavaScript are bundled locally by Vite. In a clean checkout of the exact release commit, use its lockfile:
+
+```bash
+npm ci
+npm run build
+```
+
+Package the entire `public/build/` directory, including `manifest.json` and every emitted asset, along with the PHP release. Do not ship `public/hot` or `node_modules`. Record the commit SHA and SHA-256 digests of the packaged manifest and assets. On an isolated clean install, check that the manifest entry CSS, JS and fonts return HTTP 200 with external requests disabled. If hosting cannot run Node, build on the release machine and upload the same verified static files; Node is not needed at PHP runtime.
 
 ## Production configuration
 
