@@ -220,32 +220,19 @@ class ParentController extends Controller
 
     public function leaveRequests(Request $request): View
     {
-        $user = Auth::user();
-        $schoolId = $user->school_id;
+        $user = $request->user();
+        $linkedStudents = Student::where('school_id', $user->school_id)
+            ->whereHas('parentStudent', fn ($q) => $q->where('parent_id', $user->id)->where('school_id', $user->school_id))
+            ->orderBy('full_name')->get();
+        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        $student = $studentId === null ? null : $linkedStudents->firstWhere('id', $studentId);
+        abort_if($studentId !== null && ! $student, 404);
+        $leaveRequests = $student?->user_id ? $student->leaveRequests()->where('school_id', $user->school_id)
+            ->latest('id')->get() : collect();
+        $canSubmit = $student && $student->status === 'Active' && $student->user()
+            ->where('school_id', $user->school_id)->where('role', 'student')->where('is_active', true)->exists();
 
-        $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->get();
-
-        $studentId = $request->student ?? $linkedStudents->first()?->id;
-        $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->where('id', $studentId)
-            ->first();
-
-        $leaveRequests = [];
-        if ($student?->user_id) {
-            $leaveRequests = $student->leaveRequests()
-                ->where('school_id', $schoolId)
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
-
-        return view('parent.leave', compact('user', 'linkedStudents', 'leaveRequests', 'studentId'));
+        return view('parent.leave', compact('user', 'linkedStudents', 'leaveRequests', 'studentId', 'canSubmit'));
     }
 
     public function messages(Request $request): View

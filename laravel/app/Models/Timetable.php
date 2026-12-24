@@ -20,12 +20,23 @@ class Timetable extends Model
         'room',
         'student_ids',
         'status',
+        'effective_from',
+        'effective_until',
     ];
 
-    protected $casts = [
-        'start_time' => 'datetime:H:i',
-        'end_time' => 'datetime:H:i',
-    ];
+    protected $casts = ['effective_from' => 'date', 'effective_until' => 'date'];
+
+    public const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    public function startLabel(): string
+    {
+        return \Illuminate\Support\Carbon::parse($this->start_time)->format('H:i');
+    }
+
+    public function endLabel(): string
+    {
+        return \Illuminate\Support\Carbon::parse($this->end_time)->format('H:i');
+    }
 
     public function school(): BelongsTo
     {

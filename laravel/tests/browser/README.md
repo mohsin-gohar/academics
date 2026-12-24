@@ -9,3 +9,7 @@ The suite starts and stops a loopback-only server, blocks all external browser r
 ## School-owner multi-campus acceptance
 
 Use a separate new empty `qa.sqlite` and the same disposable environment requirements, except APP_URL=http://127.0.0.1:18766. Run migrations, then `php tests/browser/group_seed.php /absolute/laravel/path` and `python tests/browser/group_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. Do not run this on the general role fixture. The group test uses three synthetic schools and four separate sessions. It creates the group through the platform UI, links two branches, grants and revokes a school administrator, checks exact counts and denied access, audits persistent grants and verifies local Vite CSS/JS/fonts. The resulting screenshot uses fictional data only.
+
+## Daily operations acceptance
+
+Use a fresh empty `qa.sqlite` with the standard synthetic `seed.php` fixture, APP_URL=http://127.0.0.1:18767 and the same disposable-only environment settings. Run `python tests/browser/daily_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. It schedules a course, checks the teacher/student/parent read-only views, submits linked-child leave as a parent, approves as principal, checks updated parent/student status and cancels the slot without deleting history. Do not reuse the mutated fixture.

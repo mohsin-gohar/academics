@@ -11,7 +11,12 @@
         <button class="btn btn-primary mt-2" type="submit">View</button>
     </form>
 
-    @if (empty($leaveRequests))
+    @if($canSubmit)
+        @include('leave.form', ['formAction' => route('parent.leave-requests.submit'), 'childId' => $studentId])
+    @elseif($studentId)
+        <p class="text-muted">An active student account is needed to submit leave.</p>
+    @endif
+    @if ($leaveRequests->isEmpty())
     <p>No leave requests found.</p>
     @else
     <div class="table-responsive">

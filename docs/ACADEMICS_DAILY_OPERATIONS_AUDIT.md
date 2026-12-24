@@ -1,0 +1,14 @@
+# Academics daily operations: timetable and leave
+
+## Implemented and repaired
+
+- The pre-existing Laravel timetable table had no actual scheduling route or user screen. School admin and principal can now create weekly course slots and cancel without deleting the row; the course's assigned active same-school teacher is server-derived. Teachers see their own slots, students their active enrollments and guardians their currently linked children only. A course's date range is snapshotted for new slots; old records with no snapshot display “Not recorded” rather than invented dates.
+- Reject inverted times, wrong-school courses, overlaps for the same course/teacher/room and shared enrolled students. The enrollment workflow also rejects a new overlap. Adjacent time slots and parallel non-conflicting classes are permitted. School-row locks serialize new slots, enrollment and course changes; active slots must be cancelled before relevant instructor/date/status changes, and course deletion cannot erase timetable history. These are weekly course schedules; no automated timetable optimization, actual room inventory, class-period allocation or time-zone conversion is claimed.
+- Parent leave was read-only and the principal approval UI displayed zero counters or missing fields. Students and school staff now submit their own leave; linked parents can submit for an active child's same-campus student account. Date ranges, idempotent retries, overlapping pending/approved requests, same-school and current guardian checks are enforced. HR/principal/admin use one audited decision service, cannot self-approve, and cannot override decided history. Rejected requests remain in history. The approval lists use real names, dates, states and reasons for authorized reviewers only; reasons are not copied into general activity logs. Student deletion refuses existing leave history. No automatic attendance or payroll adjustment.
+- Added nullable leave submitter/decision timestamps and timetable term snapshots, preserving existing rows. No production migration, data edits or external communication.
+
+## Candidate verification
+
+Exact starting SHA: 89e609ed167761663ca73521bc5260bf4910f6f6. Fresh SQLite suite 98 tests, 741 assertions, zero failures/errors/skips (57 historic PHPUnit metadata deprecations). Route list, view cache, PHP lint and Vite build passed. New feature regressions cover tenant scope, enroller conflicts, cancellation history, guardian/own requests, invalid/overlapping dates, cross-tenant and self approval, exact retries and reason-free audit trail. Final synthetic actual Chromium form run covered five daily operations scenarios; fresh general browser suite also passed 11 accounts, 142 internal links, 8 public pages, 3 mobile checks and 3 existing actions. Both suites had zero browser errors/external requests.
+
+Real MySQL row-lock/concurrency behaviour, SMTP, live deployment, legacy migration and physical devices remain unverified.

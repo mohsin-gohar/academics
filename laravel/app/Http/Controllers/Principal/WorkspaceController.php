@@ -19,6 +19,7 @@ class WorkspaceController extends Controller
 
         $pendingLeave = LeaveRequest::where('school_id', $schoolId)
             ->where('status', 'Pending')
+            ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with('user')
             ->orderBy('created_at', 'asc')
             ->get();
@@ -56,22 +57,8 @@ class WorkspaceController extends Controller
         ]);
 
         if ($request->action === 'leave_decide') {
-            if (! $user->can('leave.approve')) {
-                return back()->withErrors(['decision' => 'Not authorized.']);
-            }
-            $record = LeaveRequest::where('id', $request->id)
-                ->where('school_id', $schoolId)
-                ->where('status', 'Pending')
-                ->first();
-            if ($record) {
-                $updated = $record->newQuery()->where('school_id', $schoolId)->whereKey($record->id)->where('status', $record->status)->update([
-                    'status' => $request->decision === 'approve' ? 'Approved' : 'Rejected',
-                    'approved_by' => $user->id,
-                ]);
-                abort_unless($updated === 1, 409, 'Request already decided.');
-            return back()->with('success', 'Leave request ' . $request->decision . '.');
-            }
-            return back()->withErrors(['id' => 'Leave request not found or already decided.']);
+            app(\App\Services\LeaveWorkflow::class)->decide($user, (int) $request->id, $request->decision);
+            return back()->with('success', 'Leave request decision recorded.');
         }
 
         if ($request->action === 'expense_decide') {

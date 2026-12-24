@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Academic;
 
 use App\Http\Controllers\Controller;
-use App\Models\{Course, Enrollment, Student};
+use App\Models\{Course, Enrollment, School, Student};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +34,7 @@ class EnrollmentsController extends Controller
         $school = $this->school();
         $data = $request->validate(['course_id' => 'required|integer', 'student_id' => 'required|integer', 'enrollment_date' => 'required|date_format:Y-m-d|before_or_equal:today']);
         DB::transaction(function () use ($school, $data) {
+            School::whereKey($school)->lockForUpdate()->firstOrFail();
             $course = Course::where('school_id', $school)->active()->lockForUpdate()->findOrFail($data['course_id']);
             $student = Student::where('school_id', $school)->active()->findOrFail($data['student_id']);
             $existing = Enrollment::where('course_id', $course->id)->where('student_id', $student->id)->first();
@@ -44,6 +45,7 @@ class EnrollmentsController extends Controller
             if ($course->capacity > 0 && $course->enrollments()->where('school_id', $school)->active()->count() >= $course->capacity) {
                 throw ValidationException::withMessages(['course_id' => 'Course capacity reached.']);
             }
+            app(\App\Services\TimetableConflicts::class)->checkEnrollment($course, $student->id);
             Enrollment::create($data + ['school_id' => $school, 'status' => 'Enrolled']);
         });
         return back()->with('success', 'Enrollment recorded.');
@@ -54,6 +56,7 @@ class EnrollmentsController extends Controller
         $school = $this->school();
         $data = $request->validate(['status' => 'required|in:Completed,Dropped,Withdrawn']);
         DB::transaction(function () use ($school, $data, $id) {
+            School::whereKey($school)->lockForUpdate()->firstOrFail();
             $enrollment = Enrollment::where('school_id', $school)->findOrFail($id);
             Course::where('school_id', $school)->lockForUpdate()->findOrFail($enrollment->course_id);
             Student::where('school_id', $school)->findOrFail($enrollment->student_id);

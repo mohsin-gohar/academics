@@ -17,6 +17,11 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{id}/managers/{manager}', 'revokeManager')->whereNumber('id')->whereNumber('manager')->name('managers.revoke');
     });
 
+    Route::get('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'index'])->name('timetable.index');
+    Route::post('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'store'])->middleware('role:academic.manage')->name('timetable.store');
+    Route::post('/timetable/{id}/cancel', [\App\Http\Controllers\Academic\TimetableController::class, 'cancel'])->whereNumber('id')->middleware('role:academic.manage')->name('timetable.cancel');
+    Route::get('/my-leave', [\App\Http\Controllers\LeaveDeskController::class, 'index'])->name('leave.self');
+    Route::post('/my-leave', [\App\Http\Controllers\LeaveDeskController::class, 'submit'])->name('leave.submit');
     Route::get('/contact-inbox', [\App\Http\Controllers\SchoolAdmin\ContactInboxController::class,'index'])->name('contact-inbox.index');
     Route::post('/contact-inbox/{id}/handled', [\App\Http\Controllers\SchoolAdmin\ContactInboxController::class,'handled'])->whereNumber('id')->name('contact-inbox.handled');
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
@@ -129,6 +134,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/attendance', [\App\Http\Controllers\Parent\ParentController::class, 'attendance'])->name('attendance');
         Route::get('/grades', [\App\Http\Controllers\Parent\ParentController::class, 'grades'])->name('grades');
         Route::get('/fees', [\App\Http\Controllers\Parent\ParentController::class, 'fees'])->name('fees');
+        Route::post('/leave-requests', [\App\Http\Controllers\LeaveDeskController::class, 'submitForChild'])->name('leave-requests.submit');
         Route::get('/leave-requests', [\App\Http\Controllers\Parent\ParentController::class, 'leaveRequests'])->name('leave-requests');
         Route::get('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'messages'])->name('messages');
         Route::post('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'sendMessage'])->name('messages.send');

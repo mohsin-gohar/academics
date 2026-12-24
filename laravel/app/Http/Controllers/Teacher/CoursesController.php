@@ -146,19 +146,28 @@ class CoursesController extends Controller
             abort_unless(User::whereKey($instructorId)->where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)->exists(), 403);
         }
 
-        $course->update([
-            'course_code' => $request->course_code,
-            'course_name' => $request->course_name,
-            'description' => $request->description,
-            'credits' => $request->credits,
-            'instructor_id' => $instructorId,
-            'schedule' => $request->schedule,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'capacity' => $request->capacity,
-            'status' => $request->status,
-        ]);
-
+        \Illuminate\Support\Facades\DB::transaction(function () use ($course, $user, $schoolId, $request, $instructorId) {
+            \App\Models\School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+            $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))->lockForUpdate()->findOrFail($course->id);
+            if ($course->timetables()->active()->exists() && (
+                (int) $course->instructor_id !== (int) $instructorId || $course->status !== $request->status
+                || $course->start_date?->format('Y-m-d') !== $request->start_date
+                || $course->end_date?->format('Y-m-d') !== $request->end_date)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['course' => 'Cancel active timetable slots before changing the course instructor, dates or status.']);
+            }
+            $course->update([
+                'course_code' => $request->course_code,
+                'course_name' => $request->course_name,
+                'description' => $request->description,
+                'credits' => $request->credits,
+                'instructor_id' => $instructorId,
+                'schedule' => $request->schedule,
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+                'capacity' => $request->capacity,
+                'status' => $request->status,
+            ]);
+        });
         return back()->with('success', 'Course updated successfully.');
     }
 
@@ -171,11 +180,15 @@ class CoursesController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
-        if ($course->enrollments()->exists() || $course->assessments()->exists() || \App\Models\Task::where('course_id', $course->id)->exists()) {
-            return back()->withErrors(['course' => 'The course has academic history. Archive it instead of deleting it.']);
-        }
-        $course->delete();
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($course, $user, $schoolId) {
+            \App\Models\School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+            $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))->lockForUpdate()->findOrFail($course->id);
+            if ($course->timetables()->exists() || $course->enrollments()->exists() || $course->assessments()->exists() || \App\Models\Task::where('course_id', $course->id)->exists()) {
+                return back()->withErrors(['course' => 'The course has academic history. Archive it instead of deleting it.']);
+            }
+            $course->delete();
 
-        return back()->with('success', 'Course deleted successfully.');
+            return back()->with('success', 'Course deleted successfully.');
+        });
     }
 }
