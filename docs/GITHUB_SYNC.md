@@ -16,3 +16,5 @@ Overlapping changes were reconciled around current tested behavior:
 - Keep incoming read-only academics:preflight diagnostics, honoring intentionally disabled email. Incoming CI now builds the Vite assets before rendering/testing views.
 
 This synchronization does not push to main, force-push, merge a PR or redeploy production. The merged current branch is the GitHub delivery target, avoiding the repository's legacy main/master deployment workflow.
+
+Validation: 237 PHPUnit tests, 916 assertions, zero failures, three live ClamAV skips; 192 PHP files linted successfully; frontend build, 145-route inventory and Blade compilation passed.

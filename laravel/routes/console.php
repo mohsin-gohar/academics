@@ -7,7 +7,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
- 
+
 // Read-only deployment diagnostics. Never print connection details or secrets.
 Artisan::command('academics:preflight', function () {
     $issues = 0;
