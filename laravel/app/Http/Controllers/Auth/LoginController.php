@@ -45,6 +45,7 @@ class LoginController extends Controller
 
         RateLimiter::clear("login:{$throttleKey}");
 
+        $request->session()->forget('clerk_auth');
         $request->session()->regenerate();
 
         $user = Auth::user();
@@ -60,6 +61,7 @@ class LoginController extends Controller
 
         $request->session()->put('auth_version', (string) $user->session_version);
         $request->session()->put('user_role', $user->role);
+        $request->session()->put('school_id', $user->school_id);
 
         return redirect()->intended(route('dashboard'))
             ->with('success', __('Welcome back, :name.', ['name' => $user->full_name]));

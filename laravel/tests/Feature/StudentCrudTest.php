@@ -328,6 +328,8 @@ class StudentCrudTest extends TestCase
             'status' => 'Active',
         ]);
 
+        // Independent school login must not inherit the preceding school's session.
+        $this->flushSession();
         $this->actingAs($admin2)->post('/student/students', [
             'full_name' => 'Student Two',
             'email' => 's2@example.com',
@@ -338,11 +340,11 @@ class StudentCrudTest extends TestCase
         // Both schools can have STU-2026-001 (school-scoped)
         $this->assertDatabaseHas('students', [
             'school_id' => $school1->id,
-            'student_number' => 'STU-2026-001',
+            'student_number' => 'STU-'.date('Y').'-001',
         ]);
         $this->assertDatabaseHas('students', [
             'school_id' => $school2->id,
-            'student_number' => 'STU-2026-001',
+            'student_number' => 'STU-'.date('Y').'-001',
         ]);
     }
 }

@@ -75,6 +75,10 @@ php artisan view:cache
 
 Never run database refresh, fresh, rollback, or demo seeding on production. If password reset token or other forward migration already exists outside Laravel history, reconcile it before migration. Verify the configured session, cache and mail services. Do not run unbounded queue workers as overlapping cron tasks; use a supported worker or reviewed bounded scheduled job only if needed.
 
+## Optional Clerk and Cloudflare
+
+Follow [the staged authentication release guide](../../docs/ACADEMICS_CLERK_CLOUDFLARE_RELEASE.md). Keep Clerk disabled unless the exact intended provider instance, issuer/origin, signing key, server secret and account linkage have been verified. Do not remove password fallback before a reviewed rollout. Use Cloudflare only on a verified owned Academics domain with valid origin TLS; bypass caching on dynamic and authenticated routes. Never point an unrelated domain at this app.
+
 ## Release gate
 
 - Laravel CI passes independently of legacy PHP CI; do not infer this from the root workflow.

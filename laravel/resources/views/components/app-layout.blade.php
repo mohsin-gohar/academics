@@ -162,7 +162,10 @@
             <a href="{{ route('notifications.index') }}"  class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('notifications.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                 <i class="fas fa-bell w-5 text-center"></i> Notifications
             </a>
-            <a href="{{ route('profile.edit') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+            @if(!session()->has('clerk_auth') && app(\App\Services\ClerkAuthentication::class)->configured())
+                <a href="{{ route('clerk.connect-page') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Connect Clerk Account</a>
+            @endif
+            <a href="{{ route('profile.edit') }}"  class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                 <i class="fas fa-user-cog w-5 text-center"></i> My Profile
             </a>
             <a href="{{ route('home') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">

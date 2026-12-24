@@ -19,8 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'parent.only' => \App\Http\Middleware\ParentOnly::class,
         ]);
 
+        $middleware->web(prepend: [\App\Http\Middleware\PrivateWebResponse::class]);
         $middleware->web(append: [
             EnforceSession::class,
+            \App\Http\Middleware\EnforceClerkSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

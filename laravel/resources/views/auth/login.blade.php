@@ -36,4 +36,7 @@
             Launching a new school? <a href="{{ route('register') }}" class="font-semibold text-[#315EAA] hover:underline">Start your 30-day free trial</a>
         </p>
     </form>
+    @if(app(\App\Services\ClerkAuthentication::class)->configured())
+        <a href="{{ route('clerk.sign-in') }}" class="btn btn-outline-secondary w-100 mt-3">Sign in with Clerk</a>
+    @endif
 </x-guest-layout>

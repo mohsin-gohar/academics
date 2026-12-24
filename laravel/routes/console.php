@@ -37,13 +37,16 @@ Artisan::command('academics:preflight', function () {
     if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
         $fail('Production release requires the reviewed MySQL or MariaDB connection.');
     }
+    if (config('clerk.enabled') && ! app(\App\Services\ClerkAuthentication::class)->configured()) {
+        $fail('Clerk is enabled but its production provider configuration is incomplete or invalid.');
+    }
     if (is_file(public_path('hot'))) {
         $fail('Vite development-server marker must not be shipped.');
     }
     $manifest = public_path('build/manifest.json');
     $assetRoot = realpath(public_path('build'));
     $assets = is_file($manifest) ? json_decode((string) @file_get_contents($manifest), true) : null;
-    if (! is_array($assets) || ! isset($assets['resources/css/app.css'], $assets['resources/js/app.js']) || $assetRoot === false) {
+    if (! is_array($assets) || ! isset($assets['resources/css/app.css'], $assets['resources/js/app.js'], $assets['resources/js/clerk.js']) || $assetRoot === false) {
         $fail('Production Vite manifest or required entry points missing.');
     } else {
         foreach ($assets as $entry) {

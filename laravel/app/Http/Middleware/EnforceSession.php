@@ -34,11 +34,12 @@ class EnforceSession
         // Role changed by an administrator: force re-login so UI and server
         // permissions stay in sync.
         if (($request->session()->has('user_role') && $request->session()->get('user_role') !== $fresh->role)
-            || ($request->session()->has('auth_version') && $request->session()->get('auth_version') !== (string) $fresh->session_version)) {
+            || ($request->session()->has('auth_version') && $request->session()->get('auth_version') !== (string) $fresh->session_version)
+            || ($request->session()->has('school_id') && $request->session()->get('school_id') !== $fresh->school_id)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            return redirect('/login')->withErrors(['email' => 'Your account credentials or role have changed. Please sign in again.']);
+            return redirect('/login')->withErrors(['email' => 'Your account credentials, role or school membership have changed. Please sign in again.']);
         }
 
         // Refresh session school_id.

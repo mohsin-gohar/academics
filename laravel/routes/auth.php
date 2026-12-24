@@ -29,6 +29,15 @@ Route::get('/login.php', fn () => redirect()->route('login'));
 Route::get('/dashboard.php', fn () => redirect()->route('dashboard'));
 
 // Authentication routes
+Route::middleware('guest')->group(function () {
+    Route::get('/clerk/sign-in', [\App\Http\Controllers\Auth\ClerkAuthenticationController::class, 'page'])->name('clerk.sign-in');
+    Route::post('/clerk/exchange', [\App\Http\Controllers\Auth\ClerkAuthenticationController::class, 'exchange'])->middleware('throttle:10,1')->name('clerk.exchange');
+});
+Route::middleware('auth')->group(function () {
+    Route::get('/clerk/connect', [\App\Http\Controllers\Auth\ClerkAuthenticationController::class, 'connectPage'])->name('clerk.connect-page');
+    Route::post('/clerk/connect', [\App\Http\Controllers\Auth\ClerkAuthenticationController::class, 'connect'])->middleware('throttle:5,1')->name('clerk.connect');
+    Route::post('/clerk/disconnect', [\App\Http\Controllers\Auth\ClerkAuthenticationController::class, 'disconnect'])->middleware('throttle:5,1')->name('clerk.disconnect');
+});
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::post('/logout', [LogoutController::class, 'destroy'])->name('logout');
