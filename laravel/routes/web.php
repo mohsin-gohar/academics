@@ -8,6 +8,15 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', \App\Http\Controllers\DashboardController::class)->name('dashboard');
 
+    Route::prefix('school-groups')->name('school-groups.')->controller(\App\Http\Controllers\SchoolGroups\SchoolGroupController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/{id}/branches', 'attachBranch')->whereNumber('id')->name('branches.attach');
+        Route::post('/{id}/managers', 'grantManager')->whereNumber('id')->name('managers.grant');
+        Route::delete('/{id}/managers/{manager}', 'revokeManager')->whereNumber('id')->whereNumber('manager')->name('managers.revoke');
+    });
+
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
 

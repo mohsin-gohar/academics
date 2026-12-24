@@ -1,160 +1,77 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid">
-    <h2 class="mt-4">Teacher Dashboard</h2>
-
-    <!-- Courses Section -->
-    <div class="row mb-4">
-        <div class="col-md-6">
-            <h4>Assigned Courses</h4>
-            @if (empty($courses))
-            <p>No courses assigned.</p>
-            @else
-            <div class="list-group">
-                @foreach ($courses as $course)
-                <a href="javascript:void(0)" class="list-group-item list-group-item-action">
-                    <h5 class="mb-1">{{ $course->course_name }}</h5>
-                    <p class="mb-1">{{ $course->course_code }} | {{ optional($course->schedule)->isNotEmpty() ? $course->schedule : 'No schedule' }}</p>
-                    <small>Students: {{ optional($course->studentCount ?? 0) }}</small>
-                </a>
-                @endforeach
+<div class="container-fluid py-3">
+    <h2>Teacher Dashboard</h2>
+    @forelse($courses as $course)
+        <section class="card mb-4">
+            <div class="card-body">
+                <h3>{{ $course->course_name }} ({{ $course->course_code }})</h3>
+                <p>{{ $course->schedule ?: 'Schedule not provided' }} · {{ $course->enrollments->count() }} enrolled students</p>
+                @if($course->enrollments->isNotEmpty())
+                    <h4>Mark daily attendance</h4>
+                    <form method="POST" action="{{ route('teacher.take-attendance') }}" class="row g-2 mb-4">
+                        @csrf
+                        <input type="hidden" name="course_id" value="{{ $course->id }}">
+                        <div class="col-md-4"><label for="attendance-student-{{ $course->id }}">Student</label>
+                            <select id="attendance-student-{{ $course->id }}" name="student_id" class="form-select" required>
+                                @foreach($course->enrollments as $enrollment)
+                                    <option value="{{ $enrollment->student_id }}">{{ $enrollment->student->full_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3"><label for="attendance-date-{{ $course->id }}">Date</label><input id="attendance-date-{{ $course->id }}" name="date" type="date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" class="form-control" required></div>
+                        <div class="col-md-3"><label for="attendance-status-{{ $course->id }}">Status</label>
+                            <select id="attendance-status-{{ $course->id }}" name="status" class="form-select">
+                                @foreach(['present','absent','late','excused'] as $status)<option value="{{ $status }}">{{ ucfirst($status) }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2 align-self-end"><button class="btn btn-primary" type="submit">Save</button></div>
+                    </form>
+                @else
+                    <p class="text-muted">No students enrolled.</p>
+                @endif
+                <h4>Create assignment</h4>
+                <form method="POST" action="{{ route('teacher.assignment-create') }}" class="row g-2 mb-4">
+                    @csrf
+                    <input type="hidden" name="course_id" value="{{ $course->id }}">
+                    <div class="col-md-6"><label for="assignment-title-{{ $course->id }}">Title</label><input name="title" id="assignment-title-{{ $course->id }}" class="form-control" maxlength="200" required></div>
+                    <div class="col-md-3"><label for="assignment-due-{{ $course->id }}">Due date</label><input name="due_date" id="assignment-due-{{ $course->id }}" type="date" class="form-control" required></div>
+                    <div class="col-md-3"><label for="assignment-max-{{ $course->id }}">Maximum marks</label><input name="max_score" id="assignment-max-{{ $course->id }}" type="number" min="0.01" step="0.01" value="100" class="form-control" required></div>
+                    <div class="col-12"><label for="assignment-description-{{ $course->id }}">Description</label><textarea name="description" id="assignment-description-{{ $course->id }}" maxlength="5000" class="form-control"></textarea></div>
+                    <div><button type="submit" class="btn btn-primary">Create assignment</button></div>
+                </form>
+                <h4>Assignments and grading</h4>
+                @forelse($assignments->get($course->id, collect()) as $assignment)
+                    <div class="border-top py-3">
+                        <strong>{{ $assignment->title }}</strong> · {{ $assignment->max_marks }} marks · due {{ $assignment->due_date?->format('M d, Y') }}
+                        @if($course->enrollments->isNotEmpty())
+                            <form method="POST" action="{{ route('teacher.assignment-submit') }}" class="row g-2 mt-1">
+                                @csrf
+                                <input type="hidden" name="assignment_id" value="{{ $assignment->id }}">
+                                <div class="col-md-5"><label for="grade-student-{{ $assignment->id }}">Student</label><select name="student_id" id="grade-student-{{ $assignment->id }}" class="form-select" required>
+                                    @foreach($course->enrollments as $enrollment)<option value="{{ $enrollment->student_id }}">{{ $enrollment->student->full_name }}</option>@endforeach
+                                </select></div>
+                                <div class="col-md-4"><label for="grade-score-{{ $assignment->id }}">Score</label><input id="grade-score-{{ $assignment->id }}" name="score" type="number" min="0" max="{{ $assignment->max_marks }}" step="0.01" class="form-control" required></div>
+                                <div class="col-md-3 align-self-end"><button class="btn btn-outline-primary" type="submit">Record grade</button></div>
+                            </form>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-muted">No assignments for this course.</p>
+                @endforelse
             </div>
-            @endif
-        </div>
-
-        <div class="col-md-6">
-            <h4>Recent Assignments</h4>
-            @if (empty($assignments))
-            <p>No assignments.</p>
-            @else
-            <div class="list-group">
-                @foreach ($assignments as $assignment)
-                <a href="javascript:void(0)" class="list-group-item list-group-item-action">
-                    <h6 class="mb-1">{{ $assignment->title }}</h6>
-                    <p class="mb-1">{{ optional($assignment->due_date)->format('M d, Y') }}</p>
-                    <small>Max Score: {{ $assignment->max_score }}</small>
-                </a>
-                @endforeach
-            </div>
-            @endif
-        </div>
-    </div>
-
-    <!-- Attendance Summary -->
-    <div class="row mt-4">
-        <div class="col-md-12">
-            <h4>Attendance Summary</h4>
-            <div class="table-responsive">
-                <table class="table table-hover small">
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>Present</th>
-                            <th>Absent</th>
-                            <th>Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($attendanceSummary as $studentId => $summary)
-                        <tr>
-                            <td>{{ optional(Student::where('school_id', $schoolId)->where('id', $studentId)->value('full_name')) }}</td>
-                            <td>{{ $summary['present'] }}</td>
-                            <td>{{ $summary['absent'] }}</td>
-                            <td>{{ $summary['total'] }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- Action Buttons -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <a href="javascript:void(0)" onclick="takeAttendance()" class="btn btn-primary">Mark Attendance</a>
-            <a href="javascript:void(0)" onclick="createAssignment()" class="btn btn-secondary">Create Assignment</a>
-        </div>
-    </div>
+        </section>
+    @empty
+        <p class="text-muted">No courses assigned. Ask your school administrator.</p>
+    @endforelse
+    <h3>Attendance summary</h3>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Student</th><th>Present</th><th>Absent</th><th>Total days</th></tr></thead><tbody>
+    @forelse($attendanceSummary as $summary)
+        <tr><td>{{ $summary['name'] }}</td><td>{{ $summary['present'] }}</td><td>{{ $summary['absent'] }}</td><td>{{ $summary['total'] }}</td></tr>
+    @empty
+        <tr><td colspan="4">No assigned students.</td></tr>
+    @endforelse
+    </tbody></table></div>
 </div>
-
-<!-- Take Attendance Modal -->
-<div class="modal fade" id="attendanceModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form id="attendanceForm" action="{{ route('teacher.take-attendance') }}" method="POST">
-                @csrf
-                <input type="hidden" name="course_id" id="courseId">
-                <input type="hidden" name="student_id" id="studentId">
-                <input type="hidden" name="date" id="attendanceDate" value="{{ date('Y-m-d') }}">
-                <div class="modal-body">
-                    <h5>Mark Attendance</h5>
-                    <p>Course: <span id="attendanceCourse"></span></p>
-                    <p>Student: <span id="attendanceStudent"></span></p>
-                    <p>Date: <span id="attendanceDateDisplay">{{ date('M d, Y') }}</span></p>
-                    <div class="form-check">
-                        <input class="form-check-input" type="radio" name="status" id="present" value="Present" checked>
-                        <label class="form-check-label" for="present">Present</label>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="radio" name="status" id="absent" value="Absent">
-                        <label class="form-check-label" for="absent">Absent</label>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-success">Save Attendance</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Create Assignment Modal -->
-<div class="modal fade" id="assignmentModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form id="assignmentForm" action="{{ route('teacher.assignment-create') }}" method="POST">
-                @csrf
-                <input type="hidden" name="course_id" id="assignmentCourseId">
-                <div class="modal-body">
-                    <h5>Create Assignment</h5>
-                    <p>Course: <span id="assignmentCourse"></span></p>
-                    <div class="mb-3">
-                        <label>Title</label>
-                        <input type="text" name="title" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Description</label>
-                        <textarea name="description" class="form-control" rows="3"></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label>Due Date</label>
-                        <input type="date" name="due_date" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Max Score</label>
-                        <input type="number" name="max_score" class="form-control" min="0.01" step="0.01" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Create Assignment</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<script>
-function takeAttendance() {
-    // This would need to be implemented with proper course/student selection
-    alert('Take attendance functionality needs course and student selection');
-}
-
-function createAssignment() {
-    // This would need to be implemented with proper course selection
-    $('#assignmentModal').modal('show');
-}
-</script>
+@endsection

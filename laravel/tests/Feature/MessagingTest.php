@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Message;
 use App\Models\School;
+use App\Models\Student;
+use App\Models\ParentStudent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -41,6 +43,13 @@ class MessagingTest extends TestCase
             'school_id' => $school->id,
             'is_active' => 1,
         ]);
+
+        $child = Student::create([
+            'school_id' => $school->id, 'user_id' => $student->id,
+            'student_number' => 'STU-001', 'full_name' => 'Student',
+            'email' => 'student@example.com', 'enrollment_date' => today(), 'status' => 'Active',
+        ]);
+        ParentStudent::create(['school_id' => $school->id, 'parent_id' => $parent->id, 'student_id' => $child->id, 'relationship' => 'Parent']);
 
         $response = $this->actingAs($parent)->post('/parent/messages', [
             'receiver_type' => 'student',
@@ -151,7 +160,7 @@ class MessagingTest extends TestCase
             'receiver_id' => $parent1->id,
             'content' => 'Only parent 1',
             'subject' => 'Private',
-            'status' => 'unread',
+            'read_status' => false,
         ]);
 
         Message::create([
@@ -160,7 +169,7 @@ class MessagingTest extends TestCase
             'receiver_id' => $parent2->id,
             'content' => 'Only parent 2',
             'subject' => 'Other',
-            'status' => 'unread',
+            'read_status' => false,
         ]);
 
         $response = $this->actingAs($parent1)->get('/parent/messages');

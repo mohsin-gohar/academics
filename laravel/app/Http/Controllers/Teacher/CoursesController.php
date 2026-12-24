@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class CoursesController extends Controller
 {
@@ -27,7 +28,7 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $courses = Course::where('school_id', $schoolId)
+        $courses = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
             ->with('instructor')
             ->orderBy('course_name')
             ->get();
@@ -54,8 +55,8 @@ class CoursesController extends Controller
         Gate::authorize('manage courses', $user);
 
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', 'unique:courses,course_code,NULL,school_id,'.$schoolId],
-            'course_name' => ['required', 'string', 'max:255'],
+            'course_code' => ['required', 'string', 'max:20', Rule::unique('courses', 'course_code')->where('school_id', $schoolId)],
+            'course_name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
             'instructor_id' => ['nullable', 'exists:users,id'],
@@ -63,14 +64,17 @@ class CoursesController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'capacity' => ['required', 'integer', 'min:1'],
-            'status' => ['required', 'in:Active,Inactive'],
+            'status' => ['required', 'in:Active,Inactive,Archived'],
         ]);
 
         // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
-        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
-        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
-            abort(403, 'Instructor does not belong to your school.');
+        if ($user->isTeacher()) {
+            abort_unless(! $instructorId || (int) $instructorId === $user->id, 403);
+            $instructorId = $user->id;
+        }
+        if ($instructorId) {
+            abort_unless(User::whereKey($instructorId)->where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)->exists(), 403);
         }
 
         $course = Course::create([
@@ -96,7 +100,7 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $course = Course::where('school_id', $schoolId)
+        $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
             ->where('id', $id)
             ->with('instructor')
             ->firstOrFail();
@@ -112,7 +116,7 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $course = Course::where('school_id', $schoolId)
+        $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
             ->where('id', $id)
             ->firstOrFail();
 
@@ -120,8 +124,8 @@ class CoursesController extends Controller
         Gate::authorize('manage courses', $user);
 
         $request->validate([
-            'course_code' => ['required', 'string', 'max:50', "unique:courses,course_code,{$course->id},school_id,".$schoolId],
-            'course_name' => ['required', 'string', 'max:255'],
+            'course_code' => ['required', 'string', 'max:20', Rule::unique('courses', 'course_code')->where('school_id', $schoolId)->ignore($course->id)],
+            'course_name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
             'instructor_id' => ['nullable', 'exists:users,id'],
@@ -129,14 +133,17 @@ class CoursesController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'capacity' => ['required', 'integer', 'min:1'],
-            'status' => ['required', 'in:Active,Inactive'],
+            'status' => ['required', 'in:Active,Inactive,Archived'],
         ]);
 
         // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
-        $instructor = $instructorId ? User::where('id', $instructorId)->first() : null;
-        if ($instructorId && ($instructor->school_id !== $schoolId ?? null)) {
-            abort(403, 'Instructor does not belong to your school.');
+        if ($user->isTeacher()) {
+            abort_unless(! $instructorId || (int) $instructorId === $user->id, 403);
+            $instructorId = $user->id;
+        }
+        if ($instructorId) {
+            abort_unless(User::whereKey($instructorId)->where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)->exists(), 403);
         }
 
         $course->update([
@@ -160,10 +167,13 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $course = Course::where('school_id', $schoolId)
+        $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
             ->where('id', $id)
             ->firstOrFail();
 
+        if ($course->enrollments()->exists() || $course->assessments()->exists() || \App\Models\Task::where('course_id', $course->id)->exists()) {
+            return back()->withErrors(['course' => 'The course has academic history. Archive it instead of deleting it.']);
+        }
         $course->delete();
 
         return back()->with('success', 'Course deleted successfully.');

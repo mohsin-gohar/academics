@@ -18,7 +18,7 @@ class SectionsController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $query = Section::whereHas('classModel', function ($q) use ($user) {
+        $query = Section::where('school_id', $user->school_id)->whereHas('classModel', function ($q) use ($user) {
             $q->where('classes.school_id', $user->school_id);
         });
 
@@ -104,7 +104,7 @@ class SectionsController extends Controller
     {
         $user = Auth::user();
 
-        return Section::whereHas('classModel', function ($q) use ($user) {
+        return Section::where('school_id', $user->school_id)->whereHas('classModel', function ($q) use ($user) {
             $q->where('classes.school_id', $user->school_id);
         })->where('id', $id)->firstOrFail();
     }

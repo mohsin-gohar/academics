@@ -67,6 +67,10 @@
                 </a>
             @endif
 
+            @if(in_array($role, ['super_admin', 'school_admin', 'admin'], true))
+                <a href="{{ route('school-groups.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-building w-5 text-center"></i> School Branches</a>
+            @endif
+
             @if(in_array($role, ['school_admin', 'admin', 'principal', 'teacher'], true))
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Academics</div>
                 @if(in_array($role, ['school_admin', 'admin', 'principal'], true))
@@ -77,9 +81,12 @@
                 <a href="{{ route('teacher.courses.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('teacher.courses.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-book-open w-5 text-center"></i> Courses
                 </a>
-                <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
-                    <i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks
-                </a>
+                @if($role === 'teacher')
+                    <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks</a>
+                @else
+                    <a href="{{ route('academic.classes.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Classes</a>
+                    <a href="{{ route('academic.sections.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Sections</a>
+                @endif
                 @if(in_array($role, ['school_admin', 'admin', 'principal'], true))
                     <a href="{{ route('school-admin.announcements') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('school-admin.announcements*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <i class="fas fa-bullhorn w-5 text-center"></i> Announcements

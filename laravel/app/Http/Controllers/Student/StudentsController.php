@@ -140,7 +140,8 @@ class StudentsController extends Controller
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
             ->with('user')
-            ->firstOrFail();
+            ->first();
+        abort_unless($student, 403);
 
         return view('student.students.edit', compact('user', 'student'));
     }
@@ -158,9 +159,10 @@ class StudentsController extends Controller
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
             ->with('user')
-            ->firstOrFail();
+            ->first();
+        abort_unless($student, 403);
 
-        $request->validate([
+        $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:150', "unique:users,email,{$student->user_id}"],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -171,24 +173,24 @@ class StudentsController extends Controller
             'status' => ['required', 'in:Active,Inactive,Graduated,Suspended'],
         ]);
 
-        DB::transaction(function () use ($request, $student) {
+        DB::transaction(function () use ($validated, $student) {
             $studentUser = $student->user;
             if ($studentUser) {
                 $studentUser->update([
-                    'full_name' => $request->validated('full_name'),
-                    'email' => $request->validated('email'),
+                    'full_name' => $validated['full_name'],
+                    'email' => $validated['email'],
                 ]);
             }
 
             $student->update([
-                'full_name' => $request->validated('full_name'),
-                'email' => $request->validated('email'),
-                'phone' => $request->validated('phone'),
-                'date_of_birth' => $request->validated('date_of_birth'),
-                'gender' => $request->validated('gender'),
-                'address' => $request->validated('address'),
-                'enrollment_date' => $request->validated('enrollment_date'),
-                'status' => $request->validated('status'),
+                'full_name' => $validated['full_name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'] ?? null,
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'gender' => $validated['gender'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'enrollment_date' => $validated['enrollment_date'] ?? null,
+                'status' => $validated['status'],
             ]);
         });
 

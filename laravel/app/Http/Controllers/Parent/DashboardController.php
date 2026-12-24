@@ -17,6 +17,6 @@ class DashboardController extends Controller
             abort(403, 'You do not have permission to access the Parent dashboard.');
         }
 
-        return view('parent.dashboard', compact('user'));
+        return app(ParentController::class)();
     }
 }

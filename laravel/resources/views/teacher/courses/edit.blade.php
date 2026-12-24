@@ -10,7 +10,6 @@
             <form method="POST" action="{{ route('teacher.courses.update', $course->id) }}">
                 @csrf @method('PUT')
 
-                <input type="hidden" name="instructor_id" value="{{ $course->instructor_id }}">
 
                 <div class="row mb-3">
                     <div class="col-md-6">
@@ -47,6 +46,7 @@
                                 <option value="">Select Status</option>
                                 <option value="Active" {{ $course->status === 'Active' ? 'selected' : '' }}>Active</option>
                                 <option value="Inactive" {{ $course->status === 'Inactive' ? 'selected' : '' }}>Inactive</option>
+                                <option value="Archived" {{ $course->status === 'Archived' ? 'selected' : '' }}>Archived</option>
                             </select>
                         </div>
                     </div>
@@ -71,13 +71,13 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="start_date">Start Date <span class="text-danger">*</span></label>
-                            <input type="date" name="start_date" id="start_date" class="form-control" value="{{ $course->start_date }}" required>
+                            <input type="date" name="start_date" id="start_date" class="form-control" value="{{ $course->start_date?->format('Y-m-d') }}" required>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="end_date">End Date <span class="text-danger">*</span></label>
-                            <input type="date" name="end_date" id="end_date" class="form-control" value="{{ $course->end_date }}" required>
+                            <input type="date" name="end_date" id="end_date" class="form-control" value="{{ $course->end_date?->format('Y-m-d') }}" required>
                         </div>
                     </div>
                 </div>
@@ -88,7 +88,7 @@
                             <label for="instructor_id">Instructor</label>
                             <select name="instructor_id" id="instructor_id" class="form-control">
                                 <option value="">Select Instructor</option>
-                                @foreach (App\Models\User::where('role', 'teacher')->where('school_id', Auth::user()->school_id)->get() as $instructor)
+                                @foreach (App\Models\User::where('role', 'teacher')->where('school_id', Auth::user()->school_id)->where('is_active', true)->when(Auth::user()->isTeacher(), fn ($q) => $q->whereKey(Auth::id()))->get() as $instructor)
                                     <option value="{{ $instructor->id }}" {{ $course->instructor_id == $instructor->id ? 'selected' : '' }}>{{ $instructor->full_name }}</option>
                                 @endforeach
                             </select>
@@ -97,7 +97,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary">Update Course</button>
-                <a href="{{ route('teacher.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('teacher.courses.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

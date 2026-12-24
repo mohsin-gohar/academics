@@ -81,9 +81,7 @@ class ClassesController extends Controller
 
         $class = $this->scopedSchoolClass($id);
 
-        // Delete dependent sections first (transactional safety).
-        $class->sections()->delete();
-
+        // The section FK cascades atomically; no second unscoped delete.
         $class->delete();
 
         return redirect()->route('academic.classes.index')->with('success', 'Class deleted successfully.');
