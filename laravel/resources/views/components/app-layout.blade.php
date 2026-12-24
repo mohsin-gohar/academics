@@ -85,6 +85,7 @@
                     <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks</a>
                 @else
                     <a href="{{ route('academic.classes.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Classes</a>
+                    <a href="{{ route('academic.exam-desk.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Class roster &amp; exams</a>
                     <a href="{{ route('academic.enrollments.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Enrollment</a>
                     <a href="{{ route('academic.sections.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Sections</a>
                 @endif

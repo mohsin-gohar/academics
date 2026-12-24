@@ -20,6 +20,7 @@ class Examination extends Model
         'max_marks',
         'status',
         'created_by',
+        'roster_frozen_at',
     ];
 
     public function school(): BelongsTo

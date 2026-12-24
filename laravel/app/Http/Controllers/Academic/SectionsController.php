@@ -84,7 +84,18 @@ class SectionsController extends Controller
 
         $section = $this->scopedSection($id);
 
-        $section->update($request->validated());
+        \Illuminate\Support\Facades\DB::transaction(function () use ($section, $request) {
+            \App\Models\School::whereKey($section->school_id)->lockForUpdate()->firstOrFail();
+            $data = $request->validated();
+            $history = \App\Models\ClassMembership::where('section_id', $section->id);
+            if (isset($data['class_id']) && (int) $data['class_id'] !== (int) $section->class_id && $history->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['class_id' => 'Section has academic history and cannot move to another class.']);
+            }
+            if (($data['capacity'] ?? 0) > 0 && $history->current()->count() > $data['capacity']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['capacity' => 'Capacity cannot be below current enrollment.']);
+            }
+            $section->update($data);
+        });
 
         return redirect()->route('academic.sections.index')->with('success', 'Section updated successfully.');
     }
@@ -95,7 +106,13 @@ class SectionsController extends Controller
 
         $section = $this->scopedSection($id);
 
-        $section->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($section) {
+            \App\Models\School::whereKey($section->school_id)->lockForUpdate()->firstOrFail();
+            if (\App\Models\ClassMembership::where('section_id', $section->id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['section' => 'Section has academic history and cannot be deleted.']);
+            }
+            $section->delete();
+        });
 
         return redirect()->route('academic.sections.index')->with('success', 'Section deleted successfully.');
     }

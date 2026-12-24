@@ -19,6 +19,7 @@ class Result extends Model
         'rank',
         'comments',
         'published',
+        'outcome_status',
     ];
 
     public function school(): BelongsTo

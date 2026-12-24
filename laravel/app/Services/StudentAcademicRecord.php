@@ -28,6 +28,10 @@ class StudentAcademicRecord
         $results = Result::where('school_id', $school)->where('student_id', $student->id)->where('published', true)
             ->whereHas('examination', fn ($q) => $q->where('school_id', $school)->where('status', 'Completed'))
             ->with(['examination' => fn ($q) => $q->where('school_id', $school)])->latest()->get();
-        return compact('assessments', 'results');
+        $scheduledExams = \App\Models\Examination::where('school_id', $school)->where('status', 'Scheduled')
+            ->whereNotNull('roster_frozen_at')
+            ->whereHas('results', fn ($q) => $q->where('school_id', $school)->where('student_id', $student->id))
+            ->orderBy('exam_date')->get(['id','title','exam_date']);
+        return compact('assessments', 'results', 'scheduledExams');
     }
 }

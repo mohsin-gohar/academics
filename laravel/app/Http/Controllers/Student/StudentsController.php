@@ -212,6 +212,13 @@ class StudentsController extends Controller
             ->firstOrFail();
 
         DB::transaction(function () use ($student) {
+            \App\Models\School::whereKey($student->school_id)->lockForUpdate()->firstOrFail();
+            if (\App\Models\ClassMembership::where('student_id', $student->id)->exists()
+                || \App\Models\Result::where('student_id', $student->id)->exists()
+                || $student->enrollments()->exists() || $student->marks()->exists() || $student->grades()->exists()
+                || $student->attendances()->exists() || $student->invoices()->exists() || $student->transportAllocations()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['student' => 'Student has school records. Change the status to inactive rather than deleting history.']);
+            }
             // Delete associated user if one exists (avoid null dereference).
             if ($student->user) {
                 $student->user->delete();

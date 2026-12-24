@@ -8,10 +8,14 @@
         <td>{{ $row['percent'] !== null ? $row['percent'].'%' : '—' }}</td></tr>
     @empty<tr><td colspan="5">No course assessments available.</td></tr>@endforelse
     </tbody></table></div>
+    <h3 class="text-lg font-bold mt-4">Scheduled examinations</h3>
+    <ul>@forelse($record['scheduledExams'] ?? [] as $exam)
+        <li>{{ $exam->title }} · {{ $exam->exam_date }} (results not published)</li>
+    @empty<li>No scheduled examinations.</li>@endforelse</ul>
     <h3 class="text-lg font-bold mt-4">Published examination results</h3>
     <div class="overflow-x-auto"><table class="table table-hover"><thead><tr><th>Examination</th><th>Marks</th><th>Grade</th></tr></thead><tbody>
     @forelse($record['results'] as $result)
-        <tr><td>{{ $result->examination->title }}</td><td>{{ $result->total_marks === null ? 'Not recorded' : $result->total_marks.' / '.$result->examination->max_marks }}</td><td>{{ $result->grade ?? '—' }}</td></tr>
+        <tr><td>{{ $result->examination->title }}</td><td>{{ $result->outcome_status === 'absent' ? 'Absent' : ($result->total_marks === null ? 'Not recorded' : $result->total_marks.' / '.$result->examination->max_marks) }}</td><td>{{ $result->grade ?? '—' }}</td></tr>
     @empty<tr><td colspan="3">No published examination results.</td></tr>@endforelse
     </tbody></table></div>
 </section>

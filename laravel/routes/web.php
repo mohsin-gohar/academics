@@ -158,6 +158,17 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/enrollments', 'store')->name('enrollments.store');
             Route::post('/enrollments/{id}/close', 'close')->whereNumber('id')->name('enrollments.close');
         });
+        Route::prefix('exam-desk')->name('exam-desk.')->middleware('role:academic.manage')->controller(\App\Http\Controllers\Academic\ExamDeskController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/assign', 'assign')->name('assign');
+            Route::post('/membership/{id}/close', 'closeMembership')->whereNumber('id')->name('close-membership');
+            Route::post('/subject', 'subject')->name('subject');
+            Route::post('/subject/{id}/status', 'subjectStatus')->whereNumber('id')->name('subject-status');
+            Route::post('/schedule', 'schedule')->name('schedule');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+            Route::post('/{id}/result/{resultId}', 'record')->whereNumber(['id','resultId'])->name('record');
+            Route::post('/{id}/publish', 'publish')->whereNumber('id')->name('publish');
+        });
         Route::get('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'index'])->middleware('role:academic.manage')->name('classes.index');
         Route::get('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'index'])->middleware('role:academic.manage')->name('sections.index');
 
