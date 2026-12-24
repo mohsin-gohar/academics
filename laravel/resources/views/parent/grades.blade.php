@@ -11,29 +11,10 @@
         <button class="btn btn-primary mt-2" type="submit">View</button>
     </form>
 
-    @if (empty($gradesData['grades']))
-    <p>No grades recorded for this student.</p>
+    @if (isset($gradesData['record']))
+        @include('academic.partials.student-record', ['record' => $gradesData['record']])
     @else
-    <div class="table-responsive">
-        <table class="table table-hover small">
-            <thead>
-                <tr>
-                    <th>Subject</th>
-                    <th>Grade</th>
-                    <th>Date</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($gradesData['grades'] as $grade)
-                <tr>
-                    <td>{{ $grade->subject?->subject_name ?? 'N/A' }}</td>
-                    <td>{{ $grade->grade_letter ?? $grade->grade ?? 'N/A' }}</td>
-                    <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+        <p>No linked student selected.</p>
     @endif
 
     <div class="mt-3">

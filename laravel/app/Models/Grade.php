@@ -32,7 +32,7 @@ class Grade extends Model
 
     public function examination(): BelongsTo
     {
-        return $this->belongsTo(Examination::class);
+        return $this->belongsTo(Examination::class, 'exam_id');
     }
 
     public function subject(): BelongsTo

@@ -75,7 +75,7 @@ class ParentController extends Controller
             ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
-            ->with(['user', 'attendances', 'grades', 'invoices'])
+            ->with(['user', 'attendances', 'invoices'])
             ->firstOrFail();
 
         // Get linked parent relationship
@@ -97,14 +97,14 @@ class ParentController extends Controller
         $attendanceData = ['present' => $attendance->where('status', 'present')->count(), 'absent' => $attendance->where('status', 'absent')->count(), 'total' => $attendance->count(), 'attendances' => $attendance];
 
         // Get grades
-        $grades = $student->grades()->where('school_id', $schoolId)->with(['subject' => fn ($q) => $q->where('school_id', $schoolId)])->orderByDesc('created_at')->get();
+        $record = \App\Services\StudentAcademicRecord::forStudent($student);
 
         // Get invoices
         $invoices = $student->invoices()->where('school_id', $schoolId)->whereIn('status', ['unpaid', 'overdue', 'paid'])->with(['payments' => fn ($q) => $q->where('school_id', $schoolId)])->get();
         $invoiceData = $this->summarizeInvoices($invoices);
         $leaveRequests = $student->user_id ? $student->leaveRequests()->where('school_id', $schoolId)->latest()->get() : collect();
 
-        return view('parent.child-dashboard', compact('user', 'student', 'parentStudent', 'attendance', 'attendanceData', 'grades', 'announcements', 'invoices', 'invoiceData', 'leaveRequests'));
+        return view('parent.child-dashboard', compact('user', 'student', 'parentStudent', 'attendance', 'attendanceData', 'record', 'announcements', 'invoices', 'invoiceData', 'leaveRequests'));
     }
 
     public function attendance(Request $request): View
@@ -166,7 +166,7 @@ class ParentController extends Controller
             $gradesData = [
                 'studentId' => $student->id,
                 'studentName' => $student->full_name,
-                'grades' => $student->grades()->where('school_id', $schoolId)->with(['subject' => fn ($q) => $q->where('school_id', $schoolId)])->latest()->get(),
+                'record' => \App\Services\StudentAcademicRecord::forStudent($student),
             ];
         }
 

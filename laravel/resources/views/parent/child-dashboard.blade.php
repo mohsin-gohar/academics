@@ -83,30 +83,7 @@
                 <!-- Grades Tab -->
                 <div class="tab-pane fade" id="grades">
                     <h5>Recent Grades</h5>
-                    @if (empty($grades))
-                    <p>No grades recorded.</p>
-                    @else
-                    <div class="table-responsive">
-                        <table class="table table-hover small">
-                            <thead>
-                                <tr>
-                                    <th>Subject</th>
-                                    <th>Grade</th>
-                                    <th>Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($grades as $grade)
-                                <tr>
-                                    <td>{{ $grade->subject?->subject_name ?? 'N/A' }}</td>
-                                    <td>{{ $grade->letter_grade ?? $grade->grade ?? 'N/A' }}</td>
-                                    <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @endif
+                    @include('academic.partials.student-record', ['record' => $record])
                 </div>
 
                 <!-- Fees Tab -->

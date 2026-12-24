@@ -108,6 +108,7 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(['role:courses.manage'])->group(function () {
             Route::resource('courses', \App\Http\Controllers\Teacher\CoursesController::class);
             Route::post('/take-attendance', [\App\Http\Controllers\Teacher\DashboardController::class, 'takeAttendance'])->middleware('role:attendance.manage')->name('take-attendance');
+            Route::post('/task-create', [\App\Http\Controllers\Teacher\DashboardController::class, 'taskCreate'])->name('task-create');
             Route::post('/assignment-create', [\App\Http\Controllers\Teacher\DashboardController::class, 'assignmentCreate'])->middleware('role:courses.manage')->name('assignment-create');
             Route::post('/assignment-submit', [\App\Http\Controllers\Teacher\DashboardController::class, 'assignmentSubmit'])->middleware('role:courses.manage')->name('assignment-submit');
         });
@@ -115,6 +116,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('student')->name('student.')->group(function () {
         Route::get('/', \App\Http\Controllers\Student\DashboardController::class)->name('dashboard');
+        Route::post('/tasks/{id}/complete', [\App\Http\Controllers\Student\DashboardController::class, 'completeTask'])->whereNumber('id')->name('tasks.complete');
         Route::resource('students', \App\Http\Controllers\Student\StudentsController::class)->middleware('role:students.manage');
     });
 
@@ -151,6 +153,11 @@ Route::middleware(['auth'])->group(function () {
     // ----- Academic: Classes & Sections -----
     // School administration permissions apply to academic records.
     Route::prefix('academic')->name('academic.')->group(function () {
+        Route::middleware('role:academic.manage')->controller(\App\Http\Controllers\Academic\EnrollmentsController::class)->group(function () {
+            Route::get('/enrollments', 'index')->name('enrollments.index');
+            Route::post('/enrollments', 'store')->name('enrollments.store');
+            Route::post('/enrollments/{id}/close', 'close')->whereNumber('id')->name('enrollments.close');
+        });
         Route::get('/classes', [\App\Http\Controllers\Academic\ClassesController::class, 'index'])->middleware('role:academic.manage')->name('classes.index');
         Route::get('/sections', [\App\Http\Controllers\Academic\SectionsController::class, 'index'])->middleware('role:academic.manage')->name('sections.index');
 

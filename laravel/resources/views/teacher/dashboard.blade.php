@@ -31,6 +31,26 @@
                 @else
                     <p class="text-muted">No students enrolled.</p>
                 @endif
+                @if($course->status === 'Active' && $course->enrollments->isNotEmpty())
+                <h4>Assign a completion task (not graded)</h4>
+                <form method="POST" action="{{ route('teacher.task-create') }}" class="row g-2 mb-4">
+                    @csrf <input type="hidden" name="course_id" value="{{ $course->id }}">
+                    <div class="col-md-4"><label for="task-student-{{ $course->id }}">Student</label><select name="student_id" id="task-student-{{ $course->id }}" class="form-select" required>
+                        @foreach($course->enrollments as $enrollment)<option value="{{ $enrollment->student_id }}">{{ $enrollment->student->full_name }}</option>@endforeach
+                    </select></div>
+                    <div class="col-md-4"><label for="task-title-{{ $course->id }}">Title</label><input id="task-title-{{ $course->id }}" name="title" class="form-control" maxlength="200" required></div>
+                    <div class="col-md-4"><label for="task-due-{{ $course->id }}">Due date</label><input id="task-due-{{ $course->id }}" name="due_date" type="date" class="form-control" required></div>
+                    <div class="col-md-4"><label for="task-priority-{{ $course->id }}">Priority</label><select id="task-priority-{{ $course->id }}" name="priority" class="form-select"><option>Medium</option><option>Low</option><option>High</option><option>Urgent</option></select></div>
+                    <div class="col-md-8"><label for="task-description-{{ $course->id }}">Description</label><textarea id="task-description-{{ $course->id }}" name="description" class="form-control" maxlength="5000"></textarea></div>
+                    <div><button class="btn btn-primary">Assign completion task</button></div>
+                </form>
+                @endif
+                <h4>Completion task status</h4>
+                <ul class="list-group mb-4">
+                    @forelse($tasks->get($course->id, collect()) as $task)
+                        <li class="list-group-item">{{ $task->student->full_name }} · {{ $task->title }} · {{ $task->status }}</li>
+                    @empty<li class="list-group-item text-muted">No completion tasks for this course.</li>@endforelse
+                </ul>
                 <h4>Create assignment</h4>
                 <form method="POST" action="{{ route('teacher.assignment-create') }}" class="row g-2 mb-4">
                     @csrf

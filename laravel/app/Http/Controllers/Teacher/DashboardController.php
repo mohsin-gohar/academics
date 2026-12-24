@@ -43,7 +43,10 @@ class DashboardController extends Controller
             ->whereIn('course_id', $courses->pluck('id'))->where('assessment_type', 'assignment')
             ->latest()->get()->groupBy('course_id');
 
-        return view('teacher.dashboard', compact('user', 'courses', 'attendanceSummary', 'assignments'));
+        $tasks = \App\Models\Task::where('school_id', $schoolId)->whereIn('course_id', $courses->pluck('id'))
+            ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId))
+            ->with('student')->latest('id')->get()->groupBy('course_id');
+        return view('teacher.dashboard', compact('user', 'courses', 'attendanceSummary', 'assignments', 'tasks'));
     }
 
     private function ownedCourse(int $id): Course
@@ -80,6 +83,23 @@ class DashboardController extends Controller
         ]], ['school_id', 'student_id', 'attendance_date'], ['status', 'marked_by']);
 
         return back()->with('success', 'Daily attendance recorded.');
+    }
+
+    public function taskCreate(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'course_id' => 'required|integer', 'student_id' => 'required|integer',
+            'title' => 'required|string|max:200', 'description' => 'nullable|string|max:5000',
+            'priority' => 'required|in:Low,Medium,High,Urgent', 'due_date' => 'required|date_format:Y-m-d',
+        ]);
+        $course = $this->ownedCourse($data['course_id']);
+        abort_unless($course->status === 'Active', 422);
+        $student = $this->enrolledStudent($course, $data['student_id']);
+        if (! $student->user_id || ! \App\Models\User::whereKey($student->user_id)->where('school_id', $course->school_id)->where('role', 'student')->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages(['student_id' => 'Student needs an active linked portal account.']);
+        }
+        \App\Models\Task::create($data + ['school_id' => $course->school_id, 'user_id' => $student->user_id, 'status' => 'Pending']);
+        return back()->with('success', 'Task assigned. Completion does not award marks.');
     }
 
     public function assignmentCreate(Request $request): RedirectResponse
