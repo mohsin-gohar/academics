@@ -5,7 +5,7 @@
 @section('content')
 <section style="background:#fff; border-bottom:1px solid var(--border); padding:52px 0 40px;">
     <div class="ac-container">
-        <span class="ac-eyebrow"><i class="fas fa-headset"></i> We reply within one business day</span>
+        <span class="ac-eyebrow"><i class="fas fa-headset"></i> School and platform inquiries</span>
         <h1 class="fw-bold mt-3 mb-2" style="font-size:clamp(1.85rem, 3.6vw, 2.5rem);">Contact Academics</h1>
         <p class="mb-0" style="color:var(--text-secondary); max-width:600px;">Questions about multi-campus onboarding, custom role workflows, or admissions at a member school? Reach out directly.</p>
     </div>
@@ -17,15 +17,15 @@
             <div class="col-lg-5">
                 <div class="ac-card" style="height:auto;">
                     <h2 class="h5 fw-bold mb-2">Platform & Admissions Support</h2>
-                    <p class="small mb-4" style="color:var(--text-secondary);">Our onboarding engineers help principals, administrators, and IT coordinators set up campuses smoothly.</p>
+                    <p class="small mb-4" style="color:var(--text-secondary);">Use the inquiry form for school or platform support. Your message is saved in the appropriate inbox.</p>
                     <ul class="list-unstyled d-grid gap-3 small mb-0">
                         <li class="d-flex gap-3">
                             <span class="d-grid place-items-center rounded-3 flex-shrink-0" style="width:38px;height:38px;background:#EEF4FF;color:var(--primary-blue);display:grid;place-items:center;"><i class="fas fa-envelope"></i></span>
-                            <div><div class="fw-bold" style="color:var(--primary);">Email Support</div><a href="mailto:support@academics.app" class="fw-semibold" style="color:var(--primary-blue);">support@academics.app</a></div>
+                            <div><div class="fw-bold" style="color:var(--primary);">Contact Support</div><span>Use the inquiry form on this page.</span></div>
                         </li>
                         <li class="d-flex gap-3">
                             <span class="rounded-3 flex-shrink-0" style="width:38px;height:38px;background:#E7F6F5;color:var(--accent-teal);display:grid;place-items:center;"><i class="fas fa-clock"></i></span>
-                            <div><div class="fw-bold" style="color:var(--primary);">Operating Hours</div><span style="color:var(--text-secondary);">Mon – Sat, 8:30 AM – 6:30 PM PKT</span></div>
+                            <div><div class="fw-bold" style="color:var(--primary);">Response availability</div><span style="color:var(--text-secondary);">Response times depend on the receiving school or platform team.</span></div>
                         </li>
                         <li class="d-flex gap-3">
                             <span class="rounded-3 flex-shrink-0" style="width:38px;height:38px;background:#FEF3C7;color:#B45309;display:grid;place-items:center;"><i class="fas fa-building-columns"></i></span>
@@ -71,7 +71,7 @@
                             <textarea id="c_message" name="message" rows="5" required minlength="10" class="form-control" placeholder="Tell us about your campus, number of students, and what you need help with…">{{ old('message') }}</textarea>
                         </div>
                         <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <span class="small" style="color:var(--text-secondary);"><i class="fas fa-lock me-1"></i>Your details are never shared.</span>
+                            <span class="small" style="color:var(--text-secondary);"><i class="fas fa-lock me-1"></i>Your inquiry is accessible to the receiving authorized administrators.</span>
                             <button type="submit" class="ac-btn-primary"><i class="fas fa-paper-plane"></i> Submit Inquiry</button>
                         </div>
                     </form>

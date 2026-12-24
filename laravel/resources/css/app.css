@@ -1,4 +1,16 @@
+@layer dashboard-overrides, theme, base, components, utilities;
+@import 'bootstrap/dist/css/bootstrap.min.css' layer(components);
 @import 'tailwindcss';
+@import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
+@import '@fortawesome/fontawesome-free/css/solid.min.css';
+@import '@fortawesome/fontawesome-free/css/regular.min.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/plus-jakarta-sans/latin-500.css';
+@import '@fontsource/plus-jakarta-sans/latin-600.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -7,6 +19,17 @@
 @source "../**/*.vue";
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --color-navy: #14243B;
+    --color-brand: #315EAA;
+    --color-teal: #168F8A;
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* Bootstrap spacing utilities are important; keep common Tailwind dashboard
+   cards compact without changing public Bootstrap layouts. */
+@layer dashboard-overrides {
+    .dashboard-shell .grid.gap-5 { gap: 1.25rem !important; }
+    .dashboard-shell .bg-white.p-5 { padding: 1.25rem !important; }
+    .dashboard-shell .bg-white.px-5, .dashboard-shell .divide-y > .px-5 { padding-inline: 1.25rem !important; }
 }

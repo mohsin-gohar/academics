@@ -4,37 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title ?? 'Workspace' }} — {{ config('app.name', 'Academics ERP') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        navy: '#14243B',
-                        brand: '#315EAA',
-                        teal: '#168F8A',
-                        indigo: { 50: '#eef4ff', 100: '#dbe8fe', 500: '#315EAA', 600: '#274d8f', 700: '#14243B' }
-                    }
-                }
-            }
-        }
-    </script>
+    @vite(['resources/css/app.css','resources/js/app.js'])
+
     <style>
         body { font-family: 'Inter', system-ui, sans-serif; background: #F6F7F9; color: #182230; }
         h1, h2, h3, h4, .brand-heading { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
         a { text-decoration: none; }
     </style>
 </head>
-<body class="bg-[#F6F7F9] text-[#182230]">
+<body class="dashboard-shell bg-[#F6F7F9] text-[#182230]">
 @php
     $authUser = Auth::user();
     $role = $authUser->role ?? 'student';
     $schoolName = optional($authUser?->school)->school_name;
 @endphp
 
+    <div id="sidebar-backdrop" class="fixed inset-0 z-45 bg-black/40 hidden sm:hidden" aria-hidden="true" onclick="toggleSidebar()"></div>
     <!-- Sidebar -->
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-[#14243B] text-slate-200 shadow-xl transform -translate-x-full transition-transform duration-300 sm:translate-x-0 flex flex-col">
         <div class="flex h-16 items-center justify-between px-5 border-b border-white/10">
@@ -47,7 +32,7 @@
                     <div class="text-[11px] text-slate-400 truncate max-w-[145px]">{{ $schoolName ?: 'Platform Console' }}</div>
                 </div>
             </a>
-            <button type="button" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
+            <button type="button" id="sidebar-close" aria-label="Close navigation" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -108,9 +93,11 @@
 
             @if(in_array($role, ['school_admin', 'admin', 'principal', 'accountant'], true))
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Finance</div>
+                @can('fees.manage')
                 <a href="{{ route('accountant.finance-desk') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-file-invoice-dollar w-5 text-center"></i> Fees & Invoices
                 </a>
+                @endcan
                 <a href="{{ route('principal.expenses') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('principal.expenses*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-receipt w-5 text-center"></i> Campus Expenses
                 </a>
@@ -148,6 +135,9 @@
                 <a href="{{ route('parent.children') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
                     <i class="fas fa-children w-5 text-center"></i> My Children
                 </a>
+                <a href="{{ route('parent.attendance') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Attendance</a>
+                <a href="{{ route('parent.grades') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Grades</a>
+                <a href="{{ route('parent.leave-requests') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Leave Requests</a>
                 <a href="{{ route('parent.fees') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
                     <i class="fas fa-wallet w-5 text-center"></i> Fee Statements
                 </a>
@@ -182,7 +172,7 @@
     <!-- Top nav -->
     <header class="fixed left-0 sm:left-64 right-0 top-0 z-40 h-16 bg-white border-b border-[#E5E8ED] flex items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-3">
-            <button type="button" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-800 sm:hidden">
+            <button id="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-800 sm:hidden">
                 <i class="fas fa-bars text-lg"></i>
             </button>
             <h1 class="text-base font-bold text-[#14243B] mb-0 brand-heading">{{ $title ?? $pageTitle ?? 'Workspace' }}</h1>
@@ -224,11 +214,30 @@
         {{ $slot }}
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        const navigationMedia = window.matchMedia('(min-width: 640px)');
+        const sidebar = document.getElementById('sidebar');
+        const navigationToggle = document.getElementById('sidebar-toggle');
+        const navigationClose = document.getElementById('sidebar-close');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        function setSidebar(open, focus = false) {
+            const desktop = navigationMedia.matches;
+            sidebar.classList.toggle('-translate-x-full', !open && !desktop);
+            sidebar.inert = !desktop && !open;
+            sidebar.setAttribute('aria-hidden', String(!desktop && !open));
+            backdrop.classList.toggle('hidden', desktop || !open);
+            navigationToggle.setAttribute('aria-expanded', String(open && !desktop));
+            navigationToggle.setAttribute('aria-label', 'Open navigation');
+            if (focus && !desktop) (open ? navigationClose : navigationToggle)?.focus();
         }
+        function toggleSidebar() {
+            if (!navigationMedia.matches) setSidebar(sidebar.classList.contains('-translate-x-full'), true);
+        }
+        setSidebar(false);
+        navigationMedia.addEventListener('change', () => setSidebar(false));
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !navigationMedia.matches && !sidebar.inert) setSidebar(false, true);
+        });
     </script>
 </body>
 </html>
