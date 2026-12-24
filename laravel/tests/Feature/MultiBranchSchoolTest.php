@@ -62,6 +62,25 @@ class MultiBranchSchoolTest extends TestCase
         $this->post(route('school-groups.managers.grant', $group->id), ['user_id' => $manager->id])->assertForbidden();
     }
 
+    public function test_summary_total_excludes_restricted_branch_counts_for_school_manager(): void
+    {
+        $a = $this->school('A');
+        $b = $this->school('B');
+        $manager = $this->user($a, 'school_admin', 'manager-summary');
+        $group = SchoolGroup::create(['name' => 'Group AB', 'code' => 'AB']);
+        $group->branches()->attach([$a->id, $b->id]);
+        $group->managers()->attach($manager->id);
+        Student::create(['school_id' => $a->id, 'student_number' => 'STU-A', 'full_name' => 'Synthetic A', 'email' => 'a-student@example.test', 'status' => 'Active']);
+        Student::create(['school_id' => $b->id, 'student_number' => 'STU-B', 'full_name' => 'Synthetic B', 'email' => 'b-student@example.test', 'status' => 'Active']);
+        $this->actingAs($manager)->get(route('school-groups.show', $group->id))->assertOk()
+            ->assertSee('data-testid="visible-students">2</div>', false);
+        $b->update(['is_active' => false, 'status' => 'suspended']);
+        $this->get(route('school-groups.show', $group->id))->assertOk()
+            ->assertSee('data-testid="visible-students">1</div>', false)
+            ->assertSee('data-testid="accessible-branches">1</div>', false)
+            ->assertSee('Restricted');
+    }
+
     public function test_non_member_and_school_admin_without_grant_cannot_access_group(): void
     {
         $a = $this->school('A');

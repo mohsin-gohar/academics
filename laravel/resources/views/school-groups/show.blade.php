@@ -2,8 +2,26 @@
 @section('content')
 <div class="container-fluid py-3">
     <a href="{{ route('school-groups.index') }}">Back to School Groups</a>
-    <h2>{{ $group->name }}</h2>
-    <p>{{ $branches->count() }} linked branches. Group access displays aggregates only; ordinary school records stay tenant-scoped.</p>
+    <h2 class="mt-2 mb-1">{{ $group->name }}</h2>
+    <p class="text-muted">Group access displays aggregates only; ordinary school records stay tenant-scoped.</p>
+    @php
+        $accessibleBranches = $branches->filter(fn ($branch) => $branch->isAccessible());
+        $visibleBranches = auth()->user()->isSuperAdmin() ? $branches : $accessibleBranches;
+    @endphp
+    <div class="row g-3 mb-4" aria-label="Group summary">
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Linked branches</div>
+            <div class="fs-3 fw-bold" data-testid="linked-branches">{{ $branches->count() }}</div>
+        </div></div></div>
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Accessible branches</div>
+            <div class="fs-3 fw-bold" data-testid="accessible-branches">{{ $accessibleBranches->count() }}</div>
+        </div></div></div>
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Visible active students</div>
+            <div class="fs-3 fw-bold" data-testid="visible-students">{{ $visibleBranches->sum('students_count') }}</div>
+        </div></div></div>
+    </div>
     <div class="table-responsive"><table class="table"><thead><tr><th>Branch</th><th>Code</th><th>Access</th><th>Active students</th></tr></thead><tbody>
     @forelse($branches as $branch)
         <tr><td>{{ $branch->school_name }}</td><td>{{ $branch->school_code }}</td><td>{{ $branch->isAccessible() ? 'Accessible' : 'Restricted' }}</td><td>{{ auth()->user()->isSuperAdmin() || $branch->isAccessible() ? $branch->students_count : 'Restricted' }}</td></tr>
