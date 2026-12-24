@@ -38,6 +38,6 @@ class LibraryBook extends Model
 
     public function copies(): HasMany
     {
-        return $this->hasMany(LibraryCopy::class);
+        return $this->hasMany(LibraryCopy::class, 'book_id');
     }
 }

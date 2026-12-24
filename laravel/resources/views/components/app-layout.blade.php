@@ -118,11 +118,13 @@
                     </a>
                 @endif
                 @if(in_array($role, ['school_admin', 'admin', 'librarian'], true))
+                    <a href="{{ route('library.catalog.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Library Catalog</a>
                     <a href="{{ route('library.issues.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('library.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <i class="fas fa-book w-5 text-center"></i> Library Circulation
                     </a>
                 @endif
                 @if(in_array($role, ['school_admin', 'admin', 'transport_manager'], true))
+                    <a href="{{ route('transport.setup.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Transport Setup</a>
                     <a href="{{ route('transport.allocations.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('transport.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <i class="fas fa-bus w-5 text-center"></i> Transport Fleet
                     </a>

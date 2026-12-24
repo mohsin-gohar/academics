@@ -64,16 +64,41 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->middleware('role:leave.approve')->name('leave');
         Route::post('/leave/decide', [\App\Http\Controllers\Hr\LeaveController::class, 'decide'])->middleware('role:leave.approve')->name('leave.decide');
         Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->middleware('role:payroll.manage')->name('payroll');
+        Route::prefix('payroll')->name('payroll.')->middleware('role:payroll.manage')->controller(\App\Http\Controllers\Hr\PayrollController::class)->group(function () {
+            Route::post('/salary', 'setSalary')->name('salary');
+            Route::post('/period', 'createPeriod')->name('period');
+            Route::post('/period/{id}/generate', 'generate')->whereNumber('id')->name('generate');
+            Route::post('/period/{id}/approve', 'approve')->whereNumber('id')->name('approve');
+            Route::post('/item/{id}/record-paid', 'recordPaid')->whereNumber('id')->name('record-paid');
+        });
+
     });
 
     Route::prefix('library')->name('library.')->group(function () {
         Route::get('/', \App\Http\Controllers\Library\DashboardController::class)->name('dashboard');
+        Route::prefix('catalog')->name('catalog.')->middleware('role:library.manage')->controller(\App\Http\Controllers\Library\CatalogController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{id}', 'update')->whereNumber('id')->name('update');
+            Route::post('/{id}/copies', 'addCopy')->whereNumber('id')->name('copies.add');
+            Route::post('/copies/{id}/status', 'copyStatus')->whereNumber('id')->name('copies.status');
+        });
+
         Route::post('/issues/{issue}/return', [\App\Http\Controllers\Library\LibraryIssuesController::class, 'returnBook'])->middleware('role:library.manage')->name('issues.return');
         Route::resource('issues', \App\Http\Controllers\Library\LibraryIssuesController::class)->middleware('role:library.manage');
     });
 
     Route::prefix('transport')->name('transport.')->group(function () {
         Route::get('/', \App\Http\Controllers\Transport\DashboardController::class)->name('dashboard');
+        Route::prefix('setup')->name('setup.')->middleware('role:transport.manage')->controller(\App\Http\Controllers\Transport\SetupController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/drivers', 'driver')->name('drivers');
+            Route::post('/vehicles', 'vehicle')->name('vehicles');
+            Route::post('/routes', 'route')->name('routes');
+            Route::post('/routes/{id}/assignment', 'assignVehicle')->whereNumber('id')->name('assignment');
+            Route::post('/routes/{id}/stops', 'stop')->whereNumber('id')->name('stops');
+        });
+
         Route::resource('allocations', \App\Http\Controllers\Transport\TransportAllocationsController::class)->middleware('role:transport.manage');
     });
 

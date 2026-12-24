@@ -37,7 +37,7 @@ class PayrollPeriod extends Model
 
     public function items(): HasMany
     {
-        return $this->hasMany(PayrollItem::class);
+        return $this->hasMany(PayrollItem::class, 'period_id');
     }
 
     public const STATUSES = ['open', 'processed', 'paid'];
