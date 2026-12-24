@@ -2,48 +2,37 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EmergencyAlert extends Model
 {
-    use HasFactory;
-
-    protected $fillable = [
-        'title',
-        'message',
-        'alert_type',
-        'effective_date',
-        'end_date',
-        'is_active',
-        'updated_by',
-    ];
-
-    protected $casts = [
-        'effective_date' => 'date',
-        'end_date' => 'date',
-        'is_active' => 'boolean',
-    ];
-
-    public function updatedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'updated_by');
-    }
-
-    public function isActiveNow(): bool
-    {
-        if (! $this->is_active) {
-            return false;
-        }
-        if ($this->effective_date && $this->effective_date->isFuture()) {
-            return false;
-        }
-        if ($this->end_date && $this->end_date->isPast()) {
-            return false;
-        }
-        return true;
-    }
-
     public const TYPES = ['Emergency Closure', 'Severe Weather', 'Administrative Off', 'General Alert'];
+    public const AUDIENCES = ['all', 'student', 'parent', 'staff'];
+
+    protected $fillable = ['school_id', 'title', 'message', 'alert_type', 'audience', 'effective_date',
+        'end_date', 'is_active', 'created_by', 'updated_by', 'revoked_at'];
+
+    protected $casts = ['effective_date' => 'date', 'end_date' => 'date', 'is_active' => 'boolean', 'revoked_at' => 'datetime'];
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if (! $user->school_id || ! $user->is_active) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $audiences = ['all'];
+        if ($user->isStudent()) {
+            $audiences[] = 'student';
+        } elseif ($user->isParent()) {
+            $audiences[] = 'parent';
+        } elseif ($user->isStaff()) {
+            $audiences[] = 'staff';
+        }
+
+        $date = today()->toDateString();
+        return $query->where('school_id', $user->school_id)->where('is_active', true)
+            ->whereNull('revoked_at')->whereIn('audience', $audiences)
+            ->whereDate('effective_date', '<=', $date)->whereDate('end_date', '>=', $date);
+    }
 }

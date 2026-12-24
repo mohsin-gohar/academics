@@ -156,7 +156,10 @@
                 <a href="{{ route('principal.workspace') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Approvals Workspace</a>
             @endif
             <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Account</div>
-            <a href="{{ route('notifications.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('notifications.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+            @if($authUser?->school_id)
+                <a href="{{ route('campus-alerts.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-triangle-exclamation w-5 text-center"></i> Campus Notices</a>
+            @endif
+            <a href="{{ route('notifications.index') }}"  class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('notifications.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                 <i class="fas fa-bell w-5 text-center"></i> Notifications
             </a>
             <a href="{{ route('profile.edit') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
@@ -198,6 +201,18 @@
     </header>
 
     <main class="pt-20 sm:ml-64 px-4 sm:px-6 pb-10">
+        @if(($campusAlertBanner ?? collect())->isNotEmpty())
+            <section aria-label="Active campus notices" class="mb-4">
+                @foreach($campusAlertBanner as $notice)
+                    <article class="alert alert-warning mb-2" data-testid="campus-notice">
+                        <div class="small fw-semibold">{{ $notice->alert_type }} · Until {{ $notice->end_date->format('Y-m-d') }}</div>
+                        <div class="fw-bold">{{ $notice->title }}</div>
+                        <p class="mb-1 text-break">{{ $notice->message }}</p>
+                    </article>
+                @endforeach
+                <a href="{{ route('campus-alerts.index') }}">View campus notices</a>
+            </section>
+        @endif
         @if (session('success'))
             <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 flex items-center gap-2">
                 <i class="fas fa-check-circle text-emerald-600"></i>

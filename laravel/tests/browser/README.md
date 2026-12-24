@@ -13,3 +13,7 @@ Use a separate new empty `qa.sqlite` and the same disposable environment require
 ## Daily operations acceptance
 
 Use a fresh empty `qa.sqlite` with the standard synthetic `seed.php` fixture, APP_URL=http://127.0.0.1:18767 and the same disposable-only environment settings. Run `python tests/browser/daily_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. It schedules a course, checks the teacher/student/parent read-only views, submits linked-child leave as a parent, approves as principal, checks updated parent/student status and cancels the slot without deleting history. Do not reuse the mutated fixture.
+
+## Campus notices and personal notification acceptance
+
+With a fresh empty `qa.sqlite`, standard synthetic `seed.php`, APP_URL=http://127.0.0.1:18768 and the same disposable-only configuration, run `python tests/browser/communication_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. The school admin publishes a fictional parent-only notice, parent sees the dashboard banner, student does not, parent exercises read/unread/read-all without modifying student's inbox, then admin revokes the notice and parent's existing session no longer shows it. No actual broadcast or real school records.

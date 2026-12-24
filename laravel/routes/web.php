@@ -17,6 +17,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{id}/managers/{manager}', 'revokeManager')->whereNumber('id')->whereNumber('manager')->name('managers.revoke');
     });
 
+    Route::get('/campus-alerts', [\App\Http\Controllers\SchoolAdmin\EmergencyAlertsController::class, 'index'])->name('campus-alerts.index');
+    Route::post('/campus-alerts', [\App\Http\Controllers\SchoolAdmin\EmergencyAlertsController::class, 'store'])->middleware('role:announcements.manage')->name('campus-alerts.store');
+    Route::post('/campus-alerts/{id}/revoke', [\App\Http\Controllers\SchoolAdmin\EmergencyAlertsController::class, 'revoke'])->whereNumber('id')->middleware('role:announcements.manage')->name('campus-alerts.revoke');
     Route::get('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'index'])->name('timetable.index');
     Route::post('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'store'])->middleware('role:academic.manage')->name('timetable.store');
     Route::post('/timetable/{id}/cancel', [\App\Http\Controllers\Academic\TimetableController::class, 'cancel'])->whereNumber('id')->middleware('role:academic.manage')->name('timetable.cancel');
@@ -142,7 +145,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('notifications')->name('notifications.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Notifications\NotificationsController::class, 'index'])->name('index');
-        Route::post('/mark-read/{id}', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAsRead'])->name('mark-read');
+        Route::post('/mark-read/{id}', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAsRead'])->whereNumber('id')->name('mark-read');
+        Route::post('/mark-unread/{id}', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAsUnread'])->whereNumber('id')->name('mark-unread');
         Route::post('/mark-all-read', [\App\Http\Controllers\Notifications\NotificationsController::class, 'markAllAsRead'])->name('mark-all-read');
     });
 

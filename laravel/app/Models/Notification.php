@@ -29,6 +29,13 @@ class Notification extends Model
         'read_at' => 'datetime',
     ];
 
+    public function scopeForRecipient(\Illuminate\Database\Eloquent\Builder $query, User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        // The user and current school must both match. Unmapped legacy rows
+        // are not silently assigned to a tenant account.
+        return $query->where('user_id', $user->id)->where('school_id', $user->school_id);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
