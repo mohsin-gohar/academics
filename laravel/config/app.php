@@ -16,6 +16,7 @@ return [
     */
 
     'name' => env('APP_NAME', 'Laravel'),
+    'fee_currency' => env('FEE_CURRENCY', 'PKR'),
 
     /*
     |--------------------------------------------------------------------------

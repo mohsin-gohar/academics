@@ -33,7 +33,7 @@ class LibraryIssuesController extends Controller
         $issues = LibraryIssue::where('school_id', $schoolId)
             ->with(['copy', 'member', 'issuedBy'])
             ->orderBy('issued_at', 'desc')
-            ->get();
+            ->paginate(25);
 
         return view('library.issues.index', compact('user', 'issues'));
     }

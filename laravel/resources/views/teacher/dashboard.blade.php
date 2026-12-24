@@ -7,14 +7,14 @@
     <!-- Courses Section -->
     <div class="row mb-4">
         <div class="col-md-6">
-            <h4>Assigned Courses</h4>
+            <h3 class="h4">Assigned Courses</h3>
             @if ($courses->isEmpty())
             <p>No courses assigned.</p>
             @else
             <div class="list-group">
                 @foreach ($courses as $course)
                 <div class="list-group-item">
-                    <h5 class="mb-1">{{ $course->course_name }}</h5>
+                    <h4 class="h5 mb-1">{{ $course->course_name }}</h4>
                     <p class="mb-1">{{ $course->course_code }} | {{ $course->schedule ?: 'No schedule' }}</p>
                     <small>Students: {{ $course->students->count() }}</small>
                 </div>
@@ -24,14 +24,14 @@
         </div>
 
         <div class="col-md-6">
-            <h4>Recent Assignments</h4>
+            <h3 class="h4">Recent Assignments</h3>
             @if ($assignments->isEmpty())
             <p>No assignments.</p>
             @else
             <div class="list-group">
                 @foreach ($assignments as $assignment)
                 <div class="list-group-item">
-                    <h6 class="mb-1">{{ $assignment->title }}</h6>
+                    <h4 class="h6 mb-1">{{ $assignment->title }}</h4>
                     <p class="mb-1">{{ optional($assignment->due_date)->format('M d, Y') }}</p>
                     <small>Max Score: {{ $assignment->max_score }}</small>
                 </div>
@@ -44,7 +44,7 @@
     <!-- Attendance Summary -->
     <div class="row mt-4">
         <div class="col-md-12">
-            <h4>Attendance Summary</h4>
+            <h3 class="h4">Attendance Summary</h3>
             <div class="table-responsive">
                 <table class="table table-hover small">
                     <thead>
@@ -88,7 +88,7 @@
             <form id="attendanceForm" action="{{ route('teacher.take-attendance') }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <h5>Mark Attendance</h5>
+                    <h4 class="h5">Mark Attendance</h4>
                     <div class="mb-3">
                         <label class="form-label">Course</label>
                         <select name="course_id" id="attendanceCourse" class="form-select" required>
@@ -137,7 +137,7 @@
             <form id="assignmentForm" action="{{ route('teacher.assignment-create') }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <h5>Create Assignment</h5>
+                    <h4 class="h5">Create Assignment</h4>
                     <div class="mb-3">
                         <label class="form-label">Course</label>
                         <select name="course_id" class="form-select" required>

@@ -8,9 +8,9 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="card-title">Balance</h5>
-                    <p>Unpaid: ${{ number_format($invoiceData->totalUnpaid ?? 0, 2) }}</p>
-                    <p>Paid: ${{ number_format($invoiceData->totalPaid ?? 0, 2) }}</p>
+                    <h3 class="card-title h5">Balance</h3>
+                    <p>Unpaid: {{ config('app.fee_currency') }} {{ number_format($invoiceData['totalUnpaid'] ?? 0, 2) }}</p>
+                    <p>Paid: {{ config('app.fee_currency') }} {{ number_format($invoiceData['totalPaid'] ?? 0, 2) }}</p>
                 </div>
             </div>
         </div>
@@ -26,12 +26,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($invoiceData->invoices ?? collect() as $invoice)
+                        @foreach ($invoiceData['invoices'] ?? collect() as $invoice)
                         <tr>
                             <td>{{ $invoice->invoice_number }}</td>
                             <td>{{ number_format($invoice->amount, 2) }}</td>
                             <td><span class="badge bg-{{ match($invoice->status) { 'unpaid' => 'danger', 'overdue' => 'warning', 'paid' => 'success', default => 'secondary' } }}">{{ ucfirst($invoice->status) }}</span></td>
-                            <td>{{ $invoice->due_date->format('M d, Y') }}</td>
+                            <td>{{ $invoice->due_date?->format('M d, Y') ?? '—' }}</td>
                         </tr>
                         @endforeach
                     </tbody>

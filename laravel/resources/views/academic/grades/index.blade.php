@@ -6,7 +6,7 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Assessments</h5>
+            <h3 class="h5 mb-0">Assessments</h3>
             <a href="{{ route('academic.grades.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-2"></i> New Assessment
             </a>

@@ -20,7 +20,7 @@
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
                                     <option value="{{ $student->id }}" {{ $allocation->student_id == $student->id ? 'selected' : '' }}>
-                                        {{ $student->user->full_name }} ({{ $student->student_number }})
+                                        {{ $student->full_name }} ({{ $student->student_number }})
                                     </option>
                                 @endforeach
                             </select>

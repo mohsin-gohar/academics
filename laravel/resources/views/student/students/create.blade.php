@@ -46,6 +46,7 @@
                                 <option value="Male">Male</option>
                                 <option value="Female">Female</option>
                                 <option value="Other">Other</option>
+                                <option value="Prefer not to say">Prefer not to say</option>
                             </select>
                         </div>
                     </div>
@@ -55,6 +56,8 @@
                             <select name="status" id="status" class="form-control" required>
                                 <option value="Active">Active</option>
                                 <option value="Inactive">Inactive</option>
+                                <option value="Graduated">Graduated</option>
+                                <option value="Suspended">Suspended</option>
                             </select>
                         </div>
                     </div>
@@ -70,13 +73,13 @@
                     <div class="col-md-4">
                         <div class="form-group">
                             <label for="enrollment_date">Enrollment Date</label>
-                            <input type="date" name="enrollment_date" id="enrollment_date" class="form-control">
+                            <input type="date" name="enrollment_date" id="enrollment_date" class="form-control" required>
                         </div>
                     </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Create Student</button>
-                <a href="{{ route('student.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('student.students.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

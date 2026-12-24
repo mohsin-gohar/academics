@@ -46,9 +46,6 @@ jobs:
       - name: PHP syntax check (app, config, database, routes, tests)
         run: find app config database routes tests -type f -name '*.php' -exec php -l {} \;
 
-      - name: Run automated tests (SQLite, in-memory)
-        run: php vendor/bin/phpunit
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -64,6 +61,12 @@ jobs:
 
       - name: Build production frontend assets
         run: npm run build
+
+      - name: Run automated tests (SQLite, in-memory)
+        run: |
+          # Ephemeral CI-only key; never writes or changes a deployed .env.
+          export APP_KEY="$(php -r 'echo "base64:".base64_encode(random_bytes(32));')"
+          php vendor/bin/phpunit
 
       - name: Verify deployment separation (Laravel app only)
         run: php ../scripts/deploy_manifest.php laravel --verify

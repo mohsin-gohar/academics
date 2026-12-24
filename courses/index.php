@@ -52,8 +52,8 @@ $courses = $stmt->fetchAll();
                 <input type="text" name="search" class="form-control" placeholder="Course code or name..." value="<?php echo e($search); ?>">
             </div>
             <div class="col-md-3">
-                <label class="form-label">Status</label>
-                <select name="status" class="form-select">
+                <label class="form-label" for="status">Status</label>
+                <select name="status" class="form-select" id="status">
                     <option value="">All</option>
                     <option value="Active" <?php echo $status === 'Active' ? 'selected' : ''; ?>>Active</option>
                     <option value="Inactive" <?php echo $status === 'Inactive' ? 'selected' : ''; ?>>Inactive</option>
@@ -62,7 +62,7 @@ $courses = $stmt->fetchAll();
             </div>
             <div class="col-md-4 d-flex gap-2">
                 <button type="submit" class="btn btn-primary flex-fill"><i class="fas fa-search"></i> Search</button>
-                <a href="index.php" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+                <a href="index.php" class="btn btn-outline-secondary" aria-label="Go to course index"><i class="fas fa-times"></i></a>
             </div>
         </form>
     </div>

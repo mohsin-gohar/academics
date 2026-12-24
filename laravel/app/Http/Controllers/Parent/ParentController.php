@@ -46,7 +46,7 @@ class ParentController extends Controller
             $totalUnpaid = \App\Models\Invoice::where('school_id', $schoolId)
                 ->whereIn('student_id', $linkedStudentIds->toArray())
                 ->whereIn('status', ['unpaid', 'overdue'])
-                ->sum('amount');
+                ->with('payments')->get()->sum(fn ($invoice) => $invoice->balance);
         }
 
         return view('parent.dashboard', compact(
@@ -73,7 +73,7 @@ class ParentController extends Controller
             ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id);
             })
-            ->with(['user', 'attendances', 'grades', 'invoices'])
+            ->with(['user', 'attendances', 'grades', 'invoices.payments'])
             ->firstOrFail();
 
         // Get linked parent relationship
@@ -103,8 +103,8 @@ class ParentController extends Controller
         $invoices = $student->invoices->whereIn('status', ['unpaid', 'overdue', 'paid']);
         $invoiceData = (object) [
             'invoices' => $invoices,
-            'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum('amount'),
-            'totalPaid' => $invoices->where('status', 'paid')->sum('amount'),
+            'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum(fn ($invoice) => $invoice->balance),
+            'totalPaid' => $invoices->sum(fn ($invoice) => $invoice->payments->sum('amount')),
         ];
 
         // Leave requests for this child.
@@ -224,7 +224,7 @@ class ParentController extends Controller
         $invoiceData = [];
 
         if ($student) {
-            $invoices = $student->invoices()
+            $invoices = $student->invoices()->with('payments')
                 ->where('school_id', $schoolId)
                 ->orderBy('due_date', 'asc')
                 ->get();
@@ -233,8 +233,8 @@ class ParentController extends Controller
                 'studentId' => $student->id,
                 'studentName' => $student->full_name,
                 'invoices' => $invoices,
-                'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum('amount'),
-                'totalPaid' => $invoices->where('status', 'paid')->sum('amount'),
+                'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum(fn ($invoice) => $invoice->balance),
+                'totalPaid' => $invoices->sum(fn ($invoice) => $invoice->payments->sum('amount')),
             ];
         }
 

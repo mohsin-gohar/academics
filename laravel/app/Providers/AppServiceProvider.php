@@ -42,7 +42,8 @@ class AppServiceProvider extends ServiceProvider
         // is throttled exactly like an existing one (no enumeration oracle
         // via rate-limit behaviour).
         RateLimiter::for('password-email', function (Request $request) {
-            $email = mb_strtolower(trim((string) $request->input('email')));
+            $input = $request->input('email');
+            $email = is_string($input) ? mb_strtolower(trim($input)) : '';
 
             return [
                 Limit::perMinute(5)->by('password-email:' . $request->ip() . '|' . $email),
@@ -62,7 +63,8 @@ class AppServiceProvider extends ServiceProvider
         // (6 attempts per hour per IP) so the global email-uniqueness check
         // cannot be probed at speed to enumerate registered addresses.
         RateLimiter::for('register', function (Request $request) {
-            $email = mb_strtolower(trim((string) $request->input('admin_email')));
+            $input = $request->input('admin_email');
+            $email = is_string($input) ? mb_strtolower(trim($input)) : '';
 
             return [
                 Limit::perHour(6)->by('register-ip:' . $request->ip()),

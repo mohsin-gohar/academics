@@ -1,4 +1,8 @@
 <x-guest-layout title="Reset Password">
+    @if (!config('mail.enabled'))
+        <p>Email recovery is unavailable. Contact your school administrator.</p>
+        <a href="{{ route('login') }}">Back to Sign In</a>
+    @else
     <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
         @csrf
         <div>
@@ -23,4 +27,5 @@
             <a href="{{ route('login') }}" class="font-semibold text-[#315EAA] hover:underline">Back to Sign In</a>
         </p>
     </form>
+    @endif
 </x-guest-layout>

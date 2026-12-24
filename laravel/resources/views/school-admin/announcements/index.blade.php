@@ -44,9 +44,9 @@
                             <td>{{ $announcement->created_at ? $announcement->created_at->format('M d, Y') : '—' }}</td>
                             <td>
                                 @if ($announcement->is_active)
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-secondary">Active</a>
+                                <span class="badge bg-success">Active</span>
                                 @else
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-danger">Inactive</a>
+                                <span class="badge bg-secondary">Inactive</span>
                                 @endif
                             </td>
                         </tr>

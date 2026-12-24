@@ -55,7 +55,7 @@
                 @if ($school->status !== 'disabled')
                     <form method="POST" action="{{ route('super-admin.schools.reactivate', $school->id) }}">
                         @csrf
-                        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">
+                        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#0F7A76] text-white hover:bg-[#0B615E]">
                             <i class="fas fa-rotate-right me-1.5"></i> Reactivate School
                         </button>
                     </form>

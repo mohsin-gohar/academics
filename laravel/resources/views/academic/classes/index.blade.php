@@ -10,7 +10,7 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Classes</h5>
+            <h3 class="h5 mb-0">Classes</h3>
             <a href="{{ route('academic.classes.create') }}" class="btn btn-sm btn-primary">Add Class</a>
         </div>
         <div class="card-body">
@@ -20,7 +20,7 @@
                         <input type="text" name="search" class="form-control" placeholder="Search by code or name" value="{{ request('search') }}">
                     </div>
                     <div class="col-md-3">
-                        <select name="status" class="form-select">
+                        <select name="status" aria-label="Filter by status" class="form-select">
                             <option value="">All Statuses</option>
                             <option value="Active" {{ request('status') === 'Active' ? 'selected' : '' }}>Active</option>
                             <option value="Inactive" {{ request('status') === 'Inactive' ? 'selected' : '' }}>Inactive</option>

@@ -8,6 +8,7 @@ if (function_exists('isLoggedIn') && isLoggedIn() && empty($is_auth) && empty($i
             </div><!-- /.content-area -->
         </div><!-- /.main-content -->
     </div><!-- /.app-wrapper -->
+</main>
 <?php endif; ?>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>

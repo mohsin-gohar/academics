@@ -628,7 +628,11 @@ a:hover { color: var(--brand-indigo-light); }
 
 .kpi-card .kpi-lbl,
 .kpi-stat-label {
-  color: #8B88A8;
+  color: #475467;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.12em;

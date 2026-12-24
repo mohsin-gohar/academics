@@ -25,8 +25,8 @@
                 <form method="POST" action="{{ route('hr.payroll.structure') }}" class="space-y-3">
                     @csrf
                     <div>
-                        <label class="text-xs font-semibold text-[#667085]">Staff Member</label>
-                        <select name="user_id" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                        <label for="user_id" class="text-xs font-semibold text-[#667085]">Staff Member</label>
+                        <select id="user_id" name="user_id" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                             <option value="">— Select staff —</option>
                             @foreach ($staff as $member)
                                 <option value="{{ $member->id }}">{{ $member->full_name }} ({{ ucfirst($member->role) }})</option>
@@ -35,24 +35,24 @@
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Basic Salary</label>
-                            <input type="number" name="basic_salary" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                            <label for="basic_salary" class="text-xs font-semibold text-[#667085]">Basic Salary</label>
+                            <input id="basic_salary" type="number" name="basic_salary" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Tax Rate %</label>
-                            <input type="number" name="tax_rate" min="0" max="100" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                            <label for="tax_rate" class="text-xs font-semibold text-[#667085]">Tax Rate %</label>
+                            <input id="tax_rate" type="number" name="tax_rate" min="0" max="100" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Housing Allow.</label>
-                            <input type="number" name="housing_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
+                            <label for="housing_allowance" class="text-xs font-semibold text-[#667085]">Housing Allow.</label>
+                            <input id="housing_allowance" type="number" name="housing_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Transport Allow.</label>
-                            <input type="number" name="transport_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
+                            <label for="transport_allowance" class="text-xs font-semibold text-[#667085]">Transport Allow.</label>
+                            <input id="transport_allowance" type="number" name="transport_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Other Allow.</label>
-                            <input type="number" name="other_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
+                            <label for="other_allowance" class="text-xs font-semibold text-[#667085]">Other Allow.</label>
+                            <input id="other_allowance" type="number" name="other_allowance" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm">
                         </div>
                     </div>
                     <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white hover:bg-[#315EAA]">Save Structure</button>
@@ -64,20 +64,20 @@
                 <form method="POST" action="{{ route('hr.payroll.generate') }}" class="space-y-3">
                     @csrf
                     <div>
-                        <label class="text-xs font-semibold text-[#667085]">Label</label>
-                        <input type="text" name="period_label" maxlength="60" placeholder="e.g. December 2025" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                        <label for="period_label" class="text-xs font-semibold text-[#667085]">Label</label>
+                        <input id="period_label" type="text" name="period_label" maxlength="60" placeholder="e.g. December 2025" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">Start Date</label>
-                            <input type="date" name="start_date" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                            <label for="start_date" class="text-xs font-semibold text-[#667085]">Start Date</label>
+                            <input id="start_date" type="date" name="start_date" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-[#667085]">End Date</label>
-                            <input type="date" name="end_date" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
+                            <label for="end_date" class="text-xs font-semibold text-[#667085]">End Date</label>
+                            <input id="end_date" type="date" name="end_date" class="w-full px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm" required>
                         </div>
                     </div>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">Generate Payroll</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#0F7A76] text-white hover:bg-[#0B615E]">Generate Payroll</button>
                 </form>
             </div>
         </div>
@@ -116,7 +116,7 @@
                                       data-confirm="Mark this period and all of its salary items as paid?">
                                     @csrf
                                     <input type="hidden" name="payment_reference" value="">
-                                    <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#168F8A] text-white hover:bg-[#0F7A76]">Mark Paid</button>
+                                    <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F7A76] text-white hover:bg-[#0B615E]">Mark Paid</button>
                                 </form>
                                 @endif
                             </td>
@@ -133,7 +133,7 @@
         <div class="bg-white rounded-xl shadow-sm border border-[#E5E8ED] overflow-hidden">
             <div class="px-6 py-4 border-b border-[#E5E8ED] flex items-center justify-between">
                 <h3 class="text-base font-bold text-[#14243B] mb-0">Salary Ledger</h3>
-                <span class="text-sm text-[#667085]">Total Net: <strong class="text-[#168F8A]">PKR {{ number_format($payrollItems->where('status', 'paid')->sum('net_salary'), 2) }}</strong></span>
+                <span class="text-sm text-[#667085]">Total Net: <strong class="text-[#0F7A76]">PKR {{ number_format($payrollItems->where('status', 'paid')->sum('net_salary'), 2) }}</strong></span>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
@@ -169,4 +169,5 @@
             </div>
         </div>
     </div>
+<div class="my-4">{{ $periods->links() }}</div>
 </x-app-layout>

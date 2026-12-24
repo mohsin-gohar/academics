@@ -22,6 +22,7 @@ class ResetPasswordController extends Controller
             function ($user, $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),
+                    'remember_token' => null,
                     'must_change_password' => false,
                     // Bump explicitly (NULL-safe) so every other session's stored
                     // version no longer matches and EnforceSession logs them out.

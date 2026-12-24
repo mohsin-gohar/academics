@@ -1,0 +1,989 @@
+[
+  {
+    "role": "school_admin",
+    "path": "/dashboard",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/classes",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/sections",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students/create",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/hr/employees",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/profile",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/grades",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/dashboard",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/classes",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/sections",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students/create",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/hr/employees",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/profile",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/grades",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/dashboard",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/classes",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/sections",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students/create",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/hr/employees",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/profile",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/grades",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/dashboard",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/classes",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/sections",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students/create",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/hr/employees",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/profile",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/grades",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/dashboard",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/classes",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/academic/sections",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/student/students/create",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/hr/employees",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/profile",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "school_admin",
+    "path": "/grades",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/finance-desk",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/fees/create",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/finance-desk",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/fees/create",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/finance-desk",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/fees/create",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/finance-desk",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/fees/create",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/finance-desk",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "/accountant/fees/create",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "accountant",
+    "path": "invoice-create-and-partial-payment",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher/courses",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher/courses",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher/courses",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher/courses",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "teacher",
+    "path": "/teacher/courses",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "student",
+    "path": "/student",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "student",
+    "path": "/student",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "student",
+    "path": "/student",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "student",
+    "path": "/student",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "student",
+    "path": "/student",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "parent",
+    "path": "/parent",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "parent",
+    "path": "/parent",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "parent",
+    "path": "/parent",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "parent",
+    "path": "/parent",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "parent",
+    "path": "/parent",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/payroll",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/leave",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/payroll",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/leave",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/payroll",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/leave",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/payroll",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/leave",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/payroll",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "hr_manager",
+    "path": "/hr/leave",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "librarian",
+    "path": "/library/issues",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "librarian",
+    "path": "/library/issues",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "librarian",
+    "path": "/library/issues",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "librarian",
+    "path": "/library/issues",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "librarian",
+    "path": "/library/issues",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "transport_manager",
+    "path": "/transport/allocations",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "transport_manager",
+    "path": "/transport/allocations",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "transport_manager",
+    "path": "/transport/allocations",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "transport_manager",
+    "path": "/transport/allocations",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "transport_manager",
+    "path": "/transport/allocations",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "principal",
+    "path": "/principal/workspace",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "principal",
+    "path": "/principal/workspace",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "principal",
+    "path": "/principal/workspace",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "principal",
+    "path": "/principal/workspace",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "principal",
+    "path": "/principal/workspace",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "super_admin",
+    "path": "/super-admin/schools",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "super_admin",
+    "path": "/super-admin/schools",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "super_admin",
+    "path": "/super-admin/schools",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "super_admin",
+    "path": "/super-admin/schools",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "super_admin",
+    "path": "/super-admin/schools",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/schools",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/events",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/contact",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/register",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/login",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/forgot-password",
+    "width": 360,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/schools",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/events",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/contact",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/register",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/login",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/forgot-password",
+    "width": 390,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/schools",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/events",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/contact",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/register",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/login",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/forgot-password",
+    "width": 768,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/schools",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/events",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/contact",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/register",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/login",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/forgot-password",
+    "width": 1366,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/schools",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/events",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/contact",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/register",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/login",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  },
+  {
+    "role": "guest",
+    "path": "/forgot-password",
+    "width": 1920,
+    "status": 200,
+    "overflow": false
+  }
+]

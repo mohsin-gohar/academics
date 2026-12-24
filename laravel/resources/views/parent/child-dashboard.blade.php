@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="container-fluid">
-    <h2 class="mt-4">{{ $student->full_name }} - Details</h2>
+    <h3 class="h5">{{ $student->full_name }} - Details</h3>
 
     <div class="row mb-4">
         <div class="col-md-4">
@@ -17,7 +17,7 @@
         <div class="col-md-8">
             <div class="card">
                 <div class="card-header d-flex justify-content-between">
-                    <h5 class="mb-0">Student Information</h5>
+                    <h5 class="card-title">Student Information</h5>
                     <small>School: {{ optional($school)->school_name ?? 'N/A' }}</small>
                 </div>
                 <div class="card-body">
@@ -112,8 +112,8 @@
                 <!-- Fees Tab -->
                 <div class="tab-pane fade" id="fees">
                     <h5>Fee Balance</h5>
-                    <p>Unpaid: ${{ number_format(optional($invoiceData)->totalUnpaid ?? 0, 2) }}</p>
-                    <p>Paid: ${{ number_format(optional($invoiceData)->totalPaid ?? 0, 2) }}</p>
+                    <p>Unpaid: {{ config('app.fee_currency') }} {{ number_format(optional($invoiceData)->totalUnpaid ?? 0, 2) }}</p>
+                    <p>Paid: {{ config('app.fee_currency') }} {{ number_format(optional($invoiceData)->totalPaid ?? 0, 2) }}</p>
                     
                     <div class="mt-3">
                         <h6>Invoices</h6>
@@ -133,7 +133,7 @@
                                         <td>{{ $invoice->invoice_number }}</td>
                                         <td>{{ number_format($invoice->amount, 2) }}</td>
                                         <td><span class="badge bg-{{ match($invoice->status) { 'unpaid' => 'danger', 'overdue' => 'warning', 'paid' => 'success', default => 'secondary' } }}">{{ ucfirst($invoice->status) }}</span></td>
-                                        <td>{{ $invoice->due_date->format('M d, Y') }}</td>
+                                        <td>{{ $invoice->due_date?->format('M d, Y') ?? '—' }}</td>
                                     </tr>
                                     @endforeach
                                 </tbody>

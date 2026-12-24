@@ -18,6 +18,9 @@ class ForgotPasswordController extends Controller
 
     public function store(ForgotPasswordRequest $request): RedirectResponse
     {
+        if (! config('mail.enabled')) {
+            return back()->with('status', 'Email recovery is unavailable. Contact your school administrator.');
+        }
         Password::sendResetLink(
             $request->only('email')
         );

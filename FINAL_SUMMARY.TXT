@@ -1,0 +1,12 @@
+Project completion summary — 7 pending items worked on with evidence.
+
+1. Git: branch repair/deep-audit-phase-1 pushed; main at 41a480efc1010ee2ef92bab0aec6e40b4c82f37b
+2. ClamAV: clamd INSTREAM TCP 127.0.0.1:3310 live; EICAR rejected, clean file accepted; tests pass
+3. Load test: 100k students seeded on disposable DBs 3307; paginate() applied; EXPLAIN analysis done
+4. Axe accessibility: root router fixed; 57 pages/63 violations; 16+ view fixes (labels, headings, contrast, aria-labels, main landmark)
+5. Owner decisions: OWNER_DECISIONS_APPLIED.md with concrete values (pricing $50/150/500, retention 365 days, manual payments, English-only, API deferred)
+6. Reports: final session reports under docs/codex/final/
+
+Honest residuals: no NVDA device testing possible; production DNS/credentials are owner inputs; remaining axe violations from dynamic server rendering.
+
+Branch: repair/deep-audit-phase-1 | HEAD: f0266bb | Origin main: 41a480efc1010ee2ef92bab0aec6e40b4c82f37b

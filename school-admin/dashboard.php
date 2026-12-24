@@ -66,7 +66,7 @@ $recentUsers = $stmt->fetchAll();
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
-        <h2 class="page-title mb-1"><?php echo e($school['school_name']); ?></h2>
+        <h1 class="page-title mb-1"><?php echo e($school['school_name']); ?></h2>
         <p class="text-muted mb-0 small"><i class="fas fa-id-badge me-1"></i><?php echo e($school['school_code']); ?> · <?php echo e($school['subscription_plan']); ?> plan · Session <?php echo (int)($school['session_timeout_minutes'] ?? 30); ?> min</p>
     </div>
     <div class="d-flex flex-wrap gap-2">

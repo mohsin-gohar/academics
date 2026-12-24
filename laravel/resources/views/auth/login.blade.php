@@ -18,7 +18,9 @@
         <div>
             <div class="flex items-center justify-between mb-1.5">
                 <label for="password" class="ac-label !mb-0">Password</label>
-                <a href="{{ route('password.request') }}" class="text-xs font-semibold text-[#315EAA] hover:underline">Forgot password?</a>
+                @if(config('mail.enabled'))
+                    <a href="{{ route('password.request') }}" class="text-xs font-semibold text-[#315EAA] hover:underline">Forgot password?</a>
+                @endif
             </div>
             <div class="ac-pw">
                 <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password" class="ac-input">

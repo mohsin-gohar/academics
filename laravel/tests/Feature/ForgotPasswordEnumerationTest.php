@@ -31,7 +31,7 @@ class ForgotPasswordEnumerationTest extends TestCase
     #[Test]
     public function response_is_identical_for_existing_and_missing_accounts(): void
     {
-        School::create([
+        $school = School::create([
             'school_name' => 'FP School', 'school_code' => 'FP-1',
             'school_email' => 'fp@example.com', 'owner_name' => 'Owner',
             'status' => 'active', 'is_active' => 1,
@@ -42,7 +42,7 @@ class ForgotPasswordEnumerationTest extends TestCase
             'email' => 'known@example.com',
             'password' => 'Password@123',
             'role' => 'teacher',
-            'school_id' => 1,
+            'school_id' => $school->id,
             'is_active' => 1,
         ]);
 
@@ -65,7 +65,7 @@ class ForgotPasswordEnumerationTest extends TestCase
     {
         Notification::fake();
 
-        School::create([
+        $school = School::create([
             'school_name' => 'FP School', 'school_code' => 'FP-2',
             'school_email' => 'fp2@example.com', 'owner_name' => 'Owner',
             'status' => 'active', 'is_active' => 1,
@@ -76,7 +76,7 @@ class ForgotPasswordEnumerationTest extends TestCase
             'email' => 'known2@example.com',
             'password' => 'Password@123',
             'role' => 'teacher',
-            'school_id' => 1,
+            'school_id' => $school->id,
             'is_active' => 1,
         ]);
 
@@ -92,7 +92,7 @@ class ForgotPasswordEnumerationTest extends TestCase
     #[Test]
     public function nonexistent_emails_are_rate_limited_too(): void
     {
-        School::create([
+        $school = School::create([
             'school_name' => 'FP School', 'school_code' => 'FP-3',
             'school_email' => 'fp3@example.com', 'owner_name' => 'Owner',
             'status' => 'active', 'is_active' => 1,
@@ -103,7 +103,7 @@ class ForgotPasswordEnumerationTest extends TestCase
             'email' => 'known3@example.com',
             'password' => 'Password@123',
             'role' => 'teacher',
-            'school_id' => 1,
+            'school_id' => $school->id,
             'is_active' => 1,
         ]);
 
@@ -125,7 +125,7 @@ class ForgotPasswordEnumerationTest extends TestCase
     #[Test]
     public function reset_redemption_is_throttled(): void
     {
-        School::create([
+        $school = School::create([
             'school_name' => 'FP School', 'school_code' => 'FP-4',
             'school_email' => 'fp4@example.com', 'owner_name' => 'Owner',
             'status' => 'active', 'is_active' => 1,
@@ -136,7 +136,7 @@ class ForgotPasswordEnumerationTest extends TestCase
             'email' => 'known4@example.com',
             'password' => 'Password@123',
             'role' => 'teacher',
-            'school_id' => 1,
+            'school_id' => $school->id,
             'is_active' => 1,
         ]);
 

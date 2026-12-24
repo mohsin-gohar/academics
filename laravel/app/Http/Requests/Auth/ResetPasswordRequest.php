@@ -15,8 +15,8 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email'],
-            'password' => ['required', 'min:10', 'confirmed'],
-            'token' => ['required'],
+            'password' => ['required', 'string', 'min:10', 'confirmed'],
+            'token' => ['required', 'string'],
         ];
     }
 }

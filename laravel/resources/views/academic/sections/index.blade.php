@@ -10,7 +10,7 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Sections</h5>
+            <h3 class="h5 mb-0">Sections</h3>
             <a href="{{ route('academic.sections.create') }}" class="btn btn-sm btn-primary">Add Section</a>
         </div>
         <div class="card-body">
@@ -20,7 +20,7 @@
                         <input type="text" name="search" class="form-control" placeholder="Search by code or name" value="{{ request('search') }}">
                     </div>
                     <div class="col-md-3">
-                        <select name="class_id" class="form-select">
+                        <select name="class_id" aria-label="Filter by class" class="form-select">
                             <option value="">All Classes</option>
                             @foreach ($sections->getCollection() as $section)
                             @endforeach

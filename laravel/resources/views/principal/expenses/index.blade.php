@@ -143,4 +143,5 @@
         </div>
     </div>
 </div>
+<div class="my-4">{{ $expenses->links() }}</div>
 @endsection

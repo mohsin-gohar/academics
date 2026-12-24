@@ -6,10 +6,12 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Student List</h5>
+            <h3 class="h5 mb-0">Student List</h3>
+            @can('students.manage')
             <a href="{{ route('student.students.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-2"></i> Add Student
             </a>
+            @endcan
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -28,10 +30,10 @@
                     <tbody>
                         @foreach ($students as $index => $student)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $students->firstItem() + $index }}</td>
                             <td>{{ $student->student_number }}</td>
                             <td>{{ $student->full_name }}</td>
-                            <td>{{ $student->user ? $student->user->email : '—' }}</td>
+                            <td>{{ $student->email }}</td>
                             <td>{{ $student->phone ?? '—' }}</td>
                             <td>
                                 <span class="badge bg-{{ $student->status === 'Active' ? 'success' : 'danger' }}">
@@ -39,6 +41,8 @@
                                 </span>
                             </td>
                             <td>
+                                <a href="{{ route('student.students.show', $student) }}" class="btn btn-sm btn-outline-secondary">View</a>
+                                @can('students.manage')
                                 <a href="{{ route('student.students.edit', $student->id) }}" class="btn btn-sm btn-outline-primary">
                                     <i class="fas fa-edit"></i> Edit
                                 </a>
@@ -48,12 +52,14 @@
                                         <i class="fas fa-trash"></i> Delete
                                     </button>
                                 </form>
+                                @endcan
                             </td>
                         </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+            {{ $students->links() }}
         </div>
     </div>
 </div>

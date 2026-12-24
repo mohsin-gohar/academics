@@ -7,15 +7,21 @@
     <div class="card mb-4">
         <div class="card-header">Invoice Details</div>
         <div class="card-body">
-            <form method="POST" action="{{ route('accountant.fees.create') }}">
+            <form method="POST" action="{{ route('accountant.fees.store') }}">
                 @csrf
 
-                <input type="hidden" name="student_id" id="student_id">
+                <div class="mb-3">
+                    <label for="title">Title <span class="text-danger">*</span></label>
+                    <input type="text" name="title" id="title" class="form-control" maxlength="255" value="{{ old('title') }}" required>
+                    @foreach ($errors->all() as $error)
+                        <div class="text-danger">{{ $error }}</div>
+                    @endforeach
+                </div>
 
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label for="student_name">Student <span class="text-danger">*</span></label>
+                            <label for="student_id">Student <span class="text-danger">*</span></label>
                             <select name="student_id" id="student_id" class="form-control" required>
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
@@ -39,26 +45,14 @@
                             <input type="date" name="due_date" id="due_date" class="form-control" required>
                         </div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="category">Category</label>
-                            <select name="category" id="category" class="form-control">
-                                <option value="">Select Category</option>
-                                <option value="Tuition">Tuition</option>
-                                <option value="Examination">Examination</option>
-                                <option value="Library">Library Fee</option>
-                                <option value="Transport">Transport Fee</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                    </div>
+
                 </div>
 
                 <div class="row mb-3">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label for="description">Description</label>
-                            <textarea name="description" id="description" class="form-control" rows="3"></textarea>
+                            <label for="notes">Notes</label>
+                            <textarea name="notes" id="notes" class="form-control" rows="3">{{ old('notes') }}</textarea>
                         </div>
                     </div>
                 </div>

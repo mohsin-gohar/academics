@@ -10,7 +10,7 @@
         </a>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Sidebar">
         <?php
         // Each role lands on its own dashboard. Super admins use the dedicated
         // "Platform Overview" item below instead of a second dashboard link.

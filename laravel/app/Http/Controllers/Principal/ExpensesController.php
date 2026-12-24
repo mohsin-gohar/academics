@@ -12,13 +12,14 @@ class ExpensesController extends Controller
 {
     public function __invoke(): View
     {
+        $this->authorize('expenses.manage');
         $user = Auth::user();
         $schoolId = $user->school_id;
 
         $expenses = Expense::where('school_id', $schoolId)
             ->with('createdBy')
             ->orderBy('expense_date', 'desc')
-            ->get();
+            ->paginate(25);
 
         return view('principal.expenses.index', compact('user', 'expenses'));
     }

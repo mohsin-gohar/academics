@@ -70,10 +70,100 @@ class FinancePaymentsTest extends TestCase
     {
         return $this->actingAs($accountant)->post(route('accountant.payment.store'), [
             'invoice_id' => $invoice->id,
+            'request_id' => (string) \Illuminate\Support\Str::uuid(),
             'amount' => $amount,
             'payment_date' => now()->toDateString(),
             'method' => 'cash',
         ]);
+    }
+
+    #[Test]
+    public function replayed_partial_payment_is_recorded_once_and_conflicting_replay_is_rejected(): void
+    {
+        $school = $this->makeSchool('REPLAY');
+        $accountant = $this->makeAccountant($school);
+        $invoice = $this->makeInvoice($school, 100);
+        $data = ['invoice_id' => $invoice->id, 'request_id' => (string) \Illuminate\Support\Str::uuid(),
+            'amount' => '20.00', 'payment_date' => now()->toDateString(), 'method' => 'cash'];
+        $this->actingAs($accountant)->post(route('accountant.payment.store'), $data)->assertSessionHasNoErrors();
+        $this->post(route('accountant.payment.store'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('payments', 1);
+        $data['amount'] = '21.00';
+        $this->post(route('accountant.payment.store'), $data)->assertSessionHasErrors('request_id');
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    #[Test]
+    public function invoice_form_uses_profile_ids_and_the_store_endpoint(): void
+    {
+        $school = $this->makeSchool('FORM');
+        $accountant = $this->makeAccountant($school);
+        $invoice = $this->makeInvoice($school, 100);
+        $response = $this->actingAs($accountant)->get(route('accountant.fees.create'));
+        $response->assertOk()->assertSee('action="' . route('accountant.fees.store') . '"', false)
+            ->assertSee('name="title"', false)->assertSee($invoice->student->student_number);
+    }
+
+    #[Test]
+    public function invoice_creation_selects_only_the_exact_student_profile(): void
+    {
+        $school = $this->makeSchool('EXACT');
+        $accountant = $this->makeAccountant($school);
+        $other = $this->makeInvoice($school, 100)->student;
+        $collisionId = max((int) User::max('id'), (int) Student::max('id')) + 10;
+        // An unrelated user's ID can equal another student's profile ID.
+        $linkedUser = User::factory()->create(['id' => $collisionId, 'school_id' => $school->id]);
+        $selected = Student::forceCreate(['id' => $collisionId, 'school_id' => $school->id,
+            'full_name' => 'Selected', 'student_number' => 'SELECTED', 'email' => 'selected@example.test', 'status' => 'Active']);
+        $other->update(['user_id' => $linkedUser->id]);
+        $this->actingAs($accountant)->post(route('accountant.fees.store'), [
+            'student_id' => $selected->id, 'title' => 'Exact profile',
+            'amount' => '10.00', 'due_date' => now()->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('invoices', ['title' => 'Exact profile', 'student_id' => $selected->id]);
+    }
+
+    #[Test]
+    public function fractional_cent_payment_is_rejected(): void
+    {
+        $school = $this->makeSchool('CENTS');
+        $accountant = $this->makeAccountant($school);
+        $invoice = $this->makeInvoice($school, 100);
+        $this->postPayment($accountant, $invoice, 0.014)->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    #[Test]
+    public function payment_form_includes_the_required_payment_date(): void
+    {
+        $school = $this->makeSchool('DATE');
+        $this->actingAs($this->makeAccountant($school))->get(route('accountant.finance-desk'))
+            ->assertOk()->assertSee('name="payment_date"', false);
+    }
+
+    #[Test]
+    public function dashboard_and_finance_desk_show_the_same_remaining_cents(): void
+    {
+        $school = $this->makeSchool('KPI2');
+        $accountant = $this->makeAccountant($school);
+        $invoice = $this->makeInvoice($school, 100.25);
+        $this->postPayment($accountant, $invoice, 60.15)->assertSessionHasNoErrors();
+        $label = config('app.fee_currency', 'PKR').' 40.10';
+        foreach (['accountant.dashboard', 'accountant.finance-desk'] as $route) {
+            $response = $this->actingAs($accountant)->get(route($route))->assertOk();
+            $this->assertSame(2, substr_count($response->getContent(), $label), $route);
+        }
+    }
+
+    #[Test]
+    public function outstanding_kpi_deducts_partial_payments(): void
+    {
+        $school = $this->makeSchool('KPI');
+        $accountant = $this->makeAccountant($school);
+        $invoice = $this->makeInvoice($school, 100);
+        $this->postPayment($accountant, $invoice, 60)->assertSessionHasNoErrors();
+        $this->actingAs($accountant)->get(route('accountant.finance-desk'))
+            ->assertViewHas('kpi', fn ($kpi) => (float) $kpi['unpaid'] === 40.0);
     }
 
     #[Test]

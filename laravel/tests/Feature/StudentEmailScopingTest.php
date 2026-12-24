@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\School;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -42,6 +43,44 @@ class StudentEmailScopingTest extends TestCase
             'enrollment_date' => now()->toDateString(),
             'status' => 'Active',
         ];
+    }
+
+    #[Test]
+    public function roster_handles_gaps_pagination_and_profiles_without_logins(): void
+    {
+        $admin = $this->makeSchoolAdmin('ROSTER');
+        for ($i = 2; $i <= 12; $i++) {
+            $student = Student::create(array_merge($this->payload("s$i@example.test"), [
+                'school_id' => $admin->school_id,
+                'student_number' => sprintf('STU-%s-%03d', date('Y'), $i),
+                'date_of_birth' => '2010-01-02',
+                'gender' => 'Prefer not to say',
+                'status' => 'Suspended',
+            ]));
+        }
+        $this->actingAs($admin)->post('/student/students', $this->payload('new@example.test'))
+            ->assertRedirect('/student/students');
+        $this->assertDatabaseCount('students', 12);
+        $this->get('/student/students')->assertOk()->assertSee('page=2');
+        $this->get("/student/students/{$student->id}/edit")->assertOk()
+            ->assertSee($student->email)->assertSee('value="2010-01-02"', false)
+            ->assertSee('value="Suspended" selected', false)
+            ->assertSee('value="Prefer not to say" selected', false)
+            ->assertSee(route('student.students.index'));
+        $admin->update(['role' => 'teacher']);
+        $this->actingAs($admin)->get('/student/students')->assertOk()
+            ->assertDontSee('Add Student')->assertDontSee('name="_method" value="DELETE"', false);
+        $this->get("/student/students/{$student->id}")->assertOk()->assertDontSee('Update Student');
+        $this->get("/student/students/{$student->id}/edit")->assertForbidden();
+    }
+
+    #[Test]
+    public function student_validation_matches_database_column_lengths(): void
+    {
+        $admin = $this->makeSchoolAdmin('LENGTH');
+        $data = $this->payload(str_repeat('a', 60).'@'.str_repeat('b', 50).'.'.str_repeat('c', 45).'.test');
+        $data['full_name'] = str_repeat('a', 101);
+        $this->actingAs($admin)->post('/student/students', $data)->assertSessionHasErrors(['email', 'full_name']);
     }
 
     #[Test]

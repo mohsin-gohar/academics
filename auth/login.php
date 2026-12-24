@@ -65,7 +65,7 @@ $contextInitial = $contextSchool ? strtoupper(substr(preg_replace('/[^A-Za-z]/',
     </style>
 </head>
 <body>
-    <div class="auth-wrapper">
+    <div class="auth-wrapper" role="main">
         <div class="auth-card">
             <div class="auth-header">
                 <div class="brand-icon brand-icon-logo">

@@ -13,7 +13,7 @@ use Illuminate\View\View;
 
 class SectionsController extends Controller
 {
-    private const WRITE_ROLES = ['super_admin', 'admin', 'principal'];
+    private const WRITE_ROLES = ['super_admin', 'admin', 'principal', 'school_admin'];
 
     public function index(Request $request): View
     {

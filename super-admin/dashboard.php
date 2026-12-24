@@ -52,14 +52,14 @@ $recentMessages = $pdo->query("
 ")->fetchAll();
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<h1 class="visually-hidden">Platform Overview</h1>`n<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h2 class="fw-bold mb-1" style="letter-spacing:-.03em;">Platform overview</h2>
         <p class="text-muted mb-0">Every school, subscription and trial in one place.</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="../admin/schools.php" class="btn btn-primary"><i class="fas fa-plus me-1"></i> Manage schools</a>
-        <a href="../admin/subscriptions.php" class="btn btn-outline-primary"><i class="fas fa-file-invoice-dollar me-1"></i> Subscriptions</a>
+        <a href="../admin/schools.php" class="btn btn-primary" aria-label="Manage schools"><i class="fas fa-plus me-1"></i> Manage schools</a>
+        <a href="../admin/subscriptions.php" class="btn btn-outline-primary" aria-label="Subscriptions"><i class="fas fa-file-invoice-dollar me-1"></i> Subscriptions</a>
     </div>
 </div>
 
@@ -123,7 +123,7 @@ $recentMessages = $pdo->query("
                                 <td><span class="badge bg-primary"><?php echo e(saas_plan_label($school['plan'] ?? 'basic')); ?></span></td>
                                 <td><span class="badge bg-<?php echo $badge; ?>"><?php echo e(ucfirst($status)); ?></span></td>
                                 <td class="text-center"><?php echo (int)$school['student_count']; ?></td>
-                                <td class="text-end"><a href="school.php?id=<?php echo (int)$school['id']; ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td>
+                                <td class="text-end"><a href="school.php?id=<?php echo (int)$school['id']; ?>" class="btn btn-sm btn-outline-primary" aria-label="View school details"><i class="fas fa-eye"></i></a></td>
                             </tr>
                         <?php endforeach; ?>
                         <?php if (!$recentSchools): ?>

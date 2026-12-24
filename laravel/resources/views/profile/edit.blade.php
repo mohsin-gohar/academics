@@ -32,6 +32,13 @@
                 </div>
             </div>
 
+            <div>
+                <label for="current_password" class="block text-sm font-medium text-gray-700 mb-1">Current password (required to change email or password)</label>
+                <input id="current_password" type="password" name="current_password" autocomplete="current-password"
+                    class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
+                @error('current_password') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
+            </div>
+
             <div class="pt-2">
                 <button type="submit" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#14243B] hover:bg-[#315EAA] transition">
                     Save Changes

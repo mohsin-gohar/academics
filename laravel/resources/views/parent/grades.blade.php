@@ -7,7 +7,7 @@
     @if (empty($gradesData))
     <p>No student selected.</p>
     @else
-    <h5 class="mt-3">Assessment Marks</h5>
+    <h3 class="h5 mt-3">Assessment Marks</h3>
     @if (empty($gradesData['marks']) || count($gradesData['marks']) === 0)
     <p class="text-muted">No assessment marks recorded for this student yet.</p>
     @else
@@ -43,7 +43,7 @@
     </div>
     @endif
 
-    <h5 class="mt-4">Final Grades</h5>
+    <h3 class="h5 mt-4">Final Grades</h3>
     @if (empty($gradesData['grades']) || count($gradesData['grades']) === 0)
     <p class="text-muted">No final grades recorded for this student yet.</p>
     @else

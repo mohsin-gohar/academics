@@ -65,8 +65,8 @@ class EnforceSession
         $request->session()->put('user_role', $fresh->role);
 
         // School-scoped roles must belong to an active, non-suspended school.
-        if (! $fresh->isSuperAdmin() && $fresh->school_id) {
-            $school = $fresh->school;
+        if (! $fresh->isSuperAdmin()) {
+            $school = $fresh->school_id ? $fresh->school : null;
             if (! $school || ! $school->isAccessible()) {
                 Auth::logout();
                 $request->session()->invalidate();

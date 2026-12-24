@@ -34,7 +34,7 @@ $schools = $pdo->query("SELECT id, school_name, school_code FROM schools
     </script>
 </head>
 <body>
-    <div class="auth-wrapper">
+    <div class="auth-wrapper" role="main">
         <div class="auth-card">
             <div class="auth-header">
                 <div class="brand-icon brand-icon-logo">

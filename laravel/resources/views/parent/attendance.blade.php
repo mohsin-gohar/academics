@@ -8,7 +8,7 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="card-title">Summary</h5>
+                    <h3 class="card-title h5">Summary</h3>
                     <p>Present: {{ $attendanceData->present ?? 0 }}</p>
                     <p>Absent: {{ $attendanceData->absent ?? 0 }}</p>
                     <p>Total: {{ $attendanceData->total ?? 0 }}</p>

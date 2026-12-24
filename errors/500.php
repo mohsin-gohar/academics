@@ -14,7 +14,7 @@
     </script>
 </head>
 <body>
-    <div class="auth-wrapper">
+    <div class="auth-wrapper" role="main">
         <div class="auth-card text-center" style="max-width: 500px;">
             <div class="auth-body py-5">
                 <i class="fas fa-exclamation-triangle fa-4x text-danger mb-3"></i>

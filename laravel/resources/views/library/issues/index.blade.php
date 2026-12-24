@@ -6,7 +6,7 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Book Issues</h5>
+            <h3 class="h5 mb-0">Book Issues</h3>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -33,7 +33,7 @@
                             <td>{{ $issue->issued_at ? $issue->issued_at->format('M d, Y') : '—' }}</td>
                             <td>{{ $issue->due_date ? $issue->due_date->format('M d, Y') : '—' }}</td>
                             <td>
-                                <span class="badge bg-{{ match($issue->status) { 'active' => 'warning', 'returned' => 'success', 'lost' => 'danger', default => 'secondary' } }}">
+                                <span class="badge bg-{{ match($issue->status) { 'active' => 'warning text-dark', 'returned' => 'success', 'lost' => 'danger', default => 'secondary' } }}">
                                     {{ ucfirst($issue->status) }}
                                 </span>
                             </td>
@@ -58,4 +58,5 @@
         </div>
     </div>
 </div>
+<div class="my-4">{{ $issues->links() }}</div>
 @endsection

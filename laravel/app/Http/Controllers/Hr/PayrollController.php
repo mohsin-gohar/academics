@@ -38,7 +38,7 @@ class PayrollController extends Controller
         $periods = PayrollPeriod::where('school_id', $schoolId)
             ->withCount('items')
             ->orderByDesc('start_date')
-            ->get();
+            ->paginate(25);
 
         $payrollItems = PayrollItem::where('school_id', $schoolId)
             ->with(['user:id,full_name', 'period:id,period_label'])

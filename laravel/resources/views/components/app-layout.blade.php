@@ -4,28 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title ?? 'Workspace' }} — {{ config('app.name', 'Academics ERP') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <script nonce="{{ \App\Support\Csp::nonce() }}">
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        navy: '#14243B',
-                        brand: '#315EAA',
-                        teal: '#168F8A',
-                        indigo: { 50: '#eef4ff', 100: '#dbe8fe', 500: '#315EAA', 600: '#274d8f', 700: '#14243B' }
-                    }
-                }
-            }
-        }
-    </script>
+
     <style>
         body { font-family: 'Inter', system-ui, sans-serif; background: #F6F7F9; color: #182230; }
         h1, h2, h3, h4, .brand-heading { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
         a { text-decoration: none; }
+        /* WCAG AA contrast overrides for Bootstrap utility colours on #F6F7F9 */
+        a.text-primary, .btn-link.text-primary { color: #0a58ca !important; }
+        .btn-outline-secondary {
+            --bs-btn-color: #565e64;
+            --bs-btn-border-color: #565e64;
+            --bs-btn-hover-bg: #565e64;
+            --bs-btn-hover-border-color: #565e64;
+        }
     </style>
 </head>
 <body class="bg-[#F6F7F9] text-[#182230]">
@@ -218,7 +213,7 @@
         {{ $slot }}
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
     <script nonce="{{ \App\Support\Csp::nonce() }}">
         document.querySelectorAll('[data-action="toggle-sidebar"]').forEach(function (btn) {
             btn.addEventListener('click', function () {

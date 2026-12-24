@@ -1,156 +1,23 @@
-# Laravel ERP - Hostinger Deployment Checklist
+# Academics release checklist for Hostinger shared hosting
 
-## 📋 Pre-Deployment Checklist
+## Identify the active application
 
-### 1. Server Requirements ✅
-- PHP ^8.2
-- MySQL 5.7+ / MariaDB 10.4+
-- Apache 2.4+ / Nginx 1.18+
-- Required PHP Extensions:
-  - PDO PHP Extension ✅
-  - Mbstring PHP Extension ✅
-  - OpenSSL PHP Extension ✅
-  - Exif PHP Extension ✅
-  - Fileinfo Through PHP ✅
-  - Ctype PHP Extension ✅
-  - JSON PHP Extension ✅
-  - Tokenizer PHP Extension ✅
-  - XML PHP Extension ✅
-  - Curl PHP Extension ✅
+- [ ] Verify hPanel domain mapping, resolved document root and the active index.php bootstrap privately. Legacy bookmarks such as /login.php also exist in Laravel. A URL alone cannot identify the application.
+- [ ] The repository's docs/HOSTINGER_DEPLOYED.md records an earlier Laravel release with public_html pointing to its public directory. Recheck before switching. Disable any conflicting automatic Git deployment.
+- [ ] If legacy PHP is active, keep its release and database intact. Prepare Laravel separately. Map school IDs, user roles, credentials, students, invoice and payment totals, uploads and old URLs in a private staging copy. Reconcile counts and money per school. Freeze writes for the final delta. Switch only after sign-off and a recovery rehearsal.
 
-### 2. File Structure
-```
-/laravel/              ← Laravel 12 application
-├── public/            ← Web root (DocumentRoot)
-│   ├── .htaccess      ← URL rewriting
-│   ├── index.php      ← Entry point
-│   └── assets/        ← CSS/JS assets
-├── app/               ← Application code
-├── bootstrap/         ← Framework bootstrapping
-├── storage/           ← Logs, sessions, caches,uploads ← CHMOD 755 or 775
-├── vendor/            ← Composer dependencies
-├── .env               ← Environment configuration
-└── README.md          ← This file
-```
+## Build a private release
 
-### 3. Environment Configuration (.env)
-1. Copy `.env.production` to `.env`
-2. Generate APP_KEY: `php artisan key:generate`
-3. Set database credentials:
-   - DB_DATABASE, DB_USERNAME, DB_PASSWORD
-4. Set APP_URL to your domain
-5. Set MAIL credentials if needed
-6. Set `APP_DEBUG=false`
+- [ ] Match web and CLI PHP 8.2+ on a supported patch. Check ctype, curl, DOM, fileinfo, filter, hash, mbstring, OpenSSL, PCRE, PDO MySQL, session, tokenizer, XML and any extensions required by the lockfile. Confirm InnoDB, utf8mb4 and rewrite support.
+- [ ] Build in a clean, reviewed checkout under laravel/ with Node 20+, npm ci and npm run build. Include public/build and its manifest. Run composer audit --locked. From repository root verify the exact staged file set with php scripts/deploy_manifest.php laravel --package-dir=DIR --verify before adding private dependencies or configuration.
+- [ ] In the private Laravel release run composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction and composer check-platform-reqs --no-dev. Preserve composer.lock. Exclude tests, scratch data, SQL exports, legacy code and local environment files.
+- [ ] Point the domain or supported public_html symlink directly at the private release's public/ including .htaccess. If unavailable, place only public/ contents in public_html, adjust index.php maintenance, vendor and bootstrap paths to the private app and bind Laravel's public path to the same directory. Verify asset paths. Keep storage, vendor, app, database, logs, backups and configuration outside all web roots.
+- [ ] Reuse the site's private .env and exact APP_KEY with owner-only access. Check APP_ENV=production, APP_DEBUG=false, HTTPS APP_URL, SESSION_SECURE_COOKIE=true, appropriate cookie domain, trusted proxies and persistent session/cache settings. Verify Hostinger's exact DB host, port, database and least-privilege user privately. Confirm FEE_CURRENCY (default PKR, labels only). Verify EMAIL_ENABLED and authenticated SMTP before offering recovery. Confirm the scan service is reachable before enabling mandatory ClamAV scanning. Never expose clamd publicly.
+- [ ] Grant PHP write access only where needed in storage and bootstrap/cache. Preserve uploads and sessions across releases. Only link deliberately public assets. Keep student submissions private.
 
-### 4. Directory Permissions
-```bash
-# Set proper permissions
-chown -R your_user:your_user .
-chmod -R 755 .
-chmod -R 775 storage/
-chmod -R 775 bootstrap/cache/
-chmod 644 .env
-chmod 644 config/*.php
-```
+## Database and switch gates
 
-### 5. Composer Dependencies
-```bash
-composer install --no-dev --optimize-autoloader --no-interaction
-# Or if already deployed:
-composer update --no-interaction 2>&1 | tail -20
-```
-
-### 6. Laravel Configuration Cache
-```bash
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan event:cache
-```
-
-### 7. Database Migration
-```bash
-# Run migrations on production DB
-php artisan migrate --force
-
-# Or refresh all migrations
-php artisan migrate:refresh --seed
-```
-
-### 8. Storage Links
-```bash
-php artisan storage:link
-# Makes storage/app/public accessible via public/storage URL
-```
-
-### 9. Queue Workers (if using queue system)
-```bash
-# Start queue worker in background
-php artisan queue:work --daemon --tries=3
-
-# Or set up cron job
-* * * * * cd /path-to-project && php artisan queue:work --daemon
-```
-
-### 10. Cron Jobs (if needed)
-Add to your Hostinger cron panel:
-```
-* * * * * cd /path-to-laravel && php artisan schedule:run >> /dev/null 2>&1
-```
-
-### 11. SSL Certificate
-- Let's Encrypt: Use Hostinger's free SSL or certbot
-- Or purchase SSL from Hostinger
-- Update APP_URL to https://yourdomain.com
-
-### 12. Security Hardening
-- ❌ Remove debug tools (phpinfo, etc.)
-- ❌ Delete README.md or sensitive info from public
-- ✅ Set `APP_KEY` in .env (not in code)
-- ✅ Set `SESSION_DRIVER` to cookie or database
-- ✅ Set `FILE_SYSTEM_DISK` appropriately
-- ✅ Enable HTTPS/SSL
-
-### 13. Testing Checklist
-- [ ] Homepage loads correctly
-- [ ] Login/Logout works for all 10 roles
-- [ ] CRUD operations work for all modules
-- [ ] Tenant isolation (switch between schools)
-- [ ] Payment methods (cash/bank/cheque only)
-- [ ] Notifications system working
-- [ ] CSRF tokens validated
-- [ ] Rate limiting working
-
-### 13. Hostinger Specific Settings
-- PHP Version: 8.2.x
-- Memory Limit: 256M minimum (512M recommended)
-- Max Execution Time: 300 seconds
-- Upload Max Files: 64M or higher
-- Post Max Size: 64M or higher
-- Timezone: Asia/Karachi or your local timezone
-
-## 🚀 Quick Deployment Steps
-
-1. Upload Laravel files to public_html or www directory
-2. Set DocumentRoot to `/public/` folder
-3. Configure .env with your database & domain
-4. Run: `php artisan key:generate`
-5. Run: `php artisan migrate --force`
-6. Run: `php artisan config:cache`
-7. Set file permissions (755/775)
-8. Install SSL certificate
-9. Add cron job for `schedule:run`
-10. Test all roles and functionality
-
-## 📞 Post-Depployment Support
-- All 212 tests pass locally ✅
-- Migration branch: `migration/complete-laravel-erp` ✅
-- Main branch untouched ✅
-- Original PHP preserved at repo root ✅
-
-## ⚠️ Important Notes
-- Never deploy with APP_DEBUG=true
-- Always use HTTPS in production
-- Keep regular database backups
-- Monitor file permissions after each update
-- Cache clear after any configuration changes
+- [ ] Take encrypted backups of database, uploads, configuration and previous release. Test restore separately. Compare the live schema and migrations ledger read-only against the release, including password_reset_tokens, users.session_version and the school/request unique key on payments. Stop on missing history, schema drift or unknown target. Never import legacy SQL into the Laravel database.
+- [ ] Only after reconciliation, staging rehearsal, backup verification and explicit production authorization, apply individually reviewed forward-only pending changes under a controlled write freeze. Never refresh, reseed or roll back the production database.
+- [ ] Build configuration, route and view caches in the release with the final environment. Verify HTTPS, private file denial, static assets, role dashboards, cross-school denial, session expiry, SMTP and upload policy on staging. Check the scheduler and queue requirements for this release before installing any cron task.
+- [ ] Switch the web root atomically and monitor errors privately. If checks fail, stop writes and switch back only when the prior code supports the current schema. Otherwise keep maintenance mode and reconcile writes with the recovery owner before a forward repair or separately authorized restore.

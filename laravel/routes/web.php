@@ -159,7 +159,7 @@ Route::middleware(['auth', 'enforce.session'])->group(function () {
     });
 
     // ----- Grades: assessments & marks entry (staff with grades.enter) -----
-    Route::prefix('grades')->name('academic.grades.')->middleware(['role'])->group(function () {
+    Route::prefix('grades')->name('academic.grades.')->middleware(['role:grades.enter'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Academic\GradesController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Academic\GradesController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Academic\GradesController::class, 'store'])->name('store');

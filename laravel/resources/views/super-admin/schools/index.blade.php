@@ -13,7 +13,7 @@
         <form method="GET" action="{{ route('super-admin.schools.index') }}" class="bg-white p-4 rounded-xl shadow-sm border border-[#E5E8ED] flex flex-wrap gap-3 items-center">
             <input type="text" name="q" value="{{ $search }}" placeholder="Search name, code or email"
                    class="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm focus:outline-none focus:ring-2 focus:ring-[#168F8A]">
-            <select name="status" class="px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm bg-white">
+            <select name="status" aria-label="Filter by status" class="px-3 py-2 rounded-lg border border-[#E5E8ED] text-sm bg-white">
                 <option value="">All statuses</option>
                 @foreach (['active', 'trial', 'suspended', 'disabled'] as $opt)
                     <option value="{{ $opt }}" @selected($status === $opt)>{{ ucfirst($opt) }}</option>

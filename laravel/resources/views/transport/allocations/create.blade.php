@@ -17,7 +17,7 @@
                             <select name="student_id" id="student_id" class="form-control" required>
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
-                                    <option value="{{ $student->id }}">{{ $student->user->full_name }} ({{ $student->student_number }})</option>
+                                    <option value="{{ $student->id }}">{{ $student->full_name }} ({{ $student->student_number }})</option>
                                 @endforeach
                             </select>
                         </div>

@@ -16,13 +16,14 @@ class EmployeeController extends Controller
 {
     public function __invoke(Request $request): View
     {
+        abort_unless(in_array(Auth::user()->role, ['super_admin', 'school_admin', 'admin', 'principal', 'hr_manager'], true), 403);
         $user = Auth::user();
         $schoolId = $user->school_id;
 
         $employees = EmployeeProfile::where('school_id', $schoolId)
             ->with(['user', 'department', 'designation'])
             ->orderByDesc('id')
-            ->get();
+            ->paginate(25);
 
         return view('hr.employees', compact('user', 'employees'));
     }

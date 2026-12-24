@@ -1,3 +1,4 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -7,6 +8,17 @@
 @source "../**/*.vue";
 
 @theme {
+    --color-navy: #14243B;
+    --color-brand: #315EAA;
+    --color-teal: #168F8A;
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+.table-responsive { max-width: 100%; overflow-x: auto; }
+main { min-width: 0; }
+@media (max-width: 639px) {
+    main .d-flex.justify-content-between { flex-wrap: wrap; gap: .75rem; }
+    main .flex.justify-between { flex-wrap: wrap; gap: .75rem; }
+    main input, main select, main textarea { max-width: 100%; }
 }

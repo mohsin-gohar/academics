@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token) {
     <script>(function(){try{var t=localStorage.getItem('es_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 </head>
 <body>
-    <div class="auth-wrapper">
+    <div class="auth-wrapper" role="main">
         <div class="auth-card">
             <div class="auth-header">
                 <div class="brand-icon brand-icon-logo">

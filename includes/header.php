@@ -192,6 +192,7 @@ $csrf_token = generateCsrfToken();
     if (isLoggedIn() && !$is_auth && !$is_public): 
     ?>
     <div class="app-wrapper">
+    <main>
         <?php require_once __DIR__ . '/sidebar.php'; ?>
         <div class="main-content">
             <?php if ($current_page !== 'dashboard.php'): ?>

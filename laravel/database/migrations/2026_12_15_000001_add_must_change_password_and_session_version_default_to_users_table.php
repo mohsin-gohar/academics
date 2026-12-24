@@ -28,12 +28,12 @@ return new class extends Migration
             }
         });
 
+        // Existing users start at version 0 so the first reset bumps to 1.
+        DB::table('users')->whereNull('session_version')->update(['session_version' => '0']);
+
         Schema::table('users', function (Blueprint $table) {
             $table->string('session_version', 20)->default('0')->change();
         });
-
-        // Existing users start at version 0 so the first reset bumps to 1.
-        DB::table('users')->whereNull('session_version')->update(['session_version' => '0']);
     }
 
     public function down(): void

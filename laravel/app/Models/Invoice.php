@@ -65,7 +65,24 @@ class Invoice extends Model
 
     public function getBalanceAttribute(): float
     {
-        return max(0, (float) $this->amount - $this->payments->sum('amount'));
+        $paid = array_key_exists('paid_total', $this->attributes)
+            ? $this->paid_total
+            : $this->payments->sum('amount');
+
+        return max(0.0, round((float) $this->amount - (float) $paid, 2));
+    }
+
+    public static function outstandingForSchool(int $schoolId): float
+    {
+        $open = static::where('school_id', $schoolId)
+            ->whereIn('status', ['unpaid', 'overdue'])
+            ->select('amount')
+            ->withSum('payments as paid_total', 'amount');
+
+        $balance = \Illuminate\Support\Facades\DB::query()->fromSub($open, 'open_invoices')
+            ->selectRaw('SUM(amount - COALESCE(paid_total, 0)) AS outstanding')
+            ->value('outstanding');
+        return round((float) $balance, 2);
     }
 
     public const STATUSES = ['unpaid', 'paid', 'overdue', 'cancelled'];

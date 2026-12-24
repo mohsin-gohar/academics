@@ -29,13 +29,13 @@
                                         @csrf
                                         <input type="hidden" name="id" value="{{ $lr->id }}">
                                         <input type="hidden" name="decision" value="approve">
-                                        <button class="text-xs px-2 py-1 bg-green-50 text-green-600 rounded hover:bg-green-100">Approve</button>
+                                        <button class="text-xs px-2 py-1 bg-green-50 text-green-800 rounded hover:bg-green-100">Approve</button>
                                     </form>
                                     <form method="POST" action="{{ route('hr.leave.decide') }}" class="inline" data-confirm="Reject?">
                                         @csrf
                                         <input type="hidden" name="id" value="{{ $lr->id }}">
                                         <input type="hidden" name="decision" value="reject">
-                                        <button class="text-xs px-2 py-1 bg-red-50 text-red-600 rounded hover:bg-red-100">Reject</button>
+                                        <button class="text-xs px-2 py-1 bg-red-50 text-red-700 rounded hover:bg-red-100">Reject</button>
                                     </form>
                                 </td>
                             </tr>

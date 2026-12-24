@@ -75,3 +75,8 @@ FRIEND_DEMO_ACCESS.md
 # Playwright artifacts
 test-results/
 playwright-report/
+
+# Local hosting metadata and schema exports
+/.hostinger/
+/erp-schema.sql
+/root-schema.sql

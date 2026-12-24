@@ -24,7 +24,7 @@ class StudentsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $query = Student::where('school_id', $schoolId)->with('user');
+        $query = Student::where('school_id', $schoolId);
 
         // Students and parents must never enumerate the whole school roster.
         if ($user->isStudent()) {
@@ -33,9 +33,13 @@ class StudentsController extends Controller
             $query->whereHas('parentStudent', function ($q) use ($user) {
                 $q->where('parent_id', $user->id);
             });
+        } elseif (! $user->isStaff()) {
+            abort(403);
         }
 
-        $students = $query->orderBy('full_name')->get();
+        // Paginate: the roster can grow to 100k+ rows, so the list page
+        // must never load every student into memory at once.
+        $students = $query->orderBy('full_name')->orderBy('id')->paginate(10)->withQueryString();
 
         return view('student.students.index', compact('user', 'students'));
     }
@@ -57,12 +61,7 @@ class StudentsController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $student->load('user');
-        $roles = User::where('school_id', $user->school_id)
-            ->whereNotIn('role', ['student', 'parent'])
-            ->get();
-
-        return view('student.students.edit', compact('user', 'student', 'roles'));
+        return view('student.students.show', compact('user', 'student'));
     }
 
     public function create(): View
@@ -72,11 +71,7 @@ class StudentsController extends Controller
         // Authorization: the canonical students.manage gate.
         \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
-        $roles = User::where('school_id', $user->school_id)
-            ->whereNotIn('role', ['student', 'parent'])
-            ->get();
-
-        return view('student.students.create', compact('user', 'roles'));
+        return view('student.students.create', compact('user'));
     }
 
     public function store(Request $request)
@@ -88,11 +83,11 @@ class StudentsController extends Controller
         \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
         $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
+            'full_name' => ['required', 'string', 'max:100'],
             // users.email global uniqueness is handled by resolveLoginEmail();
             // the student profile email is only unique within the school (B12).
             'email' => [
-                'required', 'string', 'email', 'max:255',
+                'required', 'string', 'email', 'max:150',
                 Rule::unique('students', 'email')->where(fn ($q) => $q->where('school_id', $schoolId)),
             ],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -149,7 +144,7 @@ class StudentsController extends Controller
                 return redirect()->route('student.students.index')->with('success', 'Student created successfully.');
             } catch (\Illuminate\Database\QueryException $e) {
                 // Unique constraint violation on student_number: regenerate and retry.
-                if ($this->isStudentNumberConflict($e) && $attempt < $maxAttempts) {
+                if ($this->isStudentNumberConflict($e)) {
                     continue;
                 }
 
@@ -165,12 +160,7 @@ class StudentsController extends Controller
         $user = Auth::user();
         $student = $this->scopedStudent($id);
 
-        // Authorization: only staff roles can edit students
-        if (! $user->isStaff()) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        $student->load('user');
+        \Illuminate\Support\Facades\Gate::authorize('students.manage', $user);
 
         return view('student.students.edit', compact('user', 'student'));
     }
@@ -185,9 +175,9 @@ class StudentsController extends Controller
         $student = $this->scopedStudent($id);
 
         $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
+            'full_name' => ['required', 'string', 'max:100'],
             'email' => [
-                'required', 'string', 'email', 'max:255',
+                'required', 'string', 'email', 'max:150',
                 // users.email is managed by resolveLoginEmail(): the provided
                 // address may legitimately belong to another school's login.
                 Rule::unique('students', 'email')
@@ -271,9 +261,13 @@ class StudentsController extends Controller
      */
     private function generateStudentNumber(string $schoolId): string
     {
-        $count = Student::where('school_id', $schoolId)->count();
+        $students = Student::where('school_id', $schoolId);
+        $sequence = $students->count();
+        do {
+            $number = sprintf('STU-%s-%03d', date('Y'), ++$sequence);
+        } while ((clone $students)->where('student_number', $number)->exists());
 
-        return 'STU-' . date('Y') . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        return $number;
     }
 
     /**
@@ -292,7 +286,7 @@ class StudentsController extends Controller
         }
 
         do {
-            $candidate = Str::slug(str_replace('@', '.', $email)) . '.' . Str::lower(Str::random(6)) . '@students.local';
+            $candidate = substr(Str::slug(str_replace('@', '.', $email)), 0, 55) . '.' . Str::lower(Str::random(6)) . '@students.local';
         } while (User::where('email', $candidate)->exists());
 
         return $candidate;
@@ -306,8 +300,6 @@ class StudentsController extends Controller
         $message = $e->getMessage();
         $sqlState = $e->getCode();
 
-        return $sqlState === '23000'
-            || str_contains($message, 'student_number')
-            || str_contains($message, 'Duplicate entry');
+        return (string) $sqlState === '23000' && str_contains($message, 'student_number');
     }
 }

@@ -14,6 +14,7 @@ class Payment extends Model
     use HasFactory;
 
     protected $fillable = [
+        'request_id',
         'school_id',
         'invoice_id',
         'amount',

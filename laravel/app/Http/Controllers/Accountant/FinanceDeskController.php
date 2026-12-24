@@ -20,9 +20,7 @@ class FinanceDeskController extends Controller
         $schoolId = $user->school_id;
 
         $kpi = [
-            'unpaid' => Invoice::where('school_id', $schoolId)
-                ->whereIn('status', ['unpaid', 'overdue'])
-                ->sum('amount'),
+            'unpaid' => Invoice::outstandingForSchool($schoolId),
             'collected' => Payment::where('school_id', $schoolId)->sum('amount'),
             'overdue' => Invoice::where('school_id', $schoolId)
                 ->where('status', 'overdue')->count(),
@@ -30,7 +28,7 @@ class FinanceDeskController extends Controller
 
         $openInvoices = Invoice::where('school_id', $schoolId)
             ->whereIn('status', ['unpaid', 'overdue'])
-            ->with(['student', 'payments'])
+            ->with('student')->withSum('payments as paid_total', 'amount')
             ->orderBy('due_date', 'asc')
             ->get();
 
@@ -45,9 +43,7 @@ class FinanceDeskController extends Controller
         // Authorization: only accountant, principal, or admin can create fees
         Gate::authorize('fees.manage', $user);
 
-        $students = \App\Models\User::where('school_id', $schoolId)
-            ->where('role', 'student')
-            ->with('studentProfile')
+        $students = \App\Models\Student::where('school_id', $schoolId)
             ->orderBy('full_name')
             ->get();
 
@@ -64,15 +60,13 @@ class FinanceDeskController extends Controller
         $data = $request->validate([
             'student_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'due_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
 
         $student = \App\Models\Student::where('school_id', $schoolId)
-            ->where(function ($q) use ($data) {
-                $q->where('id', $data['student_id'])->orWhere('user_id', $data['student_id']);
-            })
+            ->where('id', $data['student_id'])
             ->firstOrFail();
 
         // invoice_number is globally unique; two invoices created in the same
@@ -90,6 +84,7 @@ class FinanceDeskController extends Controller
                     'amount' => $data['amount'],
                     'due_date' => $data['due_date'],
                     'status' => 'unpaid',
+                    'issued_at' => now(),
                     'notes' => $data['notes'] ?? null,
                     'created_by' => $user->id,
                 ]);
@@ -97,7 +92,9 @@ class FinanceDeskController extends Controller
             } catch (\Illuminate\Database\QueryException $e) {
                 $driverCode = $e->errorInfo[1] ?? null;
 
-                if (! in_array($driverCode, [1062, 19], true)) {
+                $uniqueViolation = $driverCode === 1062
+                    || ($driverCode === 19 && str_contains($e->getMessage(), 'UNIQUE constraint failed: invoices.invoice_number'));
+                if (! $uniqueViolation) {
                     throw $e;
                 }
             }
@@ -120,7 +117,8 @@ class FinanceDeskController extends Controller
 
         $data = $request->validate([
             'invoice_id' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'request_id' => ['required', 'uuid'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', 'in:cash,bank,cheque'],
             'reference' => ['nullable', 'string', 'max:100'],
@@ -133,11 +131,26 @@ class FinanceDeskController extends Controller
             // concurrent payments can both pass the outstanding check (B7/S11).
             $invoice = Invoice::where('school_id', $schoolId)
                 ->where('id', $data['invoice_id'])
-                ->whereIn('status', ['unpaid', 'overdue'])
                 ->lockForUpdate()
                 ->first();
 
             if (! $invoice) {
+                $notFound = true;
+                return false;
+            }
+
+            $previous = Payment::where('school_id', $schoolId)->where('request_id', $data['request_id'])->first();
+            if ($previous) {
+                if ((int) $previous->invoice_id !== (int) $invoice->id
+                    || $previous->amount !== number_format((float) $data['amount'], 2, '.', '')
+                    || $previous->payment_date->toDateString() !== $data['payment_date']
+                    || $previous->method !== $data['method']
+                    || $previous->reference !== ($data['reference'] ?? null)) {
+                    throw ValidationException::withMessages(['request_id' => 'This payment request was already used with different details.']);
+                }
+                return true;
+            }
+            if (! in_array($invoice->status, ['unpaid', 'overdue'], true)) {
                 $notFound = true;
                 return false;
             }
@@ -153,6 +166,7 @@ class FinanceDeskController extends Controller
             }
 
             Payment::create([
+                'request_id' => $data['request_id'],
                 'school_id' => $invoice->school_id,
                 'invoice_id' => $invoice->id,
                 'amount' => $data['amount'],

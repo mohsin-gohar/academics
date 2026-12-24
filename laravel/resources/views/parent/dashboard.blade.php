@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="container-fluid">
+    <h1 class="visually-hidden">Parent Dashboard</h1>
     <h2 class="mt-4">Parent Dashboard</h2>
 
     <!-- Summary Stats -->
@@ -9,32 +10,32 @@
         <div class="col-md-3">
             <div class="card bg-primary text-white">
                 <div class="card-body">
-                    <h6 class="card-title">Children</h6>
-                    <h3>{{ count($linkedStudents) }}</h3>
+                    <h3 class="card-title h6">Children</h3>
+                    <p class="h3 mb-0">{{ count($linkedStudents) }}</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
             <div class="card bg-success text-white">
                 <div class="card-body">
-                    <h6 class="card-title">Unpaid Fees</h6>
-                    <h3>{{ number_format($totalUnpaid, 2) }}</h3>
+                    <h3 class="card-title h6">Unpaid Fees</h3>
+                    <p class="h3 mb-0">{{ number_format($totalUnpaid, 2) }}</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card bg-info text-white">
+            <div class="card bg-info text-dark">
                 <div class="card-body">
-                    <h6 class="card-title">Announcements</h6>
-                    <h3>{{ count($announcements) }}</h3>
+                    <h3 class="card-title h6">Announcements</h3>
+                    <p class="h3 mb-0">{{ count($announcements) }}</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card bg-warning text-white">
+            <div class="card bg-warning text-dark">
                 <div class="card-body">
-                    <h6 class="card-title">Messages</h6>
-                    <h3>{{ $unreadMessageCount }}</h3>
+                    <h3 class="card-title h6">Messages</h3>
+                    <p class="h3 mb-0">{{ $unreadMessageCount }}</p>
                 </div>
             </div>
         </div>

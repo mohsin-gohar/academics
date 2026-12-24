@@ -165,7 +165,7 @@ $domainLabel = (defined('APP_DOMAIN') && APP_DOMAIN !== '') ? APP_DOMAIN : 'your
     }
 </style>
 
-<div class="auth-wrapper py-4">
+<div class="auth-wrapper py-4" role="main">
     <div class="auth-card school-register-card">
         <div class="auth-header">
             <div class="brand-icon brand-icon-logo"><img src="assets/img/academics-mark.svg" alt="<?php echo e(APP_NAME); ?> logo" width="44" height="44"></div>

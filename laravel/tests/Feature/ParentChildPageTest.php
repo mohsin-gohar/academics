@@ -64,9 +64,16 @@ class ParentChildPageTest extends TestCase
             'is_primary' => true,
         ]);
 
+        $invoice = \App\Models\Invoice::create(['school_id' => $school->id, 'student_id' => $student->id,
+            'invoice_number' => 'PARENT-AUDIT', 'title' => 'Tuition', 'amount' => 100, 'status' => 'unpaid', 'issued_at' => now()]);
+        \App\Models\Payment::create(['school_id' => $school->id, 'invoice_id' => $invoice->id, 'amount' => 60,
+            'payment_date' => now()->toDateString(), 'method' => 'cash']);
+        $this->actingAs($parent)->get('/parent')->assertViewHas('totalUnpaid', fn ($amount) => (float) $amount === 40.0);
+        $this->get('/parent/fees?student='.$student->id)->assertViewHas('invoiceData', fn ($data) => (float) $data['totalUnpaid'] === 40.0 && (float) $data['totalPaid'] === 60.0);
         $this->actingAs($parent)
             ->get('/parent/children/' . $student->id)
             ->assertOk()
+            ->assertViewHas('invoiceData', fn ($data) => (float) $data->totalUnpaid === 40.0 && (float) $data->totalPaid === 60.0)
             ->assertSee('Child Student');
     }
 

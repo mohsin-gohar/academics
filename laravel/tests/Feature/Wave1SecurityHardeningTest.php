@@ -88,10 +88,19 @@ class Wave1SecurityHardeningTest extends TestCase
     // ------------------------------------------------------------------
 
     #[Test]
+    public function public_throttles_leave_invalid_email_types_to_validation(): void
+    {
+        foreach (['/forgot-password' => 'email', '/register' => 'admin_email'] as $uri => $field) {
+            $this->postJson($uri, [$field => ['invalid']])
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+    }
+
+    #[Test]
     public function password_reset_completes_successfully(): void
     {
         $user = $this->createUser();
-        $user->forceFill(['session_version' => 0])->save();
+        $user->forceFill(['session_version' => 0, 'remember_token' => 'previous'])->save();
 
         $token = Password::createToken($user);
 
@@ -109,6 +118,76 @@ class Wave1SecurityHardeningTest extends TestCase
         $this->assertTrue(Hash::check('BrandNewPassword123', $user->password));
         $this->assertSame(1, (int) $user->session_version);
         $this->assertFalse((bool) $user->must_change_password);
+        $this->assertNotSame('previous', $user->getRememberToken());
+    }
+
+    #[Test]
+    public function removing_school_membership_ends_an_existing_staff_session(): void
+    {
+        $user = $this->createUser();
+        $this->actingAs($user);
+        $user->fresh()->update(['school_id' => null]);
+        $this->getJson('/profile')->assertUnauthorized();
+        $this->assertGuest();
+    }
+
+    #[Test]
+    public function sensitive_profile_changes_require_the_current_password(): void
+    {
+        $user = $this->createUser();
+        $profile = $user->only('full_name', 'email');
+        $this->actingAs($user)->put('/profile', array_replace($profile, [
+            'email' => 'changed@example.test',
+        ]))->assertSessionHasErrors('current_password');
+        $this->assertSame($user->email, $user->fresh()->email);
+        $this->put('/profile', $profile + [
+            'current_password' => 'incorrect',
+            'password' => 'NewPassword123',
+            'password_confirmation' => 'NewPassword123',
+        ])->assertSessionHasErrors('current_password');
+        $this->assertTrue(Hash::check('OldPassword123', $user->fresh()->password));
+    }
+
+    #[Test]
+    public function profile_password_rotation_revokes_remembered_logins_and_reset_links(): void
+    {
+        $user = $this->createUser();
+        $user->forceFill(['remember_token' => 'previous'])->save();
+        $token = Password::createToken($user);
+        $this->actingAs($user)->put('/profile', $user->only('full_name', 'email') + [
+            'current_password' => 'OldPassword123',
+            'password' => 'NewPassword123',
+            'password_confirmation' => 'NewPassword123',
+        ])->assertSessionHasNoErrors()->assertSessionHas('session_version', 1);
+        $this->assertNotSame('previous', $user->refresh()->getRememberToken());
+        $this->assertFalse(Password::tokenExists($user, $token));
+        $this->get('/profile')->assertOk();
+    }
+
+    #[Test]
+    public function invalid_expired_and_used_reset_tokens_cannot_change_the_password(): void
+    {
+        $user = $this->createUser();
+        $originalHash = $user->password;
+        $submit = fn ($token) => $this->post('/reset-password', [
+            'email' => $user->email, 'token' => $token,
+            'password' => 'BrandNewPassword123', 'password_confirmation' => 'BrandNewPassword123',
+        ]);
+        $submit('invalid-token')->assertSessionHasErrors('email');
+        $this->assertSame($originalHash, $user->fresh()->password);
+
+        $token = Password::createToken($user);
+        $this->travel(61)->minutes();
+        $submit($token)->assertSessionHasErrors('email');
+        $this->assertSame($originalHash, $user->fresh()->password);
+        $this->travelBack();
+
+        Password::deleteToken($user);
+        $token = Password::createToken($user);
+        $submit($token)->assertRedirect('/login');
+        $changedHash = $user->fresh()->password;
+        $submit($token)->assertSessionHasErrors('email');
+        $this->assertSame($changedHash, $user->fresh()->password);
     }
 
     #[Test]

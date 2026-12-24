@@ -167,7 +167,7 @@ class TaskAssignmentTest extends TestCase
             ->assertRedirect();
 
         $task = Task::first();
-        $otherTeacher = $this->makeUser('teacher-2');
+        $otherTeacher = $this->makeUser('teacher');
 
         $this->actingAs($otherTeacher)
             ->post(route('tasks.complete', $task->id))

@@ -2,9 +2,9 @@
     $sid = Auth::user()->school_id;
     $invoiced = \App\Models\Invoice::where('school_id', $sid)->sum('amount');
     $collected = \App\Models\Payment::where('school_id', $sid)->sum('amount');
-    $outstanding = \App\Models\Invoice::where('school_id', $sid)->whereIn('status', ['unpaid', 'overdue'])->sum('amount');
+    $outstanding = \App\Models\Invoice::outstandingForSchool($sid);
     $todayCollected = \App\Models\Payment::where('school_id', $sid)->whereDate('payment_date', now()->toDateString())->sum('amount');
-    $openInvoices = \App\Models\Invoice::where('school_id', $sid)->whereIn('status', ['unpaid', 'overdue'])->with('student')->orderBy('due_date')->limit(8)->get();
+    $openInvoices = \App\Models\Invoice::where('school_id', $sid)->whereIn('status', ['unpaid', 'overdue'])->with('student')->withSum('payments as paid_total', 'amount')->orderBy('due_date')->limit(8)->get();
 @endphp
 <x-app-layout title="Finance Desk">
     <div class="space-y-6">
@@ -22,19 +22,19 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Total Invoiced</p>
-                <h3 class="text-2xl font-extrabold text-[#14243B] mb-0">PKR {{ number_format($invoiced, 0) }}</h3>
+                <h3 class="text-2xl font-extrabold text-[#14243B] mb-0">{{ config('app.fee_currency') }} {{ number_format($invoiced, 2) }}</h3>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Collected</p>
-                <h3 class="text-2xl font-extrabold text-[#168F8A] mb-0">PKR {{ number_format($collected, 0) }}</h3>
+                <h3 class="text-2xl font-extrabold text-[#168F8A] mb-0">{{ config('app.fee_currency') }} {{ number_format($collected, 2) }}</h3>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Outstanding</p>
-                <h3 class="text-2xl font-extrabold text-red-600 mb-0">PKR {{ number_format($outstanding, 0) }}</h3>
+                <h3 class="text-2xl font-extrabold text-red-600 mb-0">{{ config('app.fee_currency') }} {{ number_format($outstanding, 2) }}</h3>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Today's Collection</p>
-                <h3 class="text-2xl font-extrabold text-[#315EAA] mb-0">PKR {{ number_format($todayCollected, 0) }}</h3>
+                <h3 class="text-2xl font-extrabold text-[#315EAA] mb-0">{{ config('app.fee_currency') }} {{ number_format($todayCollected, 2) }}</h3>
             </div>
         </div>
 
@@ -51,8 +51,8 @@
                         <div class="text-xs text-[#667085]">{{ $inv->title }} &middot; Due {{ optional($inv->due_date)->format('M d, Y') ?? $inv->due_date }}</div>
                     </div>
                     <div class="text-right">
-                        <div class="font-bold text-[#14243B]">PKR {{ number_format($inv->amount, 0) }}</div>
-                        <span class="text-xs font-semibold {{ $inv->status === 'overdue' ? 'text-red-600' : 'text-amber-600' }}">{{ ucfirst($inv->status) }}</span>
+                        <div class="font-bold text-[#14243B]">{{ config('app.fee_currency') }} {{ number_format($inv->balance, 2) }}</div>
+                        <span class="text-xs font-semibold {{ $inv->status === 'overdue' ? 'text-red-600' : 'text-amber-800' }}">{{ ucfirst($inv->status) }}</span>
                     </div>
                 </div>
                 @empty

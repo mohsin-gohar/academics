@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -24,7 +26,7 @@ class ProfileController extends Controller
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email,' . $user->id],
-            'password' => ['nullable', 'confirmed', Password::min(10)],
+            'password' => ['nullable', 'string', 'confirmed', Password::min(10)],
         ]);
 
         $payload = [
@@ -32,17 +34,23 @@ class ProfileController extends Controller
             'email' => $data['email'],
         ];
 
-        if (! empty($data['password'])) {
-            $payload['password'] = Hash::make($data['password']);
-            // Invalidate every OTHER session while keeping this one alive.
-            $newVersion = (int) ($user->session_version ?? 0) + 1;
-            $payload['session_version'] = $newVersion;
-        }
-
-        $user->update($payload);
-
-        if (isset($newVersion)) {
-            $request->session()->put('session_version', $newVersion);
+        if (isset($data['password']) || $data['email'] !== $user->email) {
+            $request->validate(['current_password' => ['required', 'string', 'current_password:web']]);
+            if (isset($data['password'])) {
+                $payload['password'] = Hash::make($data['password']);
+            }
+            DB::transaction(function () use ($user, $payload) {
+                // The broker indexes tokens by the original email.
+                PasswordBroker::deleteToken($user);
+                $user->fill($payload);
+                $user->setRememberToken(null);
+                $user->session_version = (int) $user->session_version + 1;
+                $user->save();
+            });
+            $request->session()->regenerate();
+            $request->session()->put('session_version', $user->session_version);
+        } else {
+            $user->update($payload);
         }
 
         return back()->with('success', 'Profile updated successfully.');
