@@ -67,7 +67,14 @@
                 </a>
             @endif
 
+            @if(in_array($role, ['school_admin','admin','super_admin'], true))
+                <a href="{{ route('contact-inbox.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Contact Inbox</a>
+            @endif
+            @if(in_array($role, ['school_admin','admin','principal','accountant'], true))
+                <a href="{{ route('school-admin.reports.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">School Reports</a>
+            @endif
             @if(in_array($role, ['school_admin', 'admin'], true))
+                <a href="{{ route('school-admin.settings.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">School Settings</a>
                 <a href="{{ route('school-admin.accounts.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">School Accounts</a>
             @endif
             @if(in_array($role, ['super_admin', 'school_admin', 'admin'], true))

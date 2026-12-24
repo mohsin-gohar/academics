@@ -5,7 +5,16 @@
 @section('content')
 @php
     $pColor = preg_match('/^#[0-9a-fA-F]{3,8}$/', (string)$school->primary_color) ? $school->primary_color : '#14243B';
-    $desc = optional($settings)->public_page_description ?: ($school->motto ?: 'Dedicated to academic rigor, ethical leadership, and student achievement.');
+    $sColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)$school->secondary_color) ? $school->secondary_color : '#168F8A';
+    // Adapt text against the chosen surface instead of assuming white is readable.
+    $contrast = static function(string $color): string {
+        $hex = strlen($color) === 4 ? preg_replace('/([0-9a-fA-F])/', '$1$1', substr($color,1)) : substr($color,1,6);
+        $rgb = array_map(fn($part)=>hexdec($part)/255,str_split($hex,2));
+        if(count($rgb)!==3) return '#FFFFFF';
+        $linear = array_map(fn($v)=>$v<=0.04045 ? $v/12.92 : (($v+0.055)/1.055)**2.4,$rgb);
+        return 0.2126*$linear[0]+0.7152*$linear[1]+0.0722*$linear[2] > 0.179 ? '#000000' : '#FFFFFF';
+    };
+    $desc = optional($settings)->public_page_description ?: ($school->motto ?: 'No school description provided yet.');
     $initials = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $school->school_name), 0, 2) ?: 'SC');
 @endphp
 
@@ -19,13 +28,13 @@
         <div class="row align-items-center g-4">
             <div class="col-lg-7">
                 <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="ac-avatar" style="background:{{ $pColor }}; width:56px; height:56px;" aria-hidden="true">{{ $initials }}</div>
-                    <span class="ac-eyebrow" style="background:#F1F5F9; color:{{ $pColor }};"><i class="fas fa-certificate"></i> {{ ucfirst($school->plan ?? 'pro') }} Member</span>
+                    <div class="ac-avatar" style="background:{{ $pColor }}; color:{{ $contrast($pColor) }}; width:56px; height:56px;" aria-hidden="true">{{ $initials }}</div>
+                    <span class="ac-eyebrow" style="background:#F1F5F9; color:{{ $pColor }};"><i class="fas fa-certificate"></i> {{ ucfirst($school->plan ?? 'basic') }} Member</span>
                 </div>
-                <h1 class="fw-bold mb-3" style="font-size:clamp(1.9rem, 4vw, 2.8rem); line-height:1.12;">{{ $school->school_name }}</h1>
+                <h1 class="fw-bold mb-3" style="font-size:clamp(1.9rem, 4vw, 2.8rem); line-height:1.12;">{{ optional($settings)->public_page_title ?: $school->school_name }}</h1>
                 <p class="mb-4" style="color:var(--text-secondary); font-size:1.02rem; max-width:580px;">{{ $desc }}</p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('login') }}" class="ac-btn-primary" style="background:{{ $pColor }}; border-color:{{ $pColor }};"><i class="fas fa-right-to-bracket"></i> Portal Login</a>
+                    <a href="{{ route('login') }}" class="ac-btn-primary" style="background:{{ $pColor }}; color:{{ $contrast($pColor) }}; border-color:{{ $pColor }};"><i class="fas fa-right-to-bracket"></i> Portal Login</a>
                     <a href="{{ route('public.events', ['code' => $school->school_code]) }}" class="ac-btn-outline"><i class="far fa-calendar-days"></i> Events Calendar</a>
                     <a href="{{ route('schools.directory') }}" class="ac-btn-outline"><i class="fas fa-arrow-left"></i> All Schools</a>
                 </div>
@@ -46,6 +55,7 @@
                         @if($school->school_address)<li class="d-flex gap-2"><i class="fas fa-location-dot mt-1" style="color:{{ $pColor }}; width:14px;"></i><span>{{ $school->school_address }}</span></li>@endif
                         @if($school->school_phone)<li class="d-flex gap-2"><i class="fas fa-phone mt-1" style="color:{{ $pColor }}; width:14px;"></i><a href="tel:{{ preg_replace('/[^0-9+]/', '', $school->school_phone) }}" style="color:inherit;">{{ $school->school_phone }}</a></li>@endif
                         @if($school->school_email)<li class="d-flex gap-2"><i class="fas fa-envelope mt-1" style="color:{{ $pColor }}; width:14px;"></i><a href="mailto:{{ $school->school_email }}" style="color:inherit; word-break:break-all;">{{ $school->school_email }}</a></li>@endif
+                        @if($school->website && preg_match('/^https?:\/\//i',$school->website))<li><a href="{{ $school->website }}" rel="noopener noreferrer">School website</a></li>@endif
                     </ul>
                 </div>
             </div>
@@ -88,7 +98,7 @@
                         </div>
                         <div class="min-w-0">
                             <div class="fw-bold small" style="color:var(--primary);">{{ $ev->title }}</div>
-                            <div style="font-size:.75rem; color:var(--accent-teal); font-weight:600;">{{ $ev->event_type }}</div>
+                            <div style="font-size:.75rem; border-left:3px solid {{ $sColor }}; padding-left:5px; color:var(--text-secondary); font-weight:600;">{{ $ev->event_type }}</div>
                             @if($ev->description)<p class="small mb-0 mt-1" style="color:var(--text-secondary); font-size:.8rem;">{{ \Illuminate\Support\Str::limit($ev->description, 95) }}</p>@endif
                         </div>
                     </div>

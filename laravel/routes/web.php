@@ -17,6 +17,8 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{id}/managers/{manager}', 'revokeManager')->whereNumber('id')->whereNumber('manager')->name('managers.revoke');
     });
 
+    Route::get('/contact-inbox', [\App\Http\Controllers\SchoolAdmin\ContactInboxController::class,'index'])->name('contact-inbox.index');
+    Route::post('/contact-inbox/{id}/handled', [\App\Http\Controllers\SchoolAdmin\ContactInboxController::class,'handled'])->whereNumber('id')->name('contact-inbox.handled');
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
 
@@ -149,6 +151,15 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('school-admin')->name('school-admin.')->group(function () {
         Route::get('/', \App\Http\Controllers\SchoolAdmin\DashboardController::class)->name('dashboard');
+        Route::prefix('settings')->name('settings.')->controller(\App\Http\Controllers\SchoolAdmin\SchoolSettingsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/', 'update')->name('update');
+            Route::post('/event','event')->name('event');
+            Route::post('/event/{event}/visibility','eventVisibility')->whereNumber('event')->name('event-visibility');
+            Route::post('/event/{event}/cancel','cancelEvent')->whereNumber('event')->name('event-cancel');
+        });
+        Route::get('/reports', [\App\Http\Controllers\SchoolAdmin\ReportsController::class,'index'])->name('reports.index');
+        Route::get('/reports/export', [\App\Http\Controllers\SchoolAdmin\ReportsController::class,'export'])->name('reports.export');
         Route::prefix('accounts')->name('accounts.')->controller(\App\Http\Controllers\SchoolAdmin\AccountsController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
@@ -159,6 +170,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->middleware('role:announcements.manage')->name('announcements');
         Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->middleware('role:announcements.manage')->name('announcements.create');
         Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->middleware('role:announcements.manage')->name('announcements.store');
+        Route::post('/announcements/{id}/visibility', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'visibility'])->middleware('role:announcements.manage')->whereNumber('id')->name('announcements.visibility');
         Route::post('/announcements/{id}/archive', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'archive'])->middleware('role:announcements.manage')->name('announcements.archive');
     });
 
