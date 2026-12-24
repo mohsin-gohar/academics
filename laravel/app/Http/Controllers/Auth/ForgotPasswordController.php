@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 
 class ForgotPasswordController extends Controller
 {
@@ -22,7 +20,7 @@ class ForgotPasswordController extends Controller
             return back()->with('status', 'Email recovery is unavailable. Contact your school administrator.');
         }
         Password::sendResetLink(
-            $request->only('email')
+            array_merge($request->only('email'), ['is_active' => 1])
         );
 
         // Enumeration-safe response: the broker result is deliberately not
@@ -32,6 +30,6 @@ class ForgotPasswordController extends Controller
         return back()->with(
             'status',
             __('If an account exists for that email address, a password reset link has been sent.')
-        );
+        )->with('success', 'If an active account exists, a password reset link has been sent.');
     }
 }

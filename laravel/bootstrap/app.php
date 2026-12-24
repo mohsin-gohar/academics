@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'enforce.session' => EnforceSession::class,
             'role' => RoleMiddleware::class,
             'role.only' => EnsureRole::class,
+            'parent.only' => \App\Http\Middleware\ParentOnly::class,
         ]);
 
         $middleware->web(append: [

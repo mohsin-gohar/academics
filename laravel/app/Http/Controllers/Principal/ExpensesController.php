@@ -7,6 +7,7 @@ use App\Models\Expense;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class ExpensesController extends Controller
 {
@@ -120,7 +121,7 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $this->authorize('expenses.approve', $user);
+        Gate::authorize('expenses.approve');
 
         // Single conditional UPDATE: the status predicate is the lock. Two
         // concurrent approvals cannot both succeed, and the audit fields
@@ -147,7 +148,7 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $this->authorize('expenses.approve', $user);
+        Gate::authorize('expenses.approve');
 
         $rejected = Expense::where('school_id', $schoolId)
             ->where('id', $id)

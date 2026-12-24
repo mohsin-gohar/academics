@@ -32,7 +32,7 @@ class SectionsController extends Controller
             $query->where('class_id', $request->input('class_id'));
         }
 
-        $sections = $query->orderBy('section_name')->paginate(15)->withQueryString();
+        $sections = $query->with('classModel')->orderBy('section_name')->paginate(15)->withQueryString();
 
         return view('academic.sections.index', compact('sections'));
     }

@@ -68,7 +68,7 @@ class StudentEmailScopingTest extends TestCase
             ->assertSee('value="Prefer not to say" selected', false)
             ->assertSee(route('student.students.index'));
         $admin->update(['role' => 'teacher']);
-        $this->actingAs($admin)->get('/student/students')->assertOk()
+        $this->actingAs($admin)->withSession(['user_role' => 'teacher'])->get('/student/students')->assertOk()
             ->assertDontSee('Add Student')->assertDontSee('name="_method" value="DELETE"', false);
         $this->get("/student/students/{$student->id}")->assertOk()->assertDontSee('Update Student');
         $this->get("/student/students/{$student->id}/edit")->assertForbidden();

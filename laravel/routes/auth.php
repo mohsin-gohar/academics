@@ -14,6 +14,7 @@ Route::get('/schools', [PublicSiteController::class, 'directory'])->name('school
 Route::get('/school/{identifier}', [PublicSiteController::class, 'school'])->name('school.portal');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
 Route::get('/contact', [PublicSiteController::class, 'contact'])->name('public.contact');
+// The controller owns the stricter per-IP limit and field-level error response.
 Route::post('/contact', [PublicSiteController::class, 'submitContact'])->name('public.contact.store');
 
 // Legacy PHP URL compatibility aliases so existing bookmarks continue working seamlessly

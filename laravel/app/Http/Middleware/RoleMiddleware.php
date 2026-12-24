@@ -34,6 +34,8 @@ class RoleMiddleware
 
         // If specific permissions are provided, check those gates.
         if (count($permissions) > 0) {
+            // These routes manage records within a single school, not the platform.
+            abort_unless(Auth::user()->school_id, 403);
             foreach ($permissions as $permission) {
                 if (! Gate::allows($permission)) {
                     if ($request->expectsJson()) {

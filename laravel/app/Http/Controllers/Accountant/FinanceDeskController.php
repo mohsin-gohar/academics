@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Illuminate\Support\Str;
 
 class FinanceDeskController extends Controller
 {
@@ -79,7 +80,7 @@ class FinanceDeskController extends Controller
                 Invoice::create([
                     'school_id' => $schoolId,
                     'student_id' => $student->id,
-                    'invoice_number' => 'INV-' . $schoolId . '-' . now()->format('ymdHis') . '-' . random_int(10, 99),
+                    'invoice_number' => 'INV-' . $schoolId . '-' . Str::upper(Str::random(24)),
                     'title' => $data['title'],
                     'amount' => $data['amount'],
                     'due_date' => $data['due_date'],
@@ -113,7 +114,7 @@ class FinanceDeskController extends Controller
         $schoolId = $user->school_id;
 
         // Authorization: only accountant, principal, or admin can record payments
-        Gate::authorize('fees.manage', $user);
+        Gate::authorize('payments.record');
 
         $data = $request->validate([
             'invoice_id' => ['required', 'integer'],
@@ -155,13 +156,13 @@ class FinanceDeskController extends Controller
                 return false;
             }
 
-            $alreadyPaid = (float) Payment::where('invoice_id', $invoice->id)->sum('amount');
-            $outstanding = round((float) $invoice->amount - $alreadyPaid, 2);
+            $alreadyPaid = (int) round((float) Payment::where('invoice_id', $invoice->id)->sum('amount') * 100);
+            $outstanding = (int) round((float) $invoice->amount * 100) - $alreadyPaid;
 
-            if (round((float) $data['amount'], 2) > $outstanding) {
+            if ((int) round((float) $data['amount'] * 100) > $outstanding) {
                 // Surface as a validation error, not an uncaught exception (B9).
                 throw ValidationException::withMessages([
-                    'amount' => 'Amount exceeds outstanding balance of ' . number_format($outstanding, 2) . '.',
+                    'amount' => 'Amount exceeds outstanding balance of ' . number_format($outstanding / 100, 2) . '.',
                 ]);
             }
 
