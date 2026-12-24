@@ -106,6 +106,7 @@
             @if(in_array($role, ['school_admin', 'admin', 'principal', 'hr_manager', 'librarian', 'transport_manager'], true))
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Operations</div>
                 @if(in_array($role, ['school_admin', 'admin', 'hr_manager'], true))
+                    <a href="{{ route('hr.organization.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">HR Organization</a>
                     <a href="{{ route('hr.employees') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('hr.employees*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <i class="fas fa-id-badge w-5 text-center"></i> HR Employees
                     </a>

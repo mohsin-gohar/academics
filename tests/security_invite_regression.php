@@ -7,7 +7,34 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/tenant.php';
-startSecureSession();
+// This is a pure CLI source/session-scope regression. Avoid the application
+// DB-backed session start so a missing DB cannot falsely report success.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit(1);
+}
+$isolated = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'academics-invite-' . bin2hex(random_bytes(8));
+if (!mkdir($isolated, 0700)) {
+    fwrite(STDERR, "Could not create disposable test session.\n");
+    exit(1);
+}
+session_save_path($isolated);
+ini_set('session.use_cookies', '0');
+session_id(bin2hex(random_bytes(16)));
+if (!session_start()) {
+    rmdir($isolated);
+    fwrite(STDERR, "Could not start disposable test session.\n");
+    exit(1);
+}
+register_shutdown_function(function () use ($isolated) {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+    foreach (glob($isolated . DIRECTORY_SEPARATOR . 'sess_*') ?: [] as $file) {
+        if (is_file($file)) unlink($file);
+    }
+    rmdir($isolated);
+});
 
 $failed = 0;
 $passed = 0;

@@ -53,9 +53,17 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, pdo_sqlite, dom, curl, fileinfo, openssl
+          extensions: mbstring, pdo_mysql, pdo_sqlite, dom, curl, fileinfo, openssl, sodium, zip
           coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: laravel/package-lock.json
       - run: composer install --prefer-dist --no-interaction
+      - run: npm ci
+      - run: npm run build
+      - run: npm audit --audit-level=low
       - run: cp .env.example .env && php artisan key:generate
       - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n 1 php -l
       - run: php artisan route:list

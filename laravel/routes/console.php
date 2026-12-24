@@ -84,7 +84,7 @@ Artisan::command('academics:preflight', function () {
         \Illuminate\Support\Facades\DB::select('SELECT 1');
         $this->info('Database connection: OK');
 
-        $schema = \Illuminate\Support\Facades\Schema::getFacadeRoot();
+        $schema = \Illuminate\Support\Facades\DB::connection()->getSchemaBuilder();
         if ($schema->hasTable('schema_migrations') || $schema->hasTable('user_invites')) {
             $fail('Legacy or mixed database detected. Do not run Laravel migrations against it; use a backed-up copy and a reviewed migration plan.');
         }

@@ -27,11 +27,13 @@ function startSecureSession() {
         } catch (Throwable $exception) {
             error_log('Unable to register persistent session storage: ' . $exception->getMessage());
             http_response_code(503);
+            if (PHP_SAPI === 'cli') { fwrite(STDERR, "Session storage is unavailable.\n"); exit(1); }
             exit('Session storage is unavailable.');
         }
     } elseif ($isProduction) {
         error_log('Persistent sessions require a configured database connection.');
         http_response_code(503);
+        if (PHP_SAPI === 'cli') { fwrite(STDERR, "Session storage is unavailable.\n"); exit(1); }
         exit('Session storage is unavailable.');
     }
 
@@ -53,6 +55,7 @@ function startSecureSession() {
         if ($isProduction) {
             error_log('Unable to start the persistent session.');
             http_response_code(503);
+            if (PHP_SAPI === 'cli') { fwrite(STDERR, "Session storage is unavailable.\n"); exit(1); }
             exit('Session storage is unavailable.');
         }
         return;
@@ -72,6 +75,7 @@ function startSecureSession() {
             if (!session_start()) {
                 if ($isProduction) {
                     http_response_code(503);
+                    if (PHP_SAPI === 'cli') { fwrite(STDERR, "Session storage is unavailable.\n"); exit(1); }
                     exit('Session storage is unavailable.');
                 }
                 return;

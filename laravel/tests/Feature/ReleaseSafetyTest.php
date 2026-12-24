@@ -14,19 +14,32 @@ class ReleaseSafetyTest extends TestCase
 {
     public function test_preflight_rejects_mixed_or_incomplete_schema_without_mutation(): void
     {
-        \Illuminate\Support\Facades\Schema::create('schema_migrations', function ($table) {
-            $table->id();
-        });
-        $migration = \Illuminate\Support\Facades\DB::table('migrations')->value('migration');
-        \Illuminate\Support\Facades\DB::table('migrations')->where('migration', $migration)->delete();
-        $before = \Illuminate\Support\Facades\DB::table('migrations')->count();
-        $this->artisan('academics:preflight')
-            ->expectsOutputToContain('Legacy or mixed database detected')
-            ->expectsOutputToContain('A Laravel migration is pending or missing from history.')
-            ->expectsOutputToContain('Production release requires the reviewed MySQL or MariaDB connection.')
-            ->assertExitCode(1);
-        $this->assertSame($before, \Illuminate\Support\Facades\DB::table('migrations')->count());
-        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('schema_migrations'));
+        // Keep DDL off the suite connection: MySQL implicitly commits DDL,
+        // breaking RefreshDatabase's transaction boundaries.
+        $original = config('database.default');
+        config(['database.connections.preflight_rehearsal' => [
+            'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true,
+        ], 'database.default' => 'preflight_rehearsal']);
+        try {
+            $schema = \Illuminate\Support\Facades\DB::connection('preflight_rehearsal')->getSchemaBuilder();
+            $schema->create('schema_migrations', fn ($table) => $table->id());
+            $schema->create('migrations', function ($table) {
+                $table->id();
+                $table->string('migration');
+            });
+            \Illuminate\Support\Facades\DB::table('migrations')->insert(['migration' => 'synthetic_partial_migration']);
+            $before = \Illuminate\Support\Facades\DB::table('migrations')->count();
+            $this->artisan('academics:preflight')
+                ->expectsOutputToContain('Legacy or mixed database detected')
+                ->expectsOutputToContain('A Laravel migration is pending or missing from history.')
+                ->expectsOutputToContain('Production release requires the reviewed MySQL or MariaDB connection.')
+                ->assertExitCode(1);
+            $this->assertSame($before, \Illuminate\Support\Facades\DB::table('migrations')->count());
+            $this->assertTrue($schema->hasTable('schema_migrations'));
+        } finally {
+            config(['database.default' => $original]);
+            \Illuminate\Support\Facades\DB::purge('preflight_rehearsal');
+        }
     }
 
     private function user(string $role = 'teacher'): User

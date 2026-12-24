@@ -63,6 +63,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', \App\Http\Controllers\Hr\DashboardController::class)->name('dashboard');
 
         Route::middleware(['role:hr.manage'])->group(function () {
+            Route::get('/organization', [\App\Http\Controllers\Hr\OrganizationController::class, 'index'])->name('organization.index');
+            Route::post('/organization/departments', [\App\Http\Controllers\Hr\OrganizationController::class, 'department'])->name('organization.departments.store');
+            Route::put('/organization/departments/{id}', [\App\Http\Controllers\Hr\OrganizationController::class, 'department'])->whereNumber('id')->name('organization.departments.update');
+            Route::post('/organization/departments/{id}/status', [\App\Http\Controllers\Hr\OrganizationController::class, 'departmentStatus'])->whereNumber('id')->name('organization.departments.status');
+            Route::post('/organization/designations', [\App\Http\Controllers\Hr\OrganizationController::class, 'designation'])->name('organization.designations.store');
+            Route::put('/organization/designations/{id}', [\App\Http\Controllers\Hr\OrganizationController::class, 'designation'])->whereNumber('id')->name('organization.designations.update');
+            Route::post('/organization/designations/{id}/status', [\App\Http\Controllers\Hr\OrganizationController::class, 'designationStatus'])->whereNumber('id')->name('organization.designations.status');
             Route::get('/employees', \App\Http\Controllers\Hr\EmployeeController::class)->name('employees');
             Route::get('/employees/create', [\App\Http\Controllers\Hr\EmployeeController::class, 'create'])->name('employees.create');
             Route::post('/employees', [\App\Http\Controllers\Hr\EmployeeController::class, 'store'])->name('employees.store');

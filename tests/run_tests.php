@@ -4,6 +4,13 @@
  * Executes unit, integration, database, security, and feature tests.
  */
 
+// Do not bootstrap the application database before the test-mode guard.
+if (PHP_SAPI !== 'cli' || !in_array(strtolower((string)getenv('APP_ENV')), ['test', 'testing'], true)) {
+    if (PHP_SAPI === 'cli') fwrite(STDERR, "Refusing test runner: explicitly set APP_ENV=test and an isolated database.\n");
+    else http_response_code(403);
+    exit(1);
+}
+
 // Set CLI environment
 ini_set('display_errors', '1');
 error_reporting(E_ALL);

@@ -17,3 +17,7 @@ Use a fresh empty `qa.sqlite` with the standard synthetic `seed.php` fixture, AP
 ## Campus notices and personal notification acceptance
 
 With a fresh empty `qa.sqlite`, standard synthetic `seed.php`, APP_URL=http://127.0.0.1:18768 and the same disposable-only configuration, run `python tests/browser/communication_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. The school admin publishes a fictional parent-only notice, parent sees the dashboard banner, student does not, parent exercises read/unread/read-all without modifying student's inbox, then admin revokes the notice and parent's existing session no longer shows it. No actual broadcast or real school records.
+
+## HR organization acceptance
+
+Prepare another fresh standard synthetic fixture, APP_URL=http://127.0.0.1:18769, and run `python tests/browser/hr_qa.py /absolute/laravel/path /path/to/php /path/to/chromium /absolute/disposable/output`. HR creates a campus department/designation, assigns an existing staff account, archives catalog entries without erasing the employee profile, explicitly clears the assignment and marks the employee terminated while preserving history. No real staff information.
