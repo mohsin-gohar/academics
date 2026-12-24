@@ -26,9 +26,9 @@
                         @foreach ($allocations as $index => $allocation)
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td>{{ $allocation->student->user->full_name }}</td>
-                            <td>{{ $allocation->route->route_name }}</td>
-                            <td>{{ $allocation->stop->stop_name }}</td>
+                            <td>{{ $allocation->student?->full_name ?? 'Unavailable' }}</td>
+                            <td>{{ $allocation->route?->route_name ?? 'Unavailable' }}</td>
+                            <td>{{ $allocation->stop?->stop_name ?? 'Unavailable' }}</td>
                             <td>{{ $allocation->academic_session }}</td>
                             <td>
                                 <span class="badge bg-{{ $allocation->status === 'active' ? 'success' : 'secondary' }}">
@@ -42,7 +42,7 @@
                                 <form action="{{ route('transport.allocations.destroy', $allocation->id) }}" method="POST" class="d-inline">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure?')">
-                                        <i class="fas fa-trash"></i> Delete
+                                        <i class="fas fa-ban"></i> Deactivate
                                     </button>
                                 </form>
                             </td>

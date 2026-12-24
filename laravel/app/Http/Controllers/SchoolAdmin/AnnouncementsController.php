@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Models\Notification;
 
 class AnnouncementsController extends Controller
 {
@@ -37,32 +39,39 @@ class AnnouncementsController extends Controller
 
         $request->validate([
             'title' => ['required', 'string', 'max:200'],
-            'content' => ['required', 'string'],
+            'content' => ['required', 'string', 'max:5000'],
             'target_roles' => ['required', 'in:all,student,parent,teacher'],
             'priority' => ['required', 'in:Low,Normal,High,Urgent'],
         ]);
 
-        Announcement::create([
-            'school_id' => $schoolId,
-            'title' => $request->title,
-            'content' => $request->content,
-            'target_roles' => $request->target_roles,
-            'priority' => $request->priority,
-            'is_active' => true,
-            'created_by' => $user->id,
-        ]);
-
-        // Notify targeted roles
-        $rolesToNotify = $request->target_roles === 'all'
-            ? ['school_admin', 'admin', 'teacher', 'student', 'parent']
-            : ($request->target_roles === 'teacher' ? ['school_admin', 'admin', 'teacher'] : ($request->target_roles === 'student' ? ['student'] : ['parent']));
-
-        foreach ($rolesToNotify as $notifyRole) {
-            // Store notification for each targeted role
-            // This is a simplified notification - in full implementation
-            // would use the notifications table with user_id scoping
-        }
+        DB::transaction(function () use ($request, $schoolId, $user) {
+            $announcement = Announcement::create([
+                'school_id' => $schoolId, 'title' => $request->title, 'content' => $request->content,
+                'target_roles' => $request->target_roles, 'priority' => $request->priority,
+                'is_active' => true, 'created_by' => $user->id,
+            ]);
+            $recipients = User::where('school_id', $schoolId)->where('is_active', true)->where('role', '!=', 'super_admin');
+            if ($announcement->target_roles !== 'all') {
+                $recipients->where('role', $announcement->target_roles);
+            }
+            $recipients->select('id')->chunkById(500, function ($users) use ($announcement, $schoolId) {
+                $now = now();
+                Notification::insert($users->map(fn ($recipient) => [
+                    'school_id' => $schoolId, 'user_id' => $recipient->id,
+                    'title' => $announcement->title, 'message' => $announcement->content,
+                    'icon' => 'fa-bullhorn', 'color' => 'primary', 'is_read' => false,
+                    'created_at' => $now, 'updated_at' => $now,
+                ])->all());
+            });
+        });
 
         return back()->with('success', 'Announcement posted successfully.');
+    }
+    public function archive(string $id)
+    {
+        $announcement = Announcement::where('school_id', Auth::user()->school_id)->findOrFail($id);
+        $announcement->update(['is_active' => false]);
+
+        return back()->with('success', 'Announcement archived.');
     }
 }

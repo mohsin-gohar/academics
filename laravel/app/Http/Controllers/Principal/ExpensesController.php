@@ -38,11 +38,11 @@ class ExpensesController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'expense_date' => ['required', 'date'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:80'],
             'payment_method' => ['required', 'in:cash,bank,cheque'],
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
@@ -85,16 +85,16 @@ class ExpensesController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'expense_date' => ['required', 'date'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:80'],
             'payment_method' => ['required', 'in:cash,bank,cheque'],
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $expense->update([
+        $updated = Expense::where('school_id', $schoolId)->whereKey($expense->id)->where('status', 'pending')->update([
             'title' => $request->title,
             'description' => $request->description,
             'amount' => $request->amount,
@@ -104,6 +104,7 @@ class ExpensesController extends Controller
             'reference' => $request->reference,
         ]);
 
+        abort_unless($updated === 1, 409, 'Only pending expenses may be changed.');
         return back()->with('success', 'Expense updated successfully.');
     }
 
@@ -119,11 +120,12 @@ class ExpensesController extends Controller
             ->where('status', 'pending')
             ->firstOrFail();
 
-        $expense->update([
+        $updated = Expense::where('school_id', $schoolId)->whereKey($expense->id)->where('status', 'pending')->update([
             'status' => 'approved',
             'approved_by' => $user->id,
         ]);
 
+        abort_unless($updated === 1, 409, 'Expense already decided.');
         return back()->with('success', 'Expense approved successfully.');
     }
 
@@ -139,10 +141,11 @@ class ExpensesController extends Controller
             ->where('status', 'pending')
             ->firstOrFail();
 
-        $expense->update([
+        $updated = Expense::where('school_id', $schoolId)->whereKey($expense->id)->where('status', 'pending')->update([
             'status' => 'rejected',
         ]);
 
+        abort_unless($updated === 1, 409, 'Expense already decided.');
         return back()->with('success', 'Expense rejected successfully.');
     }
 
@@ -155,7 +158,8 @@ class ExpensesController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
-        $expense->delete();
+        $deleted = Expense::where('school_id', $schoolId)->whereKey($expense->id)->where('status', 'pending')->delete();
+        abort_unless($deleted === 1, 409, 'Only pending expenses may be deleted.');
 
         return back()->with('success', 'Expense deleted successfully.');
     }

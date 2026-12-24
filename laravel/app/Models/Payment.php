@@ -17,6 +17,7 @@ class Payment extends Model
         'payment_date',
         'method',
         'reference',
+        'idempotency_key',
         'received_by',
         'notes',
     ];

@@ -64,12 +64,12 @@ class WorkspaceController extends Controller
                 ->where('status', 'Pending')
                 ->first();
             if ($record) {
-                $record->update([
+                $updated = $record->newQuery()->where('school_id', $schoolId)->whereKey($record->id)->where('status', $record->status)->update([
                     'status' => $request->decision === 'approve' ? 'Approved' : 'Rejected',
                     'approved_by' => $user->id,
-                    'approved_at' => now(),
                 ]);
-                return back()->with('success', 'Leave request ' . $request->decision . '.');
+                abort_unless($updated === 1, 409, 'Request already decided.');
+            return back()->with('success', 'Leave request ' . $request->decision . '.');
             }
             return back()->withErrors(['id' => 'Leave request not found or already decided.']);
         }
@@ -83,10 +83,11 @@ class WorkspaceController extends Controller
                 ->where('status', 'pending')
                 ->first();
             if ($record) {
-                $record->update([
+                $updated = $record->newQuery()->where('school_id', $schoolId)->whereKey($record->id)->where('status', $record->status)->update([
                     'status' => $request->decision === 'approve' ? 'approved' : 'rejected',
                     'approved_by' => $user->id,
                 ]);
+                abort_unless($updated === 1, 409, 'Expense already decided.');
                 return back()->with('success', 'Expense ' . $request->decision . '.');
             }
             return back()->withErrors(['id' => 'Expense not found or already decided.']);

@@ -27,8 +27,8 @@
                         @foreach ($issues as $index => $issue)
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td>{{ $issue->copy->book->title }}</td>
-                            <td>{{ $issue->member->full_name }}</td>
+                            <td>{{ $issue->copy?->book?->title ?? 'Unavailable' }}</td>
+                            <td>{{ $issue->member?->full_name ?? 'Unavailable' }}</td>
                             <td>{{ $issue->issuedBy->full_name }}</td>
                             <td>{{ $issue->issued_at ? $issue->issued_at->format('M d, Y') : '—' }}</td>
                             <td>{{ $issue->due_date ? $issue->due_date->format('M d, Y') : '—' }}</td>

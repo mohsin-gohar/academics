@@ -1,0 +1,18 @@
+# Operations integrity — 2026-12-24 follow-up
+
+Parent candidate: 00f3f18d680c2a2cf1911f4c6d8a32263cc01ef5. Changes are confined to Laravel candidate, not the deployed legacy PHP site. All fixtures are synthetic.
+
+## Implemented
+* Fee receipt form now supplies payment date, offline method/reference, and per-submission UUID. Additive unique school-scoped payment key prevents same receipt being counted twice; a same-payload retry remains successful even after full settlement, a mismatched replay is rejected. Invoice-row lock and minor-unit comparison protect balance; no online gateway. Accurate partial balance and overdue calculation, parent-linked fee views consume actual receipts, and no foreign invoice access.
+* Pending expense update/delete and pending approval/reject use conditional writes; approved/paid/rejected records cannot be silently overwritten or deleted. HR and principal leave/workspace decisions update only pending records. Existing authorization remains.
+* Library issuance and return use school-scoped copy and member, current actor (never submitted issuer), available copy and active loan checks, copy-row lock, atomic status transitions. Renew only due date; closed loans and audit history retained. No invented fines.
+* Transport allocation accepts actual student profile ID from UI, validates local route and stop pair, unique student/session, active assigned vehicle and route/session capacity, conditional deactivation instead of deleting history.
+* Employee profiles reject foreign departments/designations and student accounts, validate designation's department; profiles are marked terminated, not deleted, preserving payroll history. Payroll summary accurately counts only paid items and uses scoped pagination. Payroll generation/approval is still a separate release gate.
+* Announcement posting creates actual in-app notifications only for active target users within the same school. Archive replaces fake action links; existing delivered notifications retained as history. No email/SMS send.
+* Parent linked-child detail, attendance/grade/leave/fee pages use scoped collections, actual lowercase attendance status and correct profile-to-user leave relationship; selection defaults to linked child. Existing grade display is not an exam-results publishing workflow.
+
+## Verification
+76/76 Laravel SQLite tests, 281 assertions, zero failures/errors/skips; 8 additional operational regression tests. Covers duplicate partial and final receipt replay, amount conflict/overpayment and foreign invoice rejection, offline gateway restriction, pending-only expense mutations, duplicate/foreign library loans, return status, wrong-stop/foreign/capacity transport and deactivation, linked parent fees/attendance, HR department/student guard, targeted announcements and archive. 57 pre-existing PHPUnit annotation deprecation notices. Route listing, Blade cache and PHP lint (157 files) passed. MySQL row-lock behavior and simultaneous requests are NOT TESTED. Existing dependencies/build from previous candidate unchanged; no deployment.
+
+## Still pending
+School chain provisioning and operational end-to-end QA, payroll generation/approval and explicit salary structures, production-safe exams/results and gradebook publication, library catalog/transport vehicle and route administration, parent leave submission, enrollment and task workflows, accessibility/visual browser QA, full role-by-role acceptance, root legacy and Laravel MySQL upgrade testing, hosting preflight, SMTP/backup restore. Do not treat safety fixes or the passing suite as complete commercial ERP or authorize real records/payment.

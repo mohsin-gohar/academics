@@ -3,15 +3,22 @@
 @section('content')
 <div class="container-fluid">
     <h2 class="mt-4">Attendance</h2>
+    <form method="GET" action="{{ route('parent.attendance') }}" class="mb-3">
+        <label for="selected-student">Child</label>
+        <select id="selected-student" name="student" class="form-select">
+            @foreach($linkedStudents as $child)<option value="{{ $child->id }}" @selected($studentId == $child->id)>{{ $child->full_name }}</option>@endforeach
+        </select>
+        <button class="btn btn-primary mt-2" type="submit">View</button>
+    </form>
 
     <div class="row mb-3">
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">Summary</h5>
-                    <p>Present: {{ $attendanceData->present ?? 0 }}</p>
-                    <p>Absent: {{ $attendanceData->absent ?? 0 }}</p>
-                    <p>Total: {{ $attendanceData->total ?? 0 }}</p>
+                    <p>Present: {{ $attendanceData['present'] ?? 0 }}</p>
+                    <p>Absent: {{ $attendanceData['absent'] ?? 0 }}</p>
+                    <p>Total: {{ $attendanceData['total'] ?? 0 }}</p>
                 </div>
             </div>
         </div>
@@ -25,10 +32,10 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($attendanceData->attendances ?? collect() as $att)
+                        @foreach ($attendanceData['attendances'] ?? collect() as $att)
                         <tr>
                             <td>{{ $att->attendance_date->format('M d, Y') }}</td>
-                            <td><span class="badge bg-{{ $att->status == 'Present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
+                            <td><span class="badge bg-{{ $att->status == 'present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
                         </tr>
                         @endforeach
                     </tbody>

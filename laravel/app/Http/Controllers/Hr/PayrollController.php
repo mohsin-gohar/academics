@@ -12,6 +12,9 @@ class PayrollController extends Controller
     public function __invoke(Request $request): View
     {
         $user = Auth::user();
-        return view('hr.payroll', compact('user'));
+        $payrollItems = \App\Models\PayrollItem::where('school_id', $user->school_id)
+            ->with(['user' => fn ($q) => $q->where('school_id', $user->school_id)])->latest('id')->paginate(50);
+        $totalNet = \App\Models\PayrollItem::where('school_id', $user->school_id)->where('status', 'paid')->sum('net_salary');
+        return view('hr.payroll', compact('user', 'payrollItems', 'totalNet'));
     }
 }

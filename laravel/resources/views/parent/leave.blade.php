@@ -3,6 +3,13 @@
 @section('content')
 <div class="container-fluid">
     <h2 class="mt-4">Leave Requests</h2>
+    <form method="GET" action="{{ route('parent.leave-requests') }}" class="mb-3">
+        <label for="selected-student">Child</label>
+        <select id="selected-student" name="student" class="form-select">
+            @foreach($linkedStudents as $child)<option value="{{ $child->id }}" @selected($studentId == $child->id)>{{ $child->full_name }}</option>@endforeach
+        </select>
+        <button class="btn btn-primary mt-2" type="submit">View</button>
+    </form>
 
     @if (empty($leaveRequests))
     <p>No leave requests found.</p>

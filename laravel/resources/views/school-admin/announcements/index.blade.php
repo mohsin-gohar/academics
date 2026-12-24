@@ -44,9 +44,9 @@
                             <td>{{ $announcement->created_at ? $announcement->created_at->format('M d, Y') : '—' }}</td>
                             <td>
                                 @if ($announcement->is_active)
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-secondary">Active</a>
+                                <form method="POST" action="{{ route('school-admin.announcements.archive', $announcement->id) }}">@csrf <button type="submit" class="btn btn-sm btn-outline-secondary">Archive active announcement</button></form>
                                 @else
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-danger">Inactive</a>
+                                <span class="badge bg-secondary">Archived</span>
                                 @endif
                             </td>
                         </tr>

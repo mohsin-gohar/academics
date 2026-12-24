@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -50,19 +52,22 @@ class EmployeeController extends Controller
             'user_id' => ['required', 'exists:users,id'],
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $schoolId)],
+            'designation_id' => ['nullable', 'integer', Rule::exists('designations', 'id')->where('school_id', $schoolId)],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],
             'status' => ['nullable', 'in:active,on_leave,resigned,terminated'],
         ]);
 
-        $targetUser = User::where('school_id', $schoolId)->where('id', $data['user_id'])->firstOrFail();
+        $targetUser = User::where('school_id', $schoolId)->whereNotIn('role', ['student', 'parent', 'super_admin'])->where('id', $data['user_id'])->firstOrFail();
         $empNo = $data['employee_number'] ?? $data['employee_id'] ?? ('EMP-' . $schoolId . '-' . $targetUser->id);
 
+        $this->validateDepartmentDesignation($schoolId, $data['department_id'] ?? null, $data['designation_id'] ?? null);
+        $existing = EmployeeProfile::where('user_id', $targetUser->id)->first();
+        abort_if($existing && (int) $existing->school_id !== (int) $schoolId, 409, 'Employee profile needs data reconciliation.');
         EmployeeProfile::updateOrCreate(
-            ['user_id' => $targetUser->id],
+            ['school_id' => $schoolId, 'user_id' => $targetUser->id],
             [
                 'school_id' => $schoolId,
                 'department_id' => $data['department_id'] ?? null,
@@ -108,14 +113,15 @@ class EmployeeController extends Controller
         $data = $request->validate([
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $schoolId)],
+            'designation_id' => ['nullable', 'integer', Rule::exists('designations', 'id')->where('school_id', $schoolId)],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],
             'status' => ['nullable', 'in:active,on_leave,resigned,terminated'],
         ]);
 
+        $this->validateDepartmentDesignation($schoolId, $data['department_id'] ?? $employee->department_id, $data['designation_id'] ?? $employee->designation_id);
         $employee->update([
             'department_id' => $data['department_id'] ?? $employee->department_id,
             'designation_id' => $data['designation_id'] ?? $employee->designation_id,
@@ -132,8 +138,17 @@ class EmployeeController extends Controller
     {
         $user = Auth::user();
         $employee = EmployeeProfile::where('school_id', $user->school_id)->where('id', $id)->firstOrFail();
-        $employee->delete();
+        $employee->update(['status' => 'terminated']);
 
-        return back()->with('success', 'Employee record deleted successfully.');
+        return back()->with('success', 'Employee record marked terminated; payroll history retained.');
+    }
+    private function validateDepartmentDesignation(int $schoolId, ?int $departmentId, ?int $designationId): void
+    {
+        if ($designationId) {
+            $designation = Designation::where('school_id', $schoolId)->findOrFail($designationId);
+            if ($designation->department_id && (int) $designation->department_id !== (int) $departmentId) {
+                throw ValidationException::withMessages(['designation_id' => 'Choose a designation from the selected department.']);
+            }
+        }
     }
 }

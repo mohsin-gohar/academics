@@ -120,6 +120,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'index'])->middleware('role:announcements.manage')->name('announcements');
         Route::get('/announcements/create', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'create'])->middleware('role:announcements.manage')->name('announcements.create');
         Route::post('/announcements', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'store'])->middleware('role:announcements.manage')->name('announcements.store');
+        Route::post('/announcements/{id}/archive', [\App\Http\Controllers\SchoolAdmin\AnnouncementsController::class, 'archive'])->middleware('role:announcements.manage')->name('announcements.archive');
     });
 
     // ----- Academic: Classes & Sections -----

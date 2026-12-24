@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeeProfile extends Model
 {
@@ -49,12 +51,12 @@ class EmployeeProfile extends Model
 
     public function salaryStructure(): HasOne
     {
-        return $this->hasOne(SalaryStructure::class, 'user_id');
+        return $this->hasOne(SalaryStructure::class, 'user_id', 'user_id');
     }
 
     public function payrollItems(): HasMany
     {
-        return $this->hasMany(PayrollItem::class, 'user_id');
+        return $this->hasMany(PayrollItem::class, 'user_id', 'user_id');
     }
 
     public function scopeActive($query)

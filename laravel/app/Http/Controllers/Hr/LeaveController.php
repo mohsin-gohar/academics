@@ -43,11 +43,11 @@ class LeaveController extends Controller
             ->first();
 
         if ($record) {
-            $record->update([
+            $updated = $record->newQuery()->where('school_id', $schoolId)->whereKey($record->id)->where('status', $record->status)->update([
                 'status' => $request->decision === 'approve' ? 'Approved' : 'Rejected',
                 'approved_by' => $user->id,
-                'approved_at' => now(),
             ]);
+            abort_unless($updated === 1, 409, 'Request already decided.');
             return back()->with('success', 'Leave request ' . $request->decision . '.');
         }
 
