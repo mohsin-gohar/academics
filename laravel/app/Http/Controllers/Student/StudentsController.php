@@ -30,8 +30,8 @@ class StudentsController extends Controller
 
         $students = Student::where('school_id', $schoolId)
             ->with('user')
-            ->orderBy('full_name')
-            ->get();
+            ->orderBy('full_name')->orderBy('id')
+            ->paginate(50)->withQueryString();
 
         return view('student.students.index', compact('user', 'students'));
     }

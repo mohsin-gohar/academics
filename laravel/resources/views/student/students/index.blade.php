@@ -28,7 +28,7 @@
                     <tbody>
                         @foreach ($students as $index => $student)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $students->firstItem() + $index }}</td>
                             <td>{{ $student->student_number }}</td>
                             <td>{{ $student->full_name }}</td>
                             <td>{{ $student->user ? $student->user->email : '—' }}</td>
@@ -54,6 +54,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $students->links("pagination::simple-bootstrap-5") }}
         </div>
     </div>
 </div>

@@ -23,6 +23,23 @@ if (! $app->environment('testing') || getenv('GITHUB_ACTIONS') !== 'true'
     exit(1);
 }
 
+if (($argv[1] ?? '') === 'volume') {
+    $school = School::where('school_code', 'RELEASE')->sole();
+    foreach (array_chunk(range(1, 10000), 500) as $batch) {
+        Student::insert(array_map(fn ($i) => [
+            'school_id' => $school->id, 'student_number' => sprintf('LOAD%05d', $i),
+            'full_name' => sprintf('Load Student %05d', $i), 'status' => 'Active',
+            'email' => "load$i@example.test",
+        ], $batch));
+    }
+    School::insert(array_map(fn ($i) => [
+        'school_name' => sprintf('Load Campus %03d', $i), 'school_code' => "LC$i",
+        'school_email' => "campus$i@example.test", 'owner_name' => 'Test Owner',
+        'status' => 'active', 'is_active' => 1,
+    ], range(1, 100)));
+    exit;
+}
+
 if (isset($argv[1])) {
     Auth::setUser(User::whereEmail('person@example.test')->firstOrFail());
     $invoice = Invoice::sole();

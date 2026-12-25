@@ -19,18 +19,20 @@ class PublicSiteController extends Controller
     public function home(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
-        $schools = $this->queryActiveSchools($q);
+        $query = $this->queryActiveSchools($q);
+        $schoolCount = (clone $query)->count();
+        $schools = $query->limit(4)->get();
         $totalStudents = Student::where('status', 'Active')->count();
         $totalTeachers = User::where('role', 'teacher')->where('is_active', 1)->count();
         $totalCourses = Course::where('status', 'Active')->count();
 
-        return view('public.home', compact('schools', 'q', 'totalStudents', 'totalTeachers', 'totalCourses'));
+        return view('public.home', compact('schools', 'schoolCount', 'q', 'totalStudents', 'totalTeachers', 'totalCourses'));
     }
 
     public function directory(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
-        $schools = $this->queryActiveSchools($q);
+        $schools = $this->queryActiveSchools($q)->paginate(24)->withQueryString();
 
         return view('public.schools', compact('schools', 'q'));
     }
@@ -82,7 +84,7 @@ class PublicSiteController extends Controller
         $type = trim((string) $request->query('type', 'all'));
         $view = $request->query('view') === 'past' ? 'past' : 'upcoming';
 
-        $schools = $this->queryActiveSchools('');
+        $schools = $this->queryActiveSchools('')->get();
         $selectedSchool = null;
         if ($code !== '') {
             $selectedSchool = School::where('school_code', $code)->where('is_active', 1)->first();
@@ -115,7 +117,7 @@ class PublicSiteController extends Controller
 
     public function contact(): View
     {
-        $schools = $this->queryActiveSchools('');
+        $schools = $this->queryActiveSchools('')->get();
         return view('public.contact', compact('schools'));
     }
 
@@ -168,7 +170,6 @@ class PublicSiteController extends Controller
                 'students as active_students_count' => fn ($sq) => $sq->where('status', 'Active'),
                 'users as active_teachers_count' => fn ($uq) => $uq->where('role', 'teacher')->where('is_active', 1),
             ])
-            ->orderBy('school_name')
-            ->get();
+            ->orderBy('school_name')->orderBy('id');
     }
 }

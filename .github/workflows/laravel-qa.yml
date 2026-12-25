@@ -44,6 +44,8 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -79,6 +81,10 @@ jobs:
             grep -hE 'testing.ERROR:' storage/logs/*.log 2>/dev/null | grep -oE '([A-Za-z]+Exception|Error|[A-Za-z]+Error)|[A-Za-z]+\.php:[0-9]+' | sort -u | head -40 || true
             exit 1
           }
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^2^ HEAD^2 -- tests/volume.mjs; then
+            php tests/browser-fixture.php volume
+            node tests/volume.mjs
+          fi
       - name: Restore isolated QA data and check workflow results
         if: matrix.database == 'mysql'
         run: |
