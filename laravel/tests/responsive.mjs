@@ -89,7 +89,22 @@ try {
                 await page.selectOption('[name=target_roles]', 'student');
                 await submit('announcements');
             }
+            await page.goto(base + paths[0]);
+            await page.locator('.ac-hero').waitFor();
+            for (const href of await page.locator('.ac-hero a').evaluateAll(links => links.map(link => link.getAttribute('href')))) {
+                if (href.startsWith('#')) assert.equal(await page.locator(href).count(), 1, href);
+                else assert.equal((await page.request.get(href, {maxRedirects:0})).status(), 200, role + ' shortcut ' + href);
+            }
             if (role === 'student') {
+                await page.setViewportSize({width:360, height:850});
+                await page.locator('#ac-menu').click();
+                await page.locator('#sidebar .ac-nav[href$="#fees"]').click();
+                await page.waitForURL('**/student#fees');
+                await page.locator('#fees summary').first().click();
+                await page.locator('#fees details[open]').getByText('PKR 2.75', {exact:true}).waitFor();
+                await page.locator('#results').getByText('Practice assignment').waitFor();
+                await page.getByText('87.5%', {exact:true}).waitFor();
+                await page.setViewportSize({width:1366, height:850});
                 await page.goto(base + '/notifications');
                 await page.getByText('QA study session', {exact:true}).first().waitFor();
             }

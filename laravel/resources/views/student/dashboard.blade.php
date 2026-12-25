@@ -1,63 +1,71 @@
-@php
-    $u = Auth::user();
-    $st = \App\Models\Student::where('school_id', $u->school_id)->where('user_id', $u->id)->first();
-    $attTotal = $st ? \App\Models\Attendance::where('school_id', $u->school_id)->where('student_id', $st->id)->count() : 0;
-    $attPres = $st ? \App\Models\Attendance::where('school_id', $u->school_id)->where('student_id', $st->id)->whereIn('status', ['present', 'late'])->count() : 0;
-    $attPct = $attTotal > 0 ? round(($attPres / $attTotal) * 100) . '%' : '—';
-    $avgMark = $st ? \App\Models\StudentMark::where('school_id', $u->school_id)->where('student_id', $st->id)->avg('marks_obtained') : null;
-    $pendingTasks = \App\Models\Task::where('school_id', $u->school_id)
-        ->where(function($q) use ($u, $st) {
-            $q->where('user_id', $u->id);
-            if ($st) $q->orWhere('student_id', $st->id);
-        })
-        ->where('status', '!=', 'Completed')
-        ->count();
-    $tasksList = \App\Models\Task::where('school_id', $u->school_id)
-        ->where(function($q) use ($u, $st) {
-            $q->where('user_id', $u->id);
-            if ($st) $q->orWhere('student_id', $st->id);
-        })
-        ->latest('id')->limit(6)->get();
-@endphp
 <x-app-layout title="Student Portal">
-    <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-extrabold text-[#14243B]">Welcome, {{ $u->full_name }}</h2>
-            <p class="text-sm text-[#667085] mb-0">{{ optional($st)->student_number ?? 'Scholar' }} &middot; {{ optional($u->school)->school_name }}</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
-                <p class="text-xs font-semibold uppercase text-[#667085] mb-1">My Attendance</p>
-                <h3 class="text-3xl font-extrabold text-[#168F8A] mb-0">{{ $attPct }}</h3>
+    @if (!$student)
+        <p class="ac-note">Your student record is not linked yet. Contact the school office to see marks, attendance and fees.</p>
+    @endif
+    <div class="ac-metrics">
+        @foreach ([
+            ['Attendance', $rate === null ? '—' : $rate.'%', 'calendar-check', 'attendance', $present.' of '.$total.' days'],
+            ['Average score', $average === null ? '—' : $average.'%', 'chart-line', 'results', 'Weighted by total marks'],
+            ['Open tasks', $pending, 'list-check', 'tasks', 'View assignments'],
+            ['Fees due', $balance === null ? '—' : 'PKR '.number_format($balance, 2), 'wallet', 'fees', 'View invoices']
+        ] as [$label, $value, $icon, $target, $caption])
+            <a href="#{{ $target }}" class="ac-stat">
+                <span><i class="fas fa-{{ $icon }}"></i> {{ $label }}</span>
+                <strong>{{ $value }}</strong><small>{{ $caption }} ↘</small>
+            </a>
+        @endforeach
+    </div>
+    <div class="ac-panels">
+        <section id="attendance" class="ac-panel">
+            <h2>Attendance</h2>
+            <div class="ac-progress">
+                <strong style="--rate:{{ $rate ?? 0 }}%">{{ $rate === null ? '—' : $rate.'%' }}</strong>
+                <div><b>{{ $present }} days attended</b><small>Includes late arrivals</small></div>
             </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
-                <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Average Score</p>
-                <h3 class="text-3xl font-extrabold text-[#315EAA] mb-0">{{ $avgMark ? round($avgMark, 1) . '%' : '—' }}</h3>
+            <div class="ac-days">
+                @foreach ($attendance->reverse() as $day)
+                    <div><small>{{ $day->attendance_date->format('M j') }}</small><b class="day-{{ $day->status }}">{{ ucfirst($day->status) }}</b></div>
+                @endforeach
             </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
-                <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Open Assignments</p>
-                <h3 class="text-3xl font-extrabold text-[#14243B] mb-0">{{ $pendingTasks }}</h3>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-xl shadow-sm border border-[#E5E8ED] overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#E5E8ED]">
-                <h3 class="text-base font-bold text-[#14243B] mb-0">My Tasks & Assignments</h3>
-            </div>
-            <div class="divide-y divide-[#E5E8ED]">
-                @forelse($tasksList as $t)
-                <div class="px-6 py-3 flex items-center justify-between text-sm">
-                    <div>
-                        <div class="font-semibold text-[#14243B]">{{ $t->title }}</div>
-                        <div class="text-xs text-[#667085]">Due: {{ optional($t->due_date)->format('M d, Y') ?? $t->due_date ?? '—' }} &middot; Priority: {{ $t->priority }}</div>
-                    </div>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $t->status === 'Completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">{{ $t->status }}</span>
-                </div>
-                @empty
-                <div class="px-6 py-6 text-sm text-[#667085] text-center">No assignments assigned yet.</div>
-                @endforelse
-            </div>
-        </div>
+        </section>
+        <section id="results" class="ac-panel">
+            <h2>Exams & results</h2>
+            @forelse ($scores as $score)
+                <div class="ac-line"><b>{{ $score->title }}</b><span>{{ $score->marks_obtained }} / {{ $score->max_marks }}</span></div>
+            @empty <p>No marks recorded yet.</p> @endforelse
+        </section>
+        <section id="tasks" class="ac-panel">
+            <h2>Assignments & deadlines</h2>
+            @foreach ($upcoming as $item)
+                <div class="ac-line"><div><b>{{ $item->title }}</b><small>{{ ucfirst($item->assessment_type) }}</small></div><span>{{ $item->due_date->format('d M Y') }}</span></div>
+            @endforeach
+            @foreach ($tasks as $task)
+                <div class="ac-line"><div><b>{{ $task->title }}</b><small>{{ $task->priority }} priority · {{ $task->due_date?->format('d M Y') ?? 'No deadline' }}</small></div><span>{{ $task->status }}</span></div>
+            @endforeach
+            @if ($tasks->isEmpty() && $upcoming->isEmpty()) <p>No assignments or deadlines yet.</p> @endif
+        </section>
+        <section id="fees" class="ac-panel">
+            <h2>Fees & payments</h2>
+            @forelse ($invoices as $bill)
+                <details><summary>{{ $bill->invoice_number }} · {{ ucfirst($bill->status) }}</summary>
+                    <p>{{ $bill->title }} · Due {{ $bill->due_date?->format('d M Y') }}</p>
+                    <div class="ac-line">Invoiced <b>PKR {{ number_format($bill->amount, 2) }}</b></div>
+                    <div class="ac-line">Received <b>PKR {{ number_format($bill->payments_sum_amount ?? 0, 2) }}</b></div>
+                    <div class="ac-line">Balance <b>PKR {{ number_format($bill->balance, 2) }}</b></div>
+                </details>
+            @empty <p>No invoices yet.</p> @endforelse
+        </section>
+        <section id="events" class="ac-panel">
+            <h2>Campus calendar</h2>
+            @forelse ($events as $event)
+                <div class="ac-line"><b>{{ $event->title }}</b><span>{{ $event->event_date->format('d M Y') }}</span></div>
+            @empty <p>No upcoming events.</p> @endforelse
+        </section>
+        <section class="ac-panel">
+            <h2>Student details</h2>
+            <div class="ac-line">Student ID <b>{{ $student?->student_number ?? 'Not linked' }}</b></div>
+            <div class="ac-line">School <b>{{ $user->school?->school_name }}</b></div>
+            <a class="ac-link" href="{{ route('profile.edit') }}">Manage profile →</a>
+        </section>
     </div>
 </x-app-layout>

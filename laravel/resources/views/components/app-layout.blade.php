@@ -27,6 +27,7 @@
         h1, h2, h3, h4, .brand-heading { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
         a { text-decoration: none; }
     </style>
+    <link rel="stylesheet" href="{{ asset('portal.css') }}?v=1">
 </head>
 <body class="bg-[#F6F7F9] text-[#182230]">
 @php
@@ -35,6 +36,7 @@
     $schoolName = optional($authUser?->school)->school_name;
 @endphp
 
+    <button type="button" id="ac-shade" aria-label="Dismiss navigation" onclick="toggleSidebar()" hidden></button>
     <!-- Sidebar -->
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-[#14243B] text-slate-200 shadow-xl transform -translate-x-full transition-transform duration-300 sm:translate-x-0 flex flex-col">
         <div class="flex h-16 items-center justify-between px-5 border-b border-white/10">
@@ -47,7 +49,7 @@
                     <div class="text-[11px] text-slate-400 truncate max-w-[145px]">{{ $schoolName ?: 'Platform Console' }}</div>
                 </div>
             </a>
-            <button type="button" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
+            <button type="button" aria-label="Close menu" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -57,6 +59,11 @@
                 <i class="fas fa-chart-pie w-5 text-center"></i> Dashboard
             </a>
 
+            @if($role === 'student')
+                @foreach(['attendance'=>'Attendance','results'=>'Results','tasks'=>'Assignments','fees'=>'Fees','events'=>'Events'] as $id => $label)
+                    <a class="ac-nav" href="{{ route('student.dashboard') }}#{{ $id }}"><i class="fas fa-angle-right"></i>{{ $label }}</a>
+                @endforeach
+            @endif
             @if($role === 'super_admin')
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Platform</div>
                 <a href="{{ route('super-admin.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
@@ -77,9 +84,14 @@
                 <a href="{{ route('teacher.courses.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('teacher.courses.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-book-open w-5 text-center"></i> Courses
                 </a>
+                @if($role === 'teacher')
                 <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">
                     <i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks
                 </a>
+                @else
+                    <a href="{{ route('academic.classes.index') }}" class="ac-nav"><i class="fas fa-layer-group"></i>Classes</a>
+                    <a href="{{ route('academic.sections.index') }}" class="ac-nav"><i class="fas fa-users"></i>Sections</a>
+                @endif
                 @if(in_array($role, ['school_admin', 'admin', 'principal'], true))
                     <a href="{{ route('school-admin.announcements') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('school-admin.announcements*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <i class="fas fa-bullhorn w-5 text-center"></i> Announcements
@@ -89,9 +101,11 @@
 
             @if(in_array($role, ['school_admin', 'admin', 'principal', 'accountant'], true))
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Finance</div>
+                @if($role !== 'principal')
                 <a href="{{ route('accountant.finance-desk') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-file-invoice-dollar w-5 text-center"></i> Fees & Invoices
                 </a>
+                @endif
                 <a href="{{ route('principal.expenses') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('principal.expenses*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-receipt w-5 text-center"></i> Campus Expenses
                 </a>
@@ -161,12 +175,13 @@
     <!-- Top nav -->
     <header class="fixed left-0 sm:left-64 right-0 top-0 z-40 h-16 bg-white border-b border-[#E5E8ED] flex items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-3">
-            <button type="button" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-800 sm:hidden">
+            <button type="button" id="ac-menu" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu" onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-800 sm:hidden">
                 <i class="fas fa-bars text-lg"></i>
             </button>
             <h1 class="text-base font-bold text-[#14243B] mb-0 brand-heading">{{ $title ?? $pageTitle ?? 'Workspace' }}</h1>
         </div>
         <div class="flex items-center gap-3">
+            <a href="{{ route('notifications.index') }}" class="ac-bell" aria-label="Notifications"><i class="far fa-bell"></i></a>
             <span class="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D6E4F0] text-[#14243B]">
                 {{ ucwords(str_replace('_', ' ', $role)) }}
             </span>
@@ -200,14 +215,36 @@
             </div>
         @endif
 
+        @if(request()->routeIs('*.dashboard'))
+            @include('components.portal-banner')
+        @endif
         {{ $slot }}
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        const menuButton = document.getElementById('ac-menu');
+        const drawer = document.getElementById('sidebar');
+        const mobileLayout = matchMedia('(max-width: 899px)');
+        function showMenu(open) {
+            drawer.classList.toggle('ac-open', open);
+            drawer.inert = mobileLayout.matches && !open;
+            menuButton.setAttribute('aria-expanded', String(open));
+            document.getElementById('ac-shade').hidden = !open;
+            if (open) drawer.querySelector('button').focus();
         }
+        function toggleSidebar() {
+            showMenu(!drawer.classList.contains('ac-open'));
+            if (drawer.inert) menuButton.focus();
+        }
+        drawer.addEventListener('click', event => {
+            if (event.target.closest('a') && mobileLayout.matches) showMenu(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && drawer.classList.contains('ac-open')) toggleSidebar();
+        });
+        mobileLayout.addEventListener('change', () => showMenu(false));
+        showMenu(false);
     </script>
 </body>
 </html>

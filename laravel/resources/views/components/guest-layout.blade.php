@@ -22,8 +22,16 @@
         .ac-submit { width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 10px; font-size: .9rem; font-weight: 600; color: #fff; background: #14243B; transition: background .18s, box-shadow .18s, transform .18s; }
         .ac-submit:hover { background: #315EAA; box-shadow: 0 6px 16px -4px rgba(49,94,170,.4); transform: translateY(-1px); }
     </style>
+    <style>
+        body.ac-signin {background:radial-gradient(ellipse at 18% 28%,#503e0e 0,transparent 44%),radial-gradient(ellipse at 95% 100%,#44340d,transparent 48%),#101113}
+        .ac-signin .brand,.ac-signin>div>p a {color:#fff}
+        .ac-signin .brand span,.ac-signin .ac-submit {background:#ffd132;color:#151515}
+        .ac-signin .brand i,.ac-signin form h1 {color:#151515}
+        .ac-signin .ac-submit:hover {background:#f4bf0c}
+        .ac-signin form input:focus {border-color:#b58100;box-shadow:0 0 0 3px #ffc71433}
+    </style>
 </head>
-<body class="min-h-screen flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+<body class="{{ request()->routeIs('login') ? 'ac-signin' : '' }} min-h-screen flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
     <div class="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
         <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5 text-[#14243B] font-extrabold text-xl brand" aria-label="Academics home">
             <span class="w-10 h-10 rounded-xl bg-[#14243B] text-white inline-flex items-center justify-center shadow-sm">

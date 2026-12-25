@@ -3,7 +3,7 @@
         @csrf
         <div>
             <h1 class="text-2xl font-extrabold text-[#14243B]">Welcome back</h1>
-            <p class="mt-1 text-sm text-[#667085]">Sign in to your school or platform workspace.</p>
+            <p class="mt-1 text-sm text-[#667085]">Students, staff and parents can sign in here. Your account opens the right dashboard.</p>
         </div>
 
         @if (session('success'))<div class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800" role="status">{{ session('success') }}</div>@endif

@@ -20,12 +20,12 @@
         <button class="bg-blue-900 text-white rounded-lg p-2">Create assignment</button>
     </form>
     @endif
-    <h2 class="font-bold">Assignments</h2>
+    <h2 id="assignments" class="font-bold">Assignments</h2>
     @foreach ($assignments as $item)
         <p>{{ $item->title }} · {{ $courses->find($item->course_id)?->course_name }} · {{ $item->due_date?->toDateString() }} · {{ $item->max_marks }} marks</p>
     @endforeach
     {{ $assignments->appends(request()->only('page'))->links() }}
-    <h2 class="font-bold mt-6">Daily attendance and marking</h2>
+    <h2 id="roster" class="font-bold mt-6">Daily attendance and marking</h2>
     @forelse ($roster as $row)
         <article class="my-3 rounded-xl bg-white p-4">
             <h3>{{ $row->student->full_name }} · {{ $row->course->course_name }}</h3>

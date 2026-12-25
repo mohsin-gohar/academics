@@ -224,4 +224,36 @@ class ReleaseSafetyTest extends TestCase
         $this->assertNotSame('old-version', $user->fresh()->session_version);
         $this->get('/teacher')->assertOk();
     }
+
+    public function test_student_portal_separates_personal_records_and_school_events(): void
+    {
+        $user = $this->user('student');
+        $other = $user->school->replicate();
+        $other->school_code = 'HIDDEN';
+        $other->school_email = 'hidden@example.test';
+        $other->save();
+        foreach ([$user->school, $other] as $school) {
+            \App\Models\SchoolEvent::create([
+                'school_id' => $school->id, 'created_by' => $user->id,
+                'title' => $school->school_code.' event', 'status' => 'Upcoming',
+                'event_type' => 'Exam', 'event_date' => today()->addDay(),
+            ]);
+        }
+        foreach ([1, 2] as $i) {
+            $student = \App\Models\Student::create([
+                'school_id' => $user->school_id, 'user_id' => $i === 1 ? $user->id : null,
+                'student_number' => "ID$i", 'full_name' => "Test $i", 'email' => "test$i@example.test",
+                'status' => 'Active',
+            ]);
+            \App\Models\Invoice::create([
+                'school_id' => $user->school_id, 'student_id' => $student->id,
+                'invoice_number' => "PRIVATE-$i", 'created_by' => $user->id,
+                'title' => 'Tuition', 'amount' => 100, 'status' => 'unpaid',
+                'issued_at' => now(), 'due_date' => today()->addWeek(),
+            ]);
+        }
+        $this->actingAs($user)->get('/student')->assertOk()
+            ->assertSee('RELEASE event')->assertDontSee('HIDDEN event')
+            ->assertSee('PRIVATE-1')->assertDontSee('PRIVATE-2')->assertSee('PKR 100.00');
+    }
 }
