@@ -47,11 +47,11 @@ class EmployeeController extends Controller
         $schoolId = $user->school_id;
 
         $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
+            'user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)],
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('departments', 'id')->where('school_id', $schoolId)],
+            'designation_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('designations', 'id')->where('school_id', $schoolId)],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],
@@ -108,8 +108,8 @@ class EmployeeController extends Controller
         $data = $request->validate([
             'employee_number' => ['nullable', 'string', 'max:50'],
             'employee_id' => ['nullable', 'string', 'max:50'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'designation_id' => ['nullable', 'exists:designations,id'],
+            'department_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('departments', 'id')->where('school_id', $schoolId)],
+            'designation_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('designations', 'id')->where('school_id', $schoolId)],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract,intern'],
             'date_joined' => ['nullable', 'date'],
             'date_of_joining' => ['nullable', 'date'],

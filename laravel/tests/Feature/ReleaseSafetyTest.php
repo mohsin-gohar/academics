@@ -129,4 +129,33 @@ class ReleaseSafetyTest extends TestCase
         $this->assertDatabaseCount('payments',2);
         $this->assertSame('paid',$invoice->fresh()->status);
     }
+
+    public function test_course_crud_rejects_foreign_instructors_and_duplicate_codes(): void
+    {
+        $user = $this->user();
+        $other = School::findOrFail($user->school_id)->replicate();
+        $other->school_code = 'OTHER';
+        $other->school_email = 'other@example.test';
+        $other->save();
+        $foreign = $user->replicate();
+        $foreign->email = 'foreign@example.test';
+        $foreign->school_id = $other->id;
+        $foreign->save();
+
+        $data = [
+            'course_code' => 'CS1', 'course_name' => 'Computing', 'credits' => 3,
+            'start_date' => '2026-01-01', 'end_date' => '2026-05-01',
+            'capacity' => 20, 'status' => 'Active',
+        ];
+        $url = route('teacher.courses.store');
+        $this->actingAs($user)->post($url, $data + ['instructor_id' => $foreign->id])
+            ->assertSessionHasErrors('instructor_id');
+        $this->post($url, $data)->assertSessionHasNoErrors();
+        $course = \App\Models\Course::where('school_id', $user->school_id)->firstOrFail();
+        $this->post($url, $data)->assertSessionHasErrors('course_code');
+        $this->put($url.'/'.$course->id, $data)->assertSessionHasNoErrors();
+        $this->actingAs($foreign)->delete($url.'/'.$course->id)->assertNotFound();
+        $this->actingAs($user)->delete($url.'/'.$course->id)->assertRedirect();
+        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+    }
 }

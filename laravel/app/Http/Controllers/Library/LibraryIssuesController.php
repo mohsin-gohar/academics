@@ -66,9 +66,8 @@ class LibraryIssuesController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            'copy_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('library_copies', 'id')->where('school_id', $schoolId)],
+            'member_user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)],
             'due_date' => ['required', 'date'],
         ]);
 
@@ -76,7 +75,7 @@ class LibraryIssuesController extends Controller
             'school_id' => $schoolId,
             'copy_id' => $request->copy_id,
             'member_user_id' => $request->member_user_id,
-            'issued_by' => $request->issued_by,
+            'issued_by' => $user->id,
             'due_date' => $request->due_date,
             'status' => 'active',
         ]);
@@ -148,16 +147,14 @@ class LibraryIssuesController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            'copy_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('library_copies', 'id')->where('school_id', $schoolId)],
+            'member_user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)],
             'due_date' => ['required', 'date'],
         ]);
 
         $issue->update([
             'copy_id' => $request->copy_id,
             'member_user_id' => $request->member_user_id,
-            'issued_by' => $request->issued_by,
             'due_date' => $request->due_date,
         ]);
 
