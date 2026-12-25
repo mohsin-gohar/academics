@@ -29,7 +29,7 @@
                         <tbody>
                             @foreach ($messages as $message)
                             <tr>
-                                <td>{{ $message->content }}</td>
+                                <td><strong>{{ $message->subject }}</strong><br>{{ $message->content }}</td>
                                 <td><span class="badge bg-secondary">{{ $message->type ?? 'General' }}</span></td>
                                 <td>{{ optional($message->created_at)->format('M d, Y') }}</td>
                                 <td>

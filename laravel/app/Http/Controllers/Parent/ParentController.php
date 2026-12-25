@@ -20,7 +20,7 @@ class ParentController extends Controller
         // Get linked children via parent_student relationship
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->with('user', 'attendances')
             ->orderBy('full_name')
@@ -28,7 +28,7 @@ class ParentController extends Controller
 
         // Get active announcements for the parent's school
         $announcements = \App\Models\Announcement::where('school_id', $schoolId)
-            ->where('is_active', true)
+            ->where('is_active', true)->whereIn('target_roles', ['all', 'parent'])
             ->orderBy('created_at', 'desc')
             ->take(5)
             ->get();
@@ -36,7 +36,7 @@ class ParentController extends Controller
         // Get unread message count for the parent
         $unreadMessageCount = \App\Models\Message::where('school_id', $schoolId)
             ->where('receiver_id', $user->id)
-            ->where('status', 'unread')
+            ->where('read_status', false)
             ->count();
 
         // Get total unpaid fees for linked children
@@ -71,19 +71,19 @@ class ParentController extends Controller
         $student = Student::where('school_id', $schoolId)
             ->where('id', $studentId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->with(['user', 'attendances', 'grades', 'invoices'])
             ->firstOrFail();
 
         // Get linked parent relationship
         $parentStudent = ParentStudent::where('student_id', $student->id)
-            ->where('parent_id', $user->id)
+            ->where('parent_id', $user->id)->where('school_id', $user->school_id)
             ->first();
 
         // Get announcements
         $announcements = \App\Models\Announcement::where('school_id', $schoolId)
-            ->where('is_active', true)
+            ->where('is_active', true)->whereIn('target_roles', ['all', 'parent'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -106,14 +106,14 @@ class ParentController extends Controller
 
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->where('id', $studentId)
             ->first();
@@ -123,8 +123,8 @@ class ParentController extends Controller
             $attendanceData = [
                 'studentId' => $student->id,
                 'studentName' => $student->full_name,
-                'present' => $student->attendances?->where('status', 'Present')->count() ?? 0,
-                'absent' => $student->attendances?->where('status', 'Absent')->count() ?? 0,
+                'present' => $student->attendances?->where('status', 'present')->count() ?? 0,
+                'absent' => $student->attendances?->where('status', 'absent')->count() ?? 0,
                 'total' => $student->attendances?->count() ?? 0,
                 'attendances' => $student->attendances->sortByDesc('attendance_date'),
             ];
@@ -140,14 +140,14 @@ class ParentController extends Controller
 
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->where('id', $studentId)
             ->first();
@@ -171,14 +171,14 @@ class ParentController extends Controller
 
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->where('id', $studentId)
             ->first();
@@ -211,14 +211,14 @@ class ParentController extends Controller
 
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->get();
 
         $studentId = $request->student ?? '';
         $student = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->where('id', $studentId)
             ->first();
@@ -241,19 +241,21 @@ class ParentController extends Controller
 
         $linkedStudents = Student::where('school_id', $schoolId)
             ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
+                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
             ->get();
 
-        $messageType = $request->type ?? 'all';
-
+        $messageType = $request->query('type', 'all');
+        abort_unless(in_array($messageType, ['all','sent','received'], true), 422);
         $messages = Message::where('school_id', $schoolId)
             ->where(function ($query) use ($user, $messageType) {
-                if ($messageType === 'all' || $messageType === 'sent') {
-                    $query->where('sender_id', $user->id);
-                }
-                if ($messageType === 'all' || $messageType === 'received') {
+                if ($messageType === 'received') {
                     $query->where('receiver_id', $user->id);
+                } else {
+                    $query->where('sender_id', $user->id);
+                    if ($messageType === 'all') {
+                        $query->orWhere('receiver_id', $user->id);
+                    }
                 }
             })
             ->orderBy('created_at', 'desc')
@@ -306,10 +308,10 @@ class ParentController extends Controller
             'school_id' => $schoolId,
             'sender_id' => $user->id,
             'receiver_id' => $receiver->id,
-            'receiver_type' => $request->receiver_type,
+            'type' => 'Parent',
             'content' => $request->message,
             'subject' => $request->subject,
-            'status' => 'unread',
+            'read_status' => false,
         ]);
 
         return back()->with('success', 'Message sent successfully.');

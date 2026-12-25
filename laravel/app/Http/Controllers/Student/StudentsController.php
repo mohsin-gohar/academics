@@ -140,7 +140,9 @@ class StudentsController extends Controller
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
             ->with('user')
-            ->firstOrFail();
+            ->first();
+        abort_unless($student, 403);
+        abort_if($student->user && ($student->user->school_id !== $schoolId || ! $student->user->isStudent()), 403);
 
         return view('student.students.edit', compact('user', 'student'));
     }
@@ -158,11 +160,13 @@ class StudentsController extends Controller
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
             ->with('user')
-            ->firstOrFail();
+            ->first();
+        abort_unless($student, 403);
+        abort_if($student->user && ($student->user->school_id !== $schoolId || ! $student->user->isStudent()), 403);
 
-        $request->validate([
+        $data = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:150', "unique:users,email,{$student->user_id}"],
+            'email' => ['required', 'string', 'email', 'max:150', \Illuminate\Validation\Rule::unique('users','email')->ignore($student->user_id), \Illuminate\Validation\Rule::unique('students','email')->ignore($student)],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'gender' => ['nullable', 'in:Male,Female,Other,Prefer not to say'],
@@ -171,25 +175,9 @@ class StudentsController extends Controller
             'status' => ['required', 'in:Active,Inactive,Graduated,Suspended'],
         ]);
 
-        DB::transaction(function () use ($request, $student) {
-            $studentUser = $student->user;
-            if ($studentUser) {
-                $studentUser->update([
-                    'full_name' => $request->validated('full_name'),
-                    'email' => $request->validated('email'),
-                ]);
-            }
-
-            $student->update([
-                'full_name' => $request->validated('full_name'),
-                'email' => $request->validated('email'),
-                'phone' => $request->validated('phone'),
-                'date_of_birth' => $request->validated('date_of_birth'),
-                'gender' => $request->validated('gender'),
-                'address' => $request->validated('address'),
-                'enrollment_date' => $request->validated('enrollment_date'),
-                'status' => $request->validated('status'),
-            ]);
+        DB::transaction(function () use ($data, $student) {
+            $student->user?->update(['full_name' => $data['full_name'], 'email' => $data['email']]);
+            $student->update($data);
         });
 
         return redirect()->route('student.students.index')->with('success', 'Student updated successfully.');
@@ -207,7 +195,9 @@ class StudentsController extends Controller
 
         $student = Student::where('school_id', $schoolId)
             ->where('id', $id)
-            ->firstOrFail();
+            ->first();
+        abort_unless($student, 403);
+        abort_if($student->user && ($student->user->school_id !== $schoolId || ! $student->user->isStudent()), 403);
 
         DB::transaction(function () use ($student) {
             // Delete associated user if one exists (avoid null dereference).

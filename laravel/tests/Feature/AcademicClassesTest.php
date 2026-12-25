@@ -98,7 +98,7 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('school_classes', [
+        $this->assertDatabaseHas('classes', [
             'class_code' => 'GRADE10',
             'class_name' => 'Grade 10',
             'school_id' => $school->id,
@@ -157,7 +157,7 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('school_classes', [
+        $this->assertDatabaseHas('classes', [
             'id' => $class->id,
             'class_name' => 'Grade 9 Updated',
         ]);
@@ -244,7 +244,7 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('school_classes', ['id' => $class->id]);
+        $this->assertDatabaseMissing('classes', ['id' => $class->id]);
     }
 
     /** @test */
