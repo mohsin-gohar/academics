@@ -1,0 +1,101 @@
+name: Laravel release validation (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'laravel/**'
+      - '.github/workflows/laravel-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  laravel-tests:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: laravel
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only
+          MYSQL_DATABASE: academics_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: ${{ matrix.database }}
+      DB_DATABASE: ${{ matrix.database == 'sqlite' && ':memory:' || 'academics_ci' }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: test-only
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, dom, curl, fileinfo, openssl
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction
+      - run: cp .env.example .env && php artisan key:generate
+      - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n 1 php -l
+      - run: composer check-platform-reqs
+      - run: php artisan route:list
+      - run: php artisan view:cache
+      - run: php artisan test
+      - if: always()
+        run: composer audit --locked
+
+      - name: Frontend build and responsive browser checks
+        if: matrix.database == 'mysql'
+        env:
+          SESSION_DRIVER: file
+          APP_URL: http://127.0.0.1:8099
+        run: |
+          npm install --no-fund --no-audit
+          npm run build
+          npm install --no-save --no-fund --no-audit playwright@1.56.1 smtp-server@3
+          npx playwright install chromium
+          php artisan migrate --no-interaction
+          export QA_PASSWORD="$(openssl rand -hex 20)"
+          php tests/browser-fixture.php
+          export MAIL_MAILER=smtp MAIL_HOST=127.0.0.1 MAIL_PORT=2525
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --no-reload --host=127.0.0.1 --port=8099 > /tmp/academics-browser.log 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8099/ -o /dev/null
+          node tests/responsive.mjs || {
+            grep -hE 'testing.ERROR:' storage/logs/*.log 2>/dev/null | grep -oE '([A-Za-z]+Exception|Error|[A-Za-z]+Error)|[A-Za-z]+\.php:[0-9]+' | sort -u | head -40 || true
+            exit 1
+          }
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^2^ HEAD^2 -- tests/volume.mjs; then
+            php tests/browser-fixture.php volume
+            node tests/volume.mjs
+          fi
+      - name: Restore isolated QA data and check workflow results
+        if: matrix.database == 'mysql'
+        run: |
+          test "$DB_DATABASE" = academics_ci
+          export MYSQL_PWD="$DB_PASSWORD"
+          client=(mysql --host=127.0.0.1 --user=root --batch --skip-column-names)
+          "${client[@]}" -e 'CREATE DATABASE academics_restore'
+          mysqldump --host=127.0.0.1 --user=root --single-transaction --no-tablespaces --set-gtid-purged=OFF --skip-add-drop-table academics_ci | "${client[@]}" academics_restore
+          query="SELECT (SELECT COUNT(*) FROM attendance WHERE status='present'), (SELECT SUM(amount) FROM payments), (SELECT COUNT(*) FROM student_marks WHERE marks_obtained=17.50), (SELECT COUNT(*) FROM notifications WHERE title='QA study session')"
+          original=$("${client[@]}" academics_ci -e "$query")
+          restored=$("${client[@]}" academics_restore -e "$query")
+          test "$original" = "$restored"
+          test "$restored" = $'1\t7.25\t1\t1'
+          echo "Restore verified with attendance, receipts, score and notification"

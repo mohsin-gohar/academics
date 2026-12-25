@@ -42,26 +42,20 @@ class AnnouncementsController extends Controller
             'priority' => ['required', 'in:Low,Normal,High,Urgent'],
         ]);
 
-        Announcement::create([
-            'school_id' => $schoolId,
-            'title' => $request->title,
-            'content' => $request->content,
-            'target_roles' => $request->target_roles,
-            'priority' => $request->priority,
-            'is_active' => true,
-            'created_by' => $user->id,
-        ]);
-
-        // Notify targeted roles
-        $rolesToNotify = $request->target_roles === 'all'
-            ? ['school_admin', 'admin', 'teacher', 'student', 'parent']
-            : ($request->target_roles === 'teacher' ? ['school_admin', 'admin', 'teacher'] : ($request->target_roles === 'student' ? ['student'] : ['parent']));
-
-        foreach ($rolesToNotify as $notifyRole) {
-            // Store notification for each targeted role
-            // This is a simplified notification - in full implementation
-            // would use the notifications table with user_id scoping
-        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $schoolId, $user) {
+            $announcement = Announcement::create([
+                'school_id'=>$schoolId, 'created_by'=>$user->id, 'is_active'=>true,
+                ...$request->only('title', 'content', 'target_roles', 'priority'),
+            ]);
+            User::where('school_id', $schoolId)->where('is_active', true)
+                ->when($announcement->target_roles !== 'all', fn ($q) => $q->where('role', $announcement->target_roles))
+                ->select('id')->chunkById(250, function ($users) use ($announcement, $schoolId) {
+                    \App\Models\Notification::insert($users->map(fn ($recipient) => [
+                        'school_id'=>$schoolId, 'user_id'=>$recipient->id, 'title'=>$announcement->title,
+                        'message'=>$announcement->content, 'created_at'=>now(), 'updated_at'=>now(),
+                    ])->all());
+                });
+        });
 
         return back()->with('success', 'Announcement posted successfully.');
     }

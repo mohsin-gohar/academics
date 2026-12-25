@@ -2,9 +2,10 @@
 
 @section('content')
 <div class="container-fluid">
+    @include('parent.student-picker')
     <h2 class="mt-4">Grades</h2>
 
-    @if (empty($gradesData->grades))
+    @if (! $gradesData || $gradesData->grades->isEmpty())
     <p>No grades recorded for this student.</p>
     @else
     <div class="table-responsive">
@@ -19,7 +20,7 @@
             <tbody>
                 @foreach ($gradesData->grades as $grade)
                 <tr>
-                    <td>{{ optional($grade->course)->course_name ?? 'N/A' }}</td>
+                    <td>{{ optional($grade->subject)->subject_name ?? 'N/A' }}</td>
                     <td>{{ $grade->grade_letter ?? $grade->grade ?? 'N/A' }}</td>
                     <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
                 </tr>

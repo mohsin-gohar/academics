@@ -36,12 +36,12 @@ class SchoolClass extends Model
 
     public function sections(): HasMany
     {
-        return $this->hasMany(Section::class);
+        return $this->hasMany(Section::class, 'class_id');
     }
 
     public function examinations(): HasMany
     {
-        return $this->hasMany(Examination::class);
+        return $this->hasMany(Examination::class, 'class_id');
     }
 
     public function scopeActive($query)

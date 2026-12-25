@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="container-fluid">
+    @include('parent.student-picker')
     <h2 class="mt-4">Fees</h2>
 
     <div class="row mb-3">
@@ -9,8 +10,8 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">Balance</h5>
-                    <p>Unpaid: ${{ number_format($invoiceData->totalUnpaid ?? 0, 2) }}</p>
-                    <p>Paid: ${{ number_format($invoiceData->totalPaid ?? 0, 2) }}</p>
+                    <p>Unpaid: PKR {{ number_format($invoiceData->totalUnpaid ?? 0, 2) }}</p>
+                    <p>Paid: PKR {{ number_format($invoiceData->totalPaid ?? 0, 2) }}</p>
                 </div>
             </div>
         </div>

@@ -31,10 +31,10 @@
                 <p class="hero-lead">Unify admissions, daily attendance, gradebooks, offline fee ledgers, HR payroll, library circulation, transport routes, and parent communication inside one structured platform.</p>
                 <div class="d-flex flex-wrap gap-2 mb-4">
                     <a href="{{ route('register') }}" class="ac-btn-primary ac-btn-lg">Start Your Free Month <i class="fas fa-arrow-right"></i></a>
-                    <a href="{{ route('schools.directory') }}" class="ac-btn-outline ac-btn-lg"><i class="fas fa-building-columns"></i> Browse Schools ({{ $schools->count() }})</a>
+                    <a href="{{ route('schools.directory') }}" class="ac-btn-outline ac-btn-lg"><i class="fas fa-building-columns"></i> Browse Schools ({{ $schoolCount }})</a>
                 </div>
                 <div class="hero-metrics">
-                    <span><strong>{{ number_format($schools->count()) }}</strong> Active Campuses</span>
+                    <span><strong>{{ number_format($schoolCount) }}</strong> Active Campuses</span>
                     <span><strong>{{ number_format($totalStudents) }}</strong> Enrolled Scholars</span>
                     <span><strong>{{ number_format($totalTeachers) }}</strong> Faculty Educators</span>
                 </div>
@@ -50,7 +50,7 @@
                         <span class="px-2 py-1 rounded-pill text-white fw-semibold" style="background:var(--accent-teal); font-size:.7rem;"><i class="fas fa-circle me-1" style="font-size:.45rem; vertical-align:middle;"></i>Live</span>
                     </div>
                     <div class="row g-2 g-sm-3 mb-3">
-                        <div class="col-4"><div class="kpi"><div class="kpi-label">Schools</div><div class="kpi-value" style="color:var(--primary);">{{ $schools->count() }}</div></div></div>
+                        <div class="col-4"><div class="kpi"><div class="kpi-label">Schools</div><div class="kpi-value" style="color:var(--primary);">{{ $schoolCount }}</div></div></div>
                         <div class="col-4"><div class="kpi"><div class="kpi-label">Students</div><div class="kpi-value" style="color:var(--primary-blue);">{{ $totalStudents }}</div></div></div>
                         <div class="col-4"><div class="kpi"><div class="kpi-label">Courses</div><div class="kpi-value" style="color:var(--accent-teal);">{{ $totalCourses }}</div></div></div>
                     </div>

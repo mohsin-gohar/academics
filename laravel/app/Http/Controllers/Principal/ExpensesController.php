@@ -7,6 +7,7 @@ use App\Models\Expense;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class ExpensesController extends Controller
 {
@@ -111,7 +112,7 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $this->authorize('expenses.approve', $user);
+        Gate::authorize('expenses.approve');
 
         $expense = Expense::where('school_id', $schoolId)
             ->where('id', $id)
@@ -121,7 +122,6 @@ class ExpensesController extends Controller
         $expense->update([
             'status' => 'approved',
             'approved_by' => $user->id,
-            'approved_at' => now(),
         ]);
 
         return back()->with('success', 'Expense approved successfully.');
@@ -132,7 +132,7 @@ class ExpensesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $this->authorize('expenses.approve', $user);
+        Gate::authorize('expenses.approve');
 
         $expense = Expense::where('school_id', $schoolId)
             ->where('id', $id)

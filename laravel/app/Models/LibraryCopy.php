@@ -25,12 +25,12 @@ class LibraryCopy extends Model
 
     public function book(): BelongsTo
     {
-        return $this->belongsTo(LibraryBook::class);
+        return $this->belongsTo(LibraryBook::class, 'book_id');
     }
 
     public function issues(): HasMany
     {
-        return $this->hasMany(LibraryIssue::class);
+        return $this->hasMany(LibraryIssue::class, 'copy_id');
     }
 
     public function activeIssue()

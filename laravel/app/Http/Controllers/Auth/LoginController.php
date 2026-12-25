@@ -58,6 +58,9 @@ class LoginController extends Controller
             ]);
         }
 
+        $request->session()->put('auth_version', (string) $user->session_version);
+        $request->session()->put('user_role', $user->role);
+
         return redirect()->intended(route('dashboard'))
             ->with('success', __('Welcome back, :name.', ['name' => $user->full_name]));
     }

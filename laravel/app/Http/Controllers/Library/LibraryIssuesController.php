@@ -7,6 +7,8 @@ use App\Models\LibraryIssue;
 use App\Models\LibraryCopy;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -28,7 +30,7 @@ class LibraryIssuesController extends Controller
         $schoolId = $user->school_id;
 
         $issues = LibraryIssue::where('school_id', $schoolId)
-            ->with(['copy', 'member', 'issuedBy'])
+            ->with(['copy.book', 'member', 'issuedBy'])
             ->orderBy('issued_at', 'desc')
             ->get();
 
@@ -41,6 +43,7 @@ class LibraryIssuesController extends Controller
         $schoolId = $user->school_id;
 
         $copies = LibraryCopy::where('school_id', $schoolId)
+            ->where('status', 'available')
             ->whereDoesntHave('issues', function ($query) {
                 $query->where('status', 'active');
             })
@@ -66,20 +69,22 @@ class LibraryIssuesController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            'copy_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('library_copies', 'id')->where('school_id', $schoolId)],
+            'member_user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)],
             'due_date' => ['required', 'date'],
         ]);
 
-        $issue = LibraryIssue::create([
-            'school_id' => $schoolId,
-            'copy_id' => $request->copy_id,
-            'member_user_id' => $request->member_user_id,
-            'issued_by' => $request->issued_by,
-            'due_date' => $request->due_date,
-            'status' => 'active',
-        ]);
+        DB::transaction(function () use ($request, $schoolId, $user) {
+            $this->reserveCopy($schoolId, $request->integer('copy_id'));
+            LibraryIssue::create([
+                'school_id' => $schoolId,
+                'copy_id' => $request->copy_id,
+                'member_user_id' => $request->member_user_id,
+                'issued_by' => $user->id,
+                'due_date' => $request->due_date,
+                'status' => 'active',
+            ]);
+        });
 
         return back()->with('success', 'Book issued successfully.');
     }
@@ -89,21 +94,12 @@ class LibraryIssuesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $issue = LibraryIssue::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->where('status', 'active')
-            ->firstOrFail();
-
-        $issue->update([
-            'status' => 'returned',
-            'returned_at' => now(),
-        ]);
-
-        // Optionally calculate fine
-        if ($issue->due_date && now()->gt($issue->due_date)) {
-            $daysOverdue = now()->diffInDays($issue->due_date, true);
-            // Fine calculation could be added here
-        }
+        DB::transaction(function () use ($schoolId, $id) {
+            $issue = LibraryIssue::where('school_id', $schoolId)->where('status', 'active')
+                ->lockForUpdate()->findOrFail($id);
+            $issue->update(['status' => 'returned', 'returned_at' => now()]);
+            $this->releaseCopy($schoolId, $issue->copy_id);
+        });
 
         return back()->with('success', 'Book returned successfully.');
     }
@@ -115,13 +111,13 @@ class LibraryIssuesController extends Controller
 
         $issue = LibraryIssue::where('school_id', $schoolId)
             ->where('id', $id)
-            ->with(['copy', 'member', 'issuedBy'])
+            ->with(['copy.book', 'member', 'issuedBy'])
             ->firstOrFail();
 
         $copies = LibraryCopy::where('school_id', $schoolId)
-            ->whereDoesntHave('issues', function ($query) {
-                $query->where('status', 'active');
-            })
+            ->where(fn ($q) => $q->whereKey($issue->copy_id)->orWhere(fn ($other) =>
+                $other->where('status', 'available')->whereDoesntHave('issues', fn ($i) => $i->where('status', 'active'))
+            ))
             ->with('book')
             ->get();
 
@@ -143,25 +139,42 @@ class LibraryIssuesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $issue = LibraryIssue::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->firstOrFail();
-
         $request->validate([
-            'copy_id' => ['required', 'exists:library_copies,id'],
-            'member_user_id' => ['required', 'exists:users,id'],
-            'issued_by' => ['required', 'exists:users,id'],
+            'copy_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('library_copies', 'id')->where('school_id', $schoolId)],
+            'member_user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)],
             'due_date' => ['required', 'date'],
         ]);
 
-        $issue->update([
-            'copy_id' => $request->copy_id,
-            'member_user_id' => $request->member_user_id,
-            'issued_by' => $request->issued_by,
-            'due_date' => $request->due_date,
-        ]);
+        DB::transaction(function () use ($schoolId, $id, $request) {
+            $issue = LibraryIssue::where('school_id', $schoolId)->where('status', 'active')
+                ->lockForUpdate()->findOrFail($id);
+            $previous = (int) $issue->copy_id;
+            if ($previous !== $request->integer('copy_id')) {
+                $this->reserveCopy($schoolId, $request->integer('copy_id'));
+            }
+            $issue->update($request->only('copy_id', 'member_user_id', 'due_date'));
+            if ($previous !== $request->integer('copy_id')) {
+                $this->releaseCopy($schoolId, $previous);
+            }
+        }, 3);
 
         return back()->with('success', 'Book issue updated successfully.');
+    }
+
+    private function reserveCopy(int $schoolId, int $id): void
+    {
+        $copy = LibraryCopy::where('school_id', $schoolId)->lockForUpdate()->findOrFail($id);
+        if ($copy->status !== 'available' || $copy->issues()->where('status', 'active')->exists()) {
+            throw ValidationException::withMessages(['copy_id' => 'This copy is unavailable.']);
+        }
+        $copy->update(['status' => 'issued']);
+    }
+
+    private function releaseCopy(int $schoolId, int $id): void
+    {
+        LibraryCopy::where('school_id', $schoolId)->whereKey($id)->where('status', 'issued')
+            ->whereDoesntHave('issues', fn ($query) => $query->where('status', 'active'))
+            ->update(['status' => 'available']);
     }
 
     public function destroy(string $id)
@@ -169,11 +182,13 @@ class LibraryIssuesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $issue = LibraryIssue::where('school_id', $schoolId)
-            ->where('id', $id)
-            ->firstOrFail();
-
-        $issue->delete();
+        DB::transaction(function () use ($schoolId, $id) {
+            $issue = LibraryIssue::where('school_id', $schoolId)->lockForUpdate()->findOrFail($id);
+            $issue->delete();
+            if ($issue->status === 'active') {
+                $this->releaseCopy($schoolId, $issue->copy_id);
+            }
+        });
 
         return back()->with('success', 'Book issue record deleted.');
     }

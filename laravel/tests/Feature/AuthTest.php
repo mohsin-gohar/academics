@@ -48,7 +48,8 @@ class AuthTest extends TestCase
 
         $response = $this->actingAs($user)->get('/dashboard');
 
-        $response->assertStatus(200);
+        $response->assertRedirect(route('teacher.dashboard'));
+        $this->get(route('teacher.dashboard'))->assertOk();
     }
 
     /** @test */

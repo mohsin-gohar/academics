@@ -2,9 +2,10 @@
 
 @section('content')
 <div class="container-fluid">
+    @include('parent.student-picker')
     <h2 class="mt-4">Leave Requests</h2>
 
-    @if (empty($leaveRequests))
+    @if ($leaveRequests->isEmpty())
     <p>No leave requests found.</p>
     @else
     <div class="table-responsive">

@@ -58,9 +58,9 @@ class TransportAllocationsController extends Controller
         $schoolId = $user->school_id;
 
         $request->validate([
-            'student_id' => ['required', 'exists:students,user_id'],
-            'route_id' => ['required', 'exists:transport_routes,id'],
-            'stop_id' => ['required', 'exists:transport_stops,id'],
+            'student_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('students', 'user_id')->where('school_id', $schoolId)],
+            'route_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('transport_routes', 'id')->where('school_id', $schoolId)],
+            'stop_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('transport_stops', 'id')->where('school_id', $schoolId)->where('route_id', $request->integer('route_id'))],
             'academic_session' => ['required', 'string', 'max:50'],
             'status' => ['required', 'in:active,inactive'],
         ]);
@@ -112,9 +112,9 @@ class TransportAllocationsController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'student_id' => ['required', 'exists:students,user_id'],
-            'route_id' => ['required', 'exists:transport_routes,id'],
-            'stop_id' => ['required', 'exists:transport_stops,id'],
+            'student_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('students', 'user_id')->where('school_id', $schoolId)],
+            'route_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('transport_routes', 'id')->where('school_id', $schoolId)],
+            'stop_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('transport_stops', 'id')->where('school_id', $schoolId)->where('route_id', $request->integer('route_id'))],
             'academic_session' => ['required', 'string', 'max:50'],
             'status' => ['required', 'in:active,inactive'],
         ]);

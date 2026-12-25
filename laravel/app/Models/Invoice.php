@@ -60,9 +60,22 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public static function outstanding(int $schoolId, ?array $students = null): float
+    {
+        $open = static::where('school_id', $schoolId)->whereIn('status', ['unpaid', 'overdue'])
+            ->when($students !== null, fn ($query) => $query->whereIn('student_id', $students));
+        $paid = Payment::where('school_id', $schoolId)->whereIn('invoice_id', (clone $open)->select('id'))
+            ->sum('amount');
+
+        return round((float) $open->sum('amount') - (float) $paid, 2);
+    }
+
     public function getBalanceAttribute(): float
     {
-        return max(0, (float) $this->amount - $this->payments->sum('amount'));
+        $paid = array_key_exists('payments_sum_amount', $this->attributes)
+            ? $this->payments_sum_amount : $this->payments->sum('amount');
+
+        return max(0, round((float) $this->amount - (float) $paid, 2));
     }
 
     public const STATUSES = ['unpaid', 'paid', 'overdue', 'cancelled'];

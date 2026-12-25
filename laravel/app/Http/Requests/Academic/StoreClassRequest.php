@@ -14,7 +14,7 @@ class StoreClassRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_code' => ['required', 'string', 'max:20', 'unique:classes,class_code'],
+            'class_code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('classes','class_code')->where('school_id', $this->user()->school_id)],
             'class_name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'capacity' => ['required', 'integer', 'min:0'],

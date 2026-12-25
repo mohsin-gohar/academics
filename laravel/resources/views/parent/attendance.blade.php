@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="container-fluid">
+    @include('parent.student-picker')
     <h2 class="mt-4">Attendance</h2>
 
     <div class="row mb-3">
@@ -28,7 +29,7 @@
                         @foreach ($attendanceData->attendances ?? collect() as $att)
                         <tr>
                             <td>{{ $att->attendance_date->format('M d, Y') }}</td>
-                            <td><span class="badge bg-{{ $att->status == 'Present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
+                            <td><span class="badge bg-{{ $att->status == 'present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
                         </tr>
                         @endforeach
                     </tbody>

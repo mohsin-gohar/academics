@@ -30,13 +30,13 @@ class NotificationsController extends Controller
     public function markAsRead(string $id): RedirectResponse
     {
         $user = Auth::user();
-        $notification = Notification::where('id', $id)
+        $notification = Notification::where('id', $id)->where('user_id', $user->id)
             ->where(function ($q) use ($user) {
                 $q->where('school_id', $user->school_id)->orWhereNull('school_id');
             })
             ->firstOrFail();
 
-        $notification->update(['is_read' => true]);
+        $notification->update(['is_read' => true, 'read_at' => now()]);
 
         return back()->with('success', 'Notification marked as read.');
     }
@@ -45,8 +45,9 @@ class NotificationsController extends Controller
     {
         $user = Auth::user();
         Notification::where('user_id', $user->id)
+            ->where(fn ($q) => $q->where('school_id', $user->school_id)->orWhereNull('school_id'))
             ->where('is_read', false)
-            ->update(['is_read' => true]);
+            ->update(['is_read' => true, 'read_at' => now()]);
 
         return back()->with('success', 'All notifications marked as read.');
     }

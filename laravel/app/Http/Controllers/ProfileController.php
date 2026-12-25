@@ -21,10 +21,13 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
 
+        $changing = $user->must_change_password || $request->filled('password') || $request->input('email') !== $user->email;
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email,' . $user->id],
-            'password' => ['nullable', 'confirmed', Password::min(10)],
+            'current_password' => [$changing ? 'required' : 'nullable', 'current_password'],
+            'password' => [$user->must_change_password ? 'required' : 'nullable', 'string', 'max:72',
+                'different:current_password', 'confirmed', Password::min(10)],
         ]);
 
         $payload = [
@@ -36,7 +39,18 @@ class ProfileController extends Controller
             $payload['password'] = Hash::make($data['password']);
         }
 
-        $user->update($payload);
+        if ($changing) {
+            $payload['session_version'] = \Illuminate\Support\Str::random(20);
+            $payload['remember_token'] = \Illuminate\Support\Str::random(60);
+        }
+        if (! empty($data['password'])) {
+            $payload['must_change_password'] = false;
+        }
+        $user->forceFill($payload)->save();
+        if ($changing) {
+            $request->session()->regenerate();
+            $request->session()->put('auth_version', $user->session_version);
+        }
 
         return back()->with('success', 'Profile updated successfully.');
     }

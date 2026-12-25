@@ -17,7 +17,7 @@
                             <select name="copy_id" id="copy_id" class="form-control" required>
                                 <option value="">Select Book Copy</option>
                                 @foreach ($copies as $copy)
-                                    <option value="{{ $copy->id }}">{{ $copy->book->title }} ({{ $copy->copy_number }}) - {{ $copy->status }}</option>
+                                    <option value="{{ $copy->id }}">{{ $copy->book->title }} ({{ $copy->copy_code }}) - {{ $copy->status }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -41,13 +41,7 @@
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label for="issued_by">Issued By <span class="text-danger">*</span></label>
-                            <select name="issued_by" id="issued_by" class="form-control" required>
-                                <option value="">Select User</option>
-                                @foreach (App\Models\User::where('school_id', Auth::user()->school_id)->whereNotIn('role', ['student', 'parent'])->get() as $u)
-                                    <option value="{{ $u->id }}">{{ $u->full_name }}</option>
-                                @endforeach
-                            </select>
+                            <p>Issued by {{ $user->full_name }}</p>
                         </div>
                     </div>
                     <div class="col-md-6">

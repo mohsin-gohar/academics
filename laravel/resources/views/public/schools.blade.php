@@ -20,7 +20,7 @@
         </form>
         @if($q !== '')
             <p class="small mt-3 mb-0" style="color:var(--text-secondary);">
-                Showing <strong style="color:var(--primary);">{{ $schools->count() }}</strong> {{ \Illuminate\Support\Str::plural('result', $schools->count()) }} for “<strong style="color:var(--primary);">{{ $q }}</strong>”
+                Showing <strong style="color:var(--primary);">{{ $schools->total() }}</strong> {{ \Illuminate\Support\Str::plural('result', $schools->total()) }} for “<strong style="color:var(--primary);">{{ $q }}</strong>”
             </p>
         @endif
     </div>
@@ -72,6 +72,7 @@
                 </div>
             @endforelse
         </div>
+        {{ $schools->links("pagination::simple-bootstrap-5") }}
     </div>
 </section>
 @endsection
