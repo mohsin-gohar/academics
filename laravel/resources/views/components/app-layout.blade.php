@@ -27,7 +27,7 @@
         h1, h2, h3, h4, .brand-heading { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
         a { text-decoration: none; }
     </style>
-    <link rel="stylesheet" href="{{ asset('portal.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('portal.css') }}?v=2">
 </head>
 <body class="bg-[#F6F7F9] text-[#182230]">
 @php
@@ -63,6 +63,13 @@
                 @foreach(['attendance'=>'Attendance','results'=>'Results','tasks'=>'Assignments','fees'=>'Fees','events'=>'Events'] as $id => $label)
                     <a class="ac-nav" href="{{ route('student.dashboard') }}#{{ $id }}"><i class="fas fa-angle-right"></i>{{ $label }}</a>
                 @endforeach
+            @endif
+            @if(in_array($role, ['student', ...\App\Http\Controllers\Campus\CampusController::ACADEMIC], true))
+                <a class="ac-nav" href="{{ route('campus.league') }}"><i class="fas fa-trophy"></i>Badge league</a>
+                <a class="ac-nav" href="{{ route('campus.labs') }}"><i class="fas fa-desktop"></i>Lab booking</a>
+            @endif
+            @if(in_array($role, ['student', ...\App\Http\Controllers\Campus\CampusController::CAREERS], true))
+                <a class="ac-nav" href="{{ route('campus.careers') }}"><i class="fas fa-briefcase"></i>{{ $role === 'student' ? 'Jobs & CV' : 'Job board' }}</a>
             @endif
             @if($role === 'super_admin')
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Platform</div>

@@ -11,6 +11,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
 
+    Route::prefix('campus')->name('campus.')->group(function () {
+        $league = \App\Http\Controllers\Campus\LeagueController::class;
+        $labs = \App\Http\Controllers\Campus\LabController::class;
+        $jobs = \App\Http\Controllers\Campus\CareerController::class;
+        Route::get('league', $league)->name('league');
+        Route::get('labs', [$labs, 'index'])->name('labs');
+        Route::post('labs', [$labs, 'store'])->name('slots.store');
+        Route::post('labs/{slot}/book', [$labs, 'book'])->whereNumber('slot')->name('book');
+        Route::delete('labs/{slot}', [$labs, 'cancel'])->whereNumber('slot')->name('cancel');
+        Route::get('careers', [$jobs, 'index'])->name('careers');
+        Route::put('cv', [$jobs, 'save'])->name('cv');
+        Route::post('careers', [$jobs, 'store'])->name('post');
+        Route::post('careers/{post}/apply', [$jobs, 'apply'])->whereNumber('post')->name('apply');
+        Route::post('careers/{post}/close', [$jobs, 'close'])->whereNumber('post')->name('close');
+        Route::get('careers/{post}/applications', [$jobs, 'applications'])->whereNumber('post')->name('applications');
+        Route::patch('applications/{application}', [$jobs, 'review'])->whereNumber('application')->name('review');
+    });
+
     // ----- Role workspaces -----
     Route::prefix('principal')->name('principal.')->group(function () {
         Route::get('/', \App\Http\Controllers\Principal\DashboardController::class)->name('dashboard');

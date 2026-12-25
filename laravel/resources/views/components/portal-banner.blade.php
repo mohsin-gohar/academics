@@ -1,9 +1,9 @@
 @php
     $links = match ($role) {
-        'student' => ['#attendance'=>'Attendance','#results'=>'Results','#tasks'=>'Assignments','#fees'=>'Fees','#events'=>'Events'],
-        'school_admin', 'admin' => ['student.students.create'=>'Admit student','academic.classes.index'=>'Classes','academic.sections.index'=>'Sections','school-admin.announcements.create'=>'Post notice'],
+        'student' => ['#attendance'=>'Attendance','#results'=>'Results','#tasks'=>'Assignments','#fees'=>'Fees','#events'=>'Events','campus.league'=>'Badge league','campus.labs'=>'Book a lab','campus.careers'=>'Jobs & CV'],
+        'school_admin', 'admin' => ['student.students.create'=>'Admit student','academic.classes.index'=>'Classes','academic.sections.index'=>'Sections','school-admin.announcements.create'=>'Post notice','campus.labs'=>'Lab sessions','campus.careers'=>'Jobs'],
         'principal' => ['principal.workspace'=>'Approvals','academic.classes.index'=>'Classes','school-admin.announcements'=>'Notices'],
-        'teacher' => ['#roster'=>'Take attendance','#assignments'=>'Assignments','teacher.courses.index'=>'Courses'],
+        'teacher' => ['#roster'=>'Take attendance','#assignments'=>'Assignments','teacher.courses.index'=>'Courses','campus.labs'=>'Lab sessions','campus.league'=>'League'],
         'accountant' => ['accountant.finance-desk'=>'Record payment','accountant.fees.create'=>'New invoice'],
         'librarian' => ['library.issues.create'=>'Issue a book','library.issues.index'=>'Manage loans'],
         'hr_manager' => ['hr.employees'=>'Employees','hr.leave'=>'Leave','hr.payroll'=>'Payroll'],

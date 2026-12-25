@@ -5,7 +5,7 @@ import { SMTPServer } from 'smtp-server';
 const base = 'http://127.0.0.1:8099';
 const roles = {
     super_admin: ['/super-admin'],
-    school_admin: ['/school-admin', '/school-admin/announcements', '/school-admin/announcements/create',
+    school_admin: ['/school-admin', '/campus/labs', '/campus/league', '/campus/careers', '/school-admin/announcements', '/school-admin/announcements/create',
         '/academic/classes', '/academic/classes/create', '/academic/sections', '/academic/sections/create',
         '/student/students', '/student/students/create'],
     admin: ['/school-admin'],
@@ -15,7 +15,7 @@ const roles = {
     librarian: ['/library', '/library/issues', '/library/issues/create'],
     transport_manager: ['/transport', '/transport/allocations', '/transport/allocations/create'],
     teacher: ['/teacher', '/teacher/courses', '/teacher/courses/create'],
-    student: ['/student', '/profile', '/notifications'],
+    student: ['/student', '/campus/league', '/campus/labs', '/campus/careers', '/profile', '/notifications'],
     parent: ['/parent', '/parent/children', '/parent/attendance', '/parent/grades',
         '/parent/fees', '/parent/leave-requests', '/parent/messages'],
 };
@@ -88,6 +88,18 @@ try {
                 await page.fill('[name=content]', 'Practice exercises');
                 await page.selectOption('[name=target_roles]', 'student');
                 await submit('announcements');
+                await page.goto(base + '/campus/labs');
+                await page.fill('[name=room]', 'QA Media Lab');
+                await page.fill('[name=capacity]', '2');
+                await page.fill('[name=starts_at]', '2030-03-04T10:00');
+                await page.fill('[name=ends_at]', '2030-03-04T11:00');
+                await submit('labs');
+                await page.goto(base + '/campus/careers');
+                await page.fill('[name=title]', 'Assistant designer');
+                await page.fill('[name=company]', 'QA studio');
+                await page.fill('[name=description]', 'On campus');
+                await page.fill('[name=deadline]', '2030-04-01');
+                await submit('careers');
             }
             await page.goto(base + paths[0]);
             await page.locator('.ac-hero').waitFor();
@@ -105,6 +117,19 @@ try {
                 await page.locator('#results').getByText('Practice assignment').waitFor();
                 await page.getByText('87.5%', {exact:true}).waitFor();
                 await page.setViewportSize({width:1366, height:850});
+                await page.goto(base + '/campus/labs');
+                await submit('book');
+                await page.getByText('Reserved', {exact:true}).waitFor();
+                await page.goto(base + '/campus/careers');
+                await page.fill('[name=summary]', 'Student designer');
+                await page.fill('[name=education]', 'Art school');
+                await page.fill('[name=skills]', 'Sketching');
+                await submit('cv');
+                await page.check('[name=share]');
+                await submit('apply');
+                await page.getByText('Application · Submitted').waitFor();
+                await page.goto(base + '/campus/league');
+                await page.getByText('Earned', {exact:true}).first().waitFor();
                 await page.goto(base + '/notifications');
                 await page.getByText('QA study session', {exact:true}).first().waitFor();
             }
