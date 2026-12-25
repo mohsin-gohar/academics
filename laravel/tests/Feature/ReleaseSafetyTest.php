@@ -83,4 +83,50 @@ class ReleaseSafetyTest extends TestCase
             $this->get($path)->assertForbidden();
         }
     }
+
+    public function test_expired_reset_and_stale_session_are_rejected(): void
+    {
+        $user = $this->user();
+        $token = Password::broker()->createToken($user);
+        $this->travel(61)->minutes();
+        $this->get(route('password.reset', ['token'=>$token,'email'=>$user->email]))
+            ->assertRedirect(route('password.request'));
+        $this->actingAs($user)->withSession(['auth_version'=>'expired'])->get('/dashboard')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_only_recipient_can_change_notification(): void
+    {
+        $admin = $this->user('school_admin');
+        $teacher = User::create(['school_id'=>$admin->school_id,'role'=>'teacher','full_name'=>'Teacher',
+            'email'=>'recipient@example.test','password'=>Hash::make('test-password'),'is_active'=>true]);
+        $this->actingAs($admin)->post('/school-admin/announcements', [
+            'title'=>'Test','content'=>'School message','target_roles'=>'teacher','priority'=>'Normal',
+        ])->assertSessionHas('success');
+        $notice = \App\Models\Notification::sole();
+        $this->assertEquals($teacher->id, $notice->user_id);
+        $this->post('/notifications/mark-read/'.$notice->id)->assertNotFound();
+        $this->assertFalse($notice->fresh()->is_read);
+    }
+
+    public function test_partial_payment_replay_and_overpayment_are_rejected(): void
+    {
+        $user = $this->user('accountant');
+        $student = \App\Models\Student::create(['school_id'=>$user->school_id,'student_number'=>'ABC',
+            'full_name'=>'Student','email'=>'student@example.test','status'=>'Active']);
+        $this->actingAs($user)->post('/accountant/fees', ['student_id'=>$student->id,'title'=>'Fee',
+            'amount'=>'10.00','due_date'=>today()->toDateString()])->assertSessionHas('success');
+        $invoice = \App\Models\Invoice::sole();
+        $data = ['invoice_id'=>$invoice->id,'request_id'=>(string) \Illuminate\Support\Str::uuid(),
+            'amount'=>'3.33','method'=>'cash','payment_date'=>today()->toDateString()];
+        $this->post('/accountant/payment',$data)->assertSessionHas('success');
+        $this->post('/accountant/payment',$data)->assertSessionHasErrors('invoice_id');
+        $data['request_id'] = (string) \Illuminate\Support\Str::uuid();
+        $data['amount'] = '6.68';
+        $this->post('/accountant/payment',$data)->assertSessionHasErrors('amount');
+        $data['amount'] = '6.67';
+        $this->post('/accountant/payment',$data)->assertSessionHas('success');
+        $this->assertDatabaseCount('payments',2);
+        $this->assertSame('paid',$invoice->fresh()->status);
+    }
 }

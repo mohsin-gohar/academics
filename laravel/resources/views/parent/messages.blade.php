@@ -4,6 +4,19 @@
 <div class="container-fluid">
     <h2 class="mt-2 mb-3">Messages</h2>
 
+    @if ($recipients->isNotEmpty())
+    <form method="post" action="{{ route('parent.messages.send') }}" class="card p-3 mb-3 gap-2">
+        @csrf
+        <label>Recipient <select class="form-select" name="receiver_id" required>
+            @foreach ($recipients as $person)
+                <option value="{{ $person->id }}">{{ $person->full_name }} ({{ $person->role }})</option>
+            @endforeach
+        </select></label>
+        <label>Subject <input class="form-control" name="subject" required maxlength="200"></label>
+        <label>Message <textarea class="form-control" name="message" required></textarea></label>
+        <button class="btn btn-primary">Send message</button>
+    </form>
+    @endif
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <h6 class="text-muted mb-1">Total Messages</h6>

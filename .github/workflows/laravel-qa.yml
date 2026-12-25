@@ -52,8 +52,23 @@ jobs:
       - run: composer install --prefer-dist --no-interaction
       - run: cp .env.example .env && php artisan key:generate
       - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n 1 php -l
+      - run: composer check-platform-reqs
       - run: php artisan route:list
       - run: php artisan view:cache
       - run: php artisan test
       - if: always()
         run: composer audit --locked
+
+      - name: Frontend build and responsive browser checks
+        if: matrix.database == 'mysql'
+        env:
+          SESSION_DRIVER: file
+          APP_URL: http://127.0.0.1:8099
+        run: |
+          npm install --no-fund --no-audit
+          npm run build
+          npm install --no-save --no-fund --no-audit playwright@1.56.1
+          npx playwright install chromium
+          php artisan migrate --no-interaction
+          php -S 127.0.0.1:8099 -t public public/index.php > /tmp/academics-browser.log 2>&1 &
+          node tests/responsive.mjs

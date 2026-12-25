@@ -1,10 +1,10 @@
 @php
     $u = Auth::user();
-    $st = \App\Models\Student::where('user_id', $u->id)->first();
-    $attTotal = $st ? \App\Models\Attendance::where('student_id', $st->id)->count() : 0;
-    $attPres = $st ? \App\Models\Attendance::where('student_id', $st->id)->whereIn('status', ['present', 'late'])->count() : 0;
+    $st = \App\Models\Student::where('school_id', $u->school_id)->where('user_id', $u->id)->first();
+    $attTotal = $st ? \App\Models\Attendance::where('school_id', $u->school_id)->where('student_id', $st->id)->count() : 0;
+    $attPres = $st ? \App\Models\Attendance::where('school_id', $u->school_id)->where('student_id', $st->id)->whereIn('status', ['present', 'late'])->count() : 0;
     $attPct = $attTotal > 0 ? round(($attPres / $attTotal) * 100) . '%' : '—';
-    $avgMark = $st ? \App\Models\StudentMark::where('student_id', $st->id)->avg('marks_obtained') : null;
+    $avgMark = $st ? \App\Models\StudentMark::where('school_id', $u->school_id)->where('student_id', $st->id)->avg('marks_obtained') : null;
     $pendingTasks = \App\Models\Task::where('school_id', $u->school_id)
         ->where(function($q) use ($u, $st) {
             $q->where('user_id', $u->id);

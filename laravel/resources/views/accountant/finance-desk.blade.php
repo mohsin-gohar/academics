@@ -24,6 +24,9 @@
             <h3 class="text-lg font-bold text-gray-900 mb-4">Record Payment</h3>
             <form method="POST" action="{{ route('accountant.payment.store') }}" class="space-y-4">
                 @csrf
+                <input type="hidden" name="request_id" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+                <label>Payment date <input name="payment_date" type="date" required max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}"></label>
+                <label>Reference <input name="reference" maxlength="100"></label>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Invoice</label>
@@ -35,7 +38,7 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Amount</label>
-                        <input type="number" name="amount" step="0.01" min="0" class="mt-1 block w-full rounded-md border-gray-300" required>
+                        <input type="number" name="amount" step="0.01" min="0.01" class="mt-1 block w-full rounded-md border-gray-300" required>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Method</label>

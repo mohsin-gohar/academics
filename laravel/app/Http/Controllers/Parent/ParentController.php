@@ -224,8 +224,8 @@ class ParentController extends Controller
             ->first();
 
         $leaveRequests = [];
-        if ($student) {
-            $leaveRequests = $student->leaveRequests()
+        if ($student && $student->user_id) {
+            $leaveRequests = \App\Models\LeaveRequest::where('user_id', $student->user_id)
                 ->where('school_id', $schoolId)
                 ->orderBy('created_at', 'desc')
                 ->get();
@@ -239,12 +239,9 @@ class ParentController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->get();
-
+        $recipients = \App\Models\User::where('school_id', $schoolId)->where('is_active', true)
+            ->whereIn('role', ['teacher','principal','school_admin','admin'])
+            ->orderBy('full_name')->get(['id','full_name','role']);
         $messageType = $request->query('type', 'all');
         abort_unless(in_array($messageType, ['all','sent','received'], true), 422);
         $messages = Message::where('school_id', $schoolId)
@@ -262,7 +259,7 @@ class ParentController extends Controller
             ->take(20)
             ->get();
 
-        return view('parent.messages', compact('user', 'messageType', 'messages'));
+        return view('parent.messages', compact('user', 'messageType', 'messages', 'recipients'));
     }
 
     public function sendMessage(Request $request): \Illuminate\Http\RedirectResponse
@@ -270,6 +267,10 @@ class ParentController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        if (! $request->has('receiver_type') && is_numeric($request->receiver_id)) {
+            $role = \App\Models\User::where('school_id', $schoolId)->whereKey($request->receiver_id)->value('role');
+            $request->merge(['receiver_type' => $role === 'teacher' ? 'teacher' : 'staff']);
+        }
         $request->validate([
             'receiver_type' => ['required', 'in:student,parent,teacher,staff'],
             'receiver_id' => ['required', 'integer', 'exists:users,id'],

@@ -100,6 +100,7 @@ class FinanceDeskController extends Controller
 
         $request->validate([
             'invoice_id' => ['required', 'integer'],
+            'request_id' => ['required', 'uuid'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', 'in:cash,bank,cheque'],
@@ -113,6 +114,9 @@ class FinanceDeskController extends Controller
                 ->lockForUpdate()
                 ->first();
 
+            if (Payment::where('school_id', $schoolId)->where('request_id', $request->request_id)->exists()) {
+                throw ValidationException::withMessages(['invoice_id' => 'This payment was already recorded.']);
+            }
             if (! $invoice) {
                 throw ValidationException::withMessages(['invoice_id' => 'Invoice not found or already settled.']);
             }
@@ -126,6 +130,7 @@ class FinanceDeskController extends Controller
             }
 
             Payment::create([
+                'request_id' => $request->request_id,
                 'school_id' => $invoice->school_id,
                 'invoice_id' => $invoice->id,
                 'amount' => $request->amount,

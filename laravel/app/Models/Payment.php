@@ -13,6 +13,7 @@ class Payment extends Model
     protected $fillable = [
         'school_id',
         'invoice_id',
+        'request_id',
         'amount',
         'payment_date',
         'method',
