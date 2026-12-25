@@ -63,3 +63,21 @@ jobs:
       - run: php artisan test
       - if: always()
         run: composer audit --locked
+
+  resolve-patches:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: laravel
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - run: composer update guzzlehttp/guzzle laravel/framework laravel/pint symfony/error-handler symfony/http-foundation symfony/http-kernel symfony/mailer symfony/mime symfony/routing -W --minimal-changes --no-install --no-scripts --no-plugins --no-interaction
+      - run: |
+          composer audit --locked
+          git diff --no-color --unified=0 -- composer.lock | sed 's/^/LOCKPATCH /'
