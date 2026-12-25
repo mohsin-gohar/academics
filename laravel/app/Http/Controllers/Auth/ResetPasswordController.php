@@ -41,6 +41,7 @@ class ResetPasswordController extends Controller
                 DB::transaction(function () use ($user, $password) {
                     $user->forceFill([
                         'password' => Hash::make($password),
+                        'must_change_password' => false,
                         'remember_token' => Str::random(60),
                         'session_version' => Str::random(20),
                     ])->save();

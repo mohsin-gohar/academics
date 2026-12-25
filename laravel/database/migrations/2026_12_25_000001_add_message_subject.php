@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        if (Schema::hasColumn('messages', 'subject')) {
+            return;
+        }
+
         Schema::table('messages', function (Blueprint $table) {
             $table->string('subject', 200)->nullable();
         });
@@ -14,6 +18,6 @@ return new class extends Migration {
 
     public function down(): void
     {
-        Schema::table('messages', fn (Blueprint $table) => $table->dropColumn('subject'));
+        throw new RuntimeException('Forward-only migration. The schema may predate this release.');
     }
 };

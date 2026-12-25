@@ -63,6 +63,14 @@ class EnforceSession
             }
         }
 
+        if ($fresh->must_change_password && ! $request->routeIs(
+            'profile.edit', 'profile.update', 'logout', 'password.request', 'password.email', 'password.reset', 'password.update'
+        )) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Change your password before continuing.'], 403)
+                : redirect()->route('profile.edit');
+        }
+
         return $next($request);
     }
 }

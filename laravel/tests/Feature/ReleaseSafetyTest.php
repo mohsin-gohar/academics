@@ -199,4 +199,29 @@ class ReleaseSafetyTest extends TestCase
         $this->post($url.'/'.$issue->id.'/return')->assertSessionHas('success');
         $this->assertSame('available', $copy->fresh()->status);
     }
+
+    public function test_existing_schema_can_be_adopted_without_replacing_account_flags(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['must_change_password' => true])->save();
+        foreach ([
+            '2026_12_20_000001_create_password_reset_tokens_table',
+            '2026_12_25_000001_add_message_subject',
+            '2026_12_25_000002_add_payment_request_id',
+            '2026_12_25_000003_preserve_password_change_flag',
+        ] as $name) {
+            (require database_path("migrations/$name.php"))->up();
+        }
+        $this->assertTrue((bool) $user->fresh()->must_change_password);
+        $this->actingAs($user)->get('/teacher')->assertRedirect(route('profile.edit'));
+        $this->getJson('/teacher')->assertForbidden();
+        $fields = ['email' => $user->email, 'full_name' => $user->full_name];
+        $this->put('/profile', $fields)->assertSessionHasErrors(['current_password', 'password']);
+        $fields += ['password' => 'new-password-12345', 'password_confirmation' => 'new-password-12345'];
+        $this->put('/profile', $fields + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $this->put('/profile', $fields + ['current_password' => 'old-password-123'])->assertSessionHas('success');
+        $this->assertFalse((bool) $user->fresh()->must_change_password);
+        $this->assertNotSame('old-version', $user->fresh()->session_version);
+        $this->get('/teacher')->assertOk();
+    }
 }

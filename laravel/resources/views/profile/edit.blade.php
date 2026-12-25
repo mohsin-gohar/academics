@@ -3,6 +3,9 @@
         <h2 class="text-lg font-bold text-[#14243B] mb-1">Account Profile & Security</h2>
         <p class="text-sm text-[#667085] mb-5">Update your display name, email address, or rotate your password.</p>
 
+        @if ($user->must_change_password)
+            <p role="alert">Change your temporary password before continuing.</p>
+        @endif
         <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
             @csrf
             @method('PUT')
@@ -19,9 +22,12 @@
                     class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
             </div>
 
+            <label class="block">Current password (required to change email or password)
+                <input type="password" name="current_password" autocomplete="current-password" class="w-full rounded-lg border p-2">
+            </label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-gray-100">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">New Password (optional)</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">New Password {{ $user->must_change_password ? '(required)' : '(optional)' }}</label>
                     <input type="password" name="password" minlength="10" placeholder="Leave blank to keep current"
                         class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
                 </div>
