@@ -106,3 +106,20 @@ if ($results !== ['accepted', 'rejected'] || (float) Payment::sole()->amount !==
     throw new RuntimeException('Concurrent payments exceeded expected result');
 }
 echo "Concurrent payments passed\n";
+
+foreach (['super_admin', 'school_admin', 'admin', 'principal', 'hr_manager', 'librarian',
+          'transport_manager', 'teacher', 'student', 'parent'] as $role) {
+    $account = $user->replicate();
+    $account->role = $role;
+    $account->email = $role.'@example.test';
+    $account->save();
+    if ($role === 'student') {
+        $student->update(['user_id' => $account->id]);
+    }
+    if ($role === 'parent') {
+        App\Models\ParentStudent::create([
+            'school_id' => $school->id, 'parent_id' => $account->id,
+            'student_id' => $student->id, 'relationship' => 'Parent',
+        ]);
+    }
+}

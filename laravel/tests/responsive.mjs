@@ -1,35 +1,106 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { SMTPServer } from 'smtp-server';
 
+const base = 'http://127.0.0.1:8099';
+const roles = {
+    super_admin: ['/super-admin'],
+    school_admin: ['/school-admin', '/school-admin/announcements', '/school-admin/announcements/create',
+        '/academic/classes', '/academic/classes/create', '/academic/sections', '/academic/sections/create',
+        '/student/students', '/student/students/create'],
+    admin: ['/school-admin'],
+    principal: ['/principal', '/principal/workspace', '/principal/expenses', '/principal/expenses/create'],
+    accountant: ['/accountant', '/accountant/finance-desk', '/accountant/fees/create'],
+    hr_manager: ['/hr', '/hr/employees', '/hr/employees/create', '/hr/leave', '/hr/payroll'],
+    librarian: ['/library', '/library/issues', '/library/issues/create'],
+    transport_manager: ['/transport', '/transport/allocations', '/transport/allocations/create'],
+    teacher: ['/teacher', '/teacher/courses', '/teacher/courses/create'],
+    student: ['/student', '/profile', '/notifications'],
+    parent: ['/parent', '/parent/children', '/parent/attendance', '/parent/grades',
+        '/parent/fees', '/parent/leave-requests', '/parent/messages'],
+};
+const failures = [];
+let checks = 0;
+let delivered = false;
+const smtp = new SMTPServer({
+    disabledCommands: ['AUTH', 'STARTTLS'],
+    onData(stream, session, done) {
+        let body = '';
+        stream.on('data', chunk => { body += chunk; });
+        stream.on('end', () => {
+            delivered = session.envelope.rcptTo[0].address === 'person@example.test'
+                && body.replace(/=\r?\n/g, '').includes('/reset-password/');
+            done();
+        });
+    },
+});
 const browser = await chromium.launch();
-try {
-    const page = await browser.newPage();
-    const failures = [];
-    for (const path of ['/', '/login', '/schools', '/events', '/register', '/forgot-password', '/contact', '/accountant/finance-desk']) {
-        if (path.startsWith('/accountant/')) {
-            await page.goto('http://127.0.0.1:8099/login');
-            await page.fill('#email', 'person@example.test');
-            await page.fill('#password', process.env.QA_PASSWORD);
-            await Promise.all([
-                page.waitForURL(url => url.pathname !== '/login'),
-                page.locator('#password').press('Enter'),
-            ]);
-        }
-        const response = await page.goto('http://127.0.0.1:8099' + path, { waitUntil: 'load' });
-        assert.equal(new URL(page.url()).pathname, path);
-        if (path.startsWith('/accountant/')) {
-            await page.locator('input[name="payment_date"]').waitFor();
-        }
-        assert.equal(response.status(), 200, path);
-        for (const width of [360, 390, 768, 1366, 1920]) {
-            await page.setViewportSize({ width, height: 850 });
-            await page.evaluate(() => document.fonts.ready);
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-            if (overflow > 1) failures.push({path,width,overflow});
-        }
-        console.log('Checked five widths', path);
+await new Promise(resolve => smtp.listen(2525, '127.0.0.1', resolve));
+async function inspect(page, path) {
+    const response = await page.goto(base + path);
+    if (new URL(page.url()).pathname !== path || response.status() !== 200) {
+        failures.push([path, response.status(), 'unexpected response']);
+        return;
     }
-    assert.deepEqual(failures, []);
+    if (path === '/accountant/finance-desk') assert.equal(await page.locator('[name=payment_date]').count(), 1);
+    for (const width of [360, 390, 768, 1366, 1920]) {
+        await page.setViewportSize({width, height: 850});
+        await page.evaluate(async () => { await document.fonts.ready; await new Promise(requestAnimationFrame); });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (overflow > 1) failures.push([path, width, overflow]);
+        checks++;
+    }
+}
+try {
+    const guest = await browser.newPage();
+    for (const path of ['/', '/login', '/schools', '/events', '/register', '/contact', '/forgot-password']) {
+        await inspect(guest, path);
+    }
+    await guest.fill('[name=email]', 'person@example.test');
+    await Promise.all([guest.waitForNavigation(), guest.locator('[name=email]').press('Enter')]);
+    if (!delivered) failures.push(['SMTP reset']);
+    else console.log('Local SMTP received reset link');
+    await guest.close();
+
+    for (const [role, paths] of Object.entries(roles)) {
+        const page = await browser.newPage();
+        page.on('pageerror', err => failures.push([role, 'browser exception', err.name]));
+        try {
+            await page.goto(base + '/login');
+            await page.fill('#email', (role === 'accountant' ? 'person' : role) + '@example.test');
+            await page.fill('#password', process.env.QA_PASSWORD);
+            await Promise.all([page.waitForNavigation(), page.locator('#password').press('Enter')]);
+            if (new URL(page.url()).pathname !== paths[0]) failures.push([role, 'landing']);
+            for (const path of paths) await inspect(page, path);
+            await page.goto(base + paths[0]);
+            await Promise.all([page.waitForNavigation(), page.locator('form[action$="/logout"]').first()
+                .evaluate(form => form.requestSubmit(), undefined, {timeout: 3000})]);
+            if (new URL(page.url()).pathname !== '/login') failures.push([role, 'logout']);
+            await page.goto(base + '/dashboard');
+            if (new URL(page.url()).pathname !== '/login') failures.push([role, 'session']);
+            console.log('Checked role', role);
+        } catch (error) {
+            failures.push([role, error.name, new URL(page.url()).pathname]);
+        } finally {
+            await page.close();
+        }
+    }
+    const times = [];
+    await Promise.all(Array.from({length: 4}, async () => {
+        for (let i = 0; i < 10; i++) {
+            const start = performance.now();
+            const response = await fetch(base + ['/', '/schools', '/login', '/events'][i % 4]);
+            await response.arrayBuffer();
+            assert.equal(response.status, 200);
+            times.push(performance.now() - start);
+        }
+    }));
+    times.sort((a,b) => a-b);
+    console.log('40 requests at concurrency 4, p50/p95 ms', Math.round(times[19]), Math.round(times[37]));
+    console.log('Viewport checks', checks);
+    for (const failure of failures) console.log('QA failure', ...failure);
+    assert.equal(failures.length, 0);
 } finally {
+    smtp.close();
     await browser.close();
 }

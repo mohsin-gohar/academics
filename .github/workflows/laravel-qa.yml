@@ -67,11 +67,15 @@ jobs:
         run: |
           npm install --no-fund --no-audit
           npm run build
-          npm install --no-save --no-fund --no-audit playwright@1.56.1
+          npm install --no-save --no-fund --no-audit playwright@1.56.1 smtp-server@3
           npx playwright install chromium
           php artisan migrate --no-interaction
           export QA_PASSWORD="$(openssl rand -hex 20)"
           php tests/browser-fixture.php
-          php artisan serve --host=127.0.0.1 --port=8099 > /tmp/academics-browser.log 2>&1 &
+          export MAIL_MAILER=smtp MAIL_HOST=127.0.0.1 MAIL_PORT=2525
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --no-reload --host=127.0.0.1 --port=8099 > /tmp/academics-browser.log 2>&1 &
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8099/ -o /dev/null
-          node tests/responsive.mjs
+          node tests/responsive.mjs || {
+            grep -hE 'testing.ERROR:' storage/logs/*.log 2>/dev/null | grep -oE '([A-Za-z]+Exception|Error|[A-Za-z]+Error)|[A-Za-z]+\.php:[0-9]+' | sort -u | head -40 || true
+            exit 1
+          }
