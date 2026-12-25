@@ -129,9 +129,11 @@ class ReleaseSafetyTest extends TestCase
             'school_id' => $user->school_id, 'parent_id' => $parent->id,
             'student_id' => $student->id, 'relationship' => 'Parent',
         ]);
+        $this->flushSession();
         $this->actingAs($parent)->get('/parent/fees')->assertOk()->assertSee('PKR 6.67')->assertSee('PKR 3.33');
         $this->get('/parent/children/'.$student->id)->assertOk()->assertSee('PKR 6.67');
         $this->get('/parent/fees?student=999999')->assertNotFound();
+        $this->flushSession();
         $this->actingAs($user);
         $this->post('/accountant/payment',$data)->assertSessionHasErrors('invoice_id');
         $data['request_id'] = (string) \Illuminate\Support\Str::uuid();

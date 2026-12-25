@@ -64,6 +64,16 @@ try {
 
     for (const [role, paths] of Object.entries(roles)) {
         const page = await browser.newPage();
+        page.setDefaultTimeout(8000);
+        page.setDefaultNavigationTimeout(30000);
+        const submit = async action => {
+            const [response] = await Promise.all([
+                page.waitForNavigation(),
+                page.locator('form[action$="/' + action + '"] button').last().click(),
+            ]);
+            assert.equal(response.status(), 200);
+            console.log('Submitted', action);
+        };
         page.on('pageerror', err => failures.push([role, 'browser exception', err.name]));
         try {
             await page.goto(base + '/login');
@@ -72,6 +82,41 @@ try {
             await Promise.all([page.waitForNavigation(), page.locator('#password').press('Enter')]);
             if (new URL(page.url()).pathname !== paths[0]) failures.push([role, 'landing']);
             for (const path of paths) await inspect(page, path);
+            if (role === 'school_admin') {
+                await page.goto(base + '/school-admin/announcements/create');
+                await page.fill('[name=title]', 'QA study session');
+                await page.fill('[name=content]', 'Practice exercises');
+                await page.selectOption('[name=target_roles]', 'student');
+                await submit('announcements');
+            }
+            if (role === 'student') {
+                await page.goto(base + '/notifications');
+                await page.getByText('QA study session', {exact:true}).first().waitFor();
+            }
+            if (role === 'accountant') {
+                await page.goto(base + '/accountant/finance-desk');
+                await page.fill('[name=amount]', '1.25');
+                await submit('payment');
+                await page.getByText('PKR 2.75', {exact:true}).first().waitFor();
+            }
+            if (role === 'teacher') {
+                await page.goto(base + '/teacher');
+                await page.selectOption('[name=status]', 'Present');
+                await submit('take-attendance');
+                await page.getByText('1 present / 0 absent').first().waitFor();
+                await page.fill('[name=title]', 'Practice assignment');
+                await page.fill('[name=max_score]', '20');
+                await page.fill('[name=due_date]', '2030-01-01');
+                await submit('assignment-create');
+                await page.fill('[name=score]', '17.50');
+                await submit('assignment-submit');
+            }
+            if (role === 'parent') {
+                await page.goto(base + '/parent/attendance');
+                await page.getByText('Present: 1', {exact:true}).first().waitFor();
+                await page.goto(base + '/parent/fees');
+                await page.getByText('Unpaid: PKR 2.75', {exact:true}).first().waitFor();
+            }
             if (role === 'parent') {
                 await page.goto(base + '/parent');
                 const link = await page.locator('a[href*="/parent/children/"]').first().getAttribute('href', {timeout: 3000});

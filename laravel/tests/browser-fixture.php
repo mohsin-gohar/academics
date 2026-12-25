@@ -123,3 +123,13 @@ foreach (['super_admin', 'school_admin', 'admin', 'principal', 'hr_manager', 'li
         ]);
     }
 }
+
+$teacher = User::where('role', 'teacher')->sole();
+$course = App\Models\Course::create([
+    'school_id' => $school->id, 'course_code' => 'QA101', 'course_name' => 'Practice',
+    'instructor_id' => $teacher->id, 'created_by' => $teacher->id,
+]);
+App\Models\Enrollment::create([
+    'student_id' => $student->id, 'course_id' => $course->id, 'school_id' => $school->id,
+    'status' => 'Enrolled', 'enrollment_date' => today(),
+]);

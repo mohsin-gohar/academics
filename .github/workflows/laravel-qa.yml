@@ -79,3 +79,17 @@ jobs:
             grep -hE 'testing.ERROR:' storage/logs/*.log 2>/dev/null | grep -oE '([A-Za-z]+Exception|Error|[A-Za-z]+Error)|[A-Za-z]+\.php:[0-9]+' | sort -u | head -40 || true
             exit 1
           }
+      - name: Restore isolated QA data and check workflow results
+        if: matrix.database == 'mysql'
+        run: |
+          test "$DB_DATABASE" = academics_ci
+          export MYSQL_PWD="$DB_PASSWORD"
+          client=(mysql --host=127.0.0.1 --user=root --batch --skip-column-names)
+          "${client[@]}" -e 'CREATE DATABASE academics_restore'
+          mysqldump --host=127.0.0.1 --user=root --single-transaction --no-tablespaces --set-gtid-purged=OFF --skip-add-drop-table academics_ci | "${client[@]}" academics_restore
+          query="SELECT (SELECT COUNT(*) FROM attendance WHERE status='present'), (SELECT SUM(amount) FROM payments), (SELECT COUNT(*) FROM student_marks WHERE marks_obtained=17.50), (SELECT COUNT(*) FROM notifications WHERE title='QA study session')"
+          original=$("${client[@]}" academics_ci -e "$query")
+          restored=$("${client[@]}" academics_restore -e "$query")
+          test "$original" = "$restored"
+          test "$restored" = $'1\t7.25\t1\t1'
+          echo "Restore verified with attendance, receipts, score and notification"
