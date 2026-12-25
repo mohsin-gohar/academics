@@ -41,13 +41,7 @@ class ParentController extends Controller
 
         // Get total unpaid fees for linked children
         $linkedStudentIds = $linkedStudents->pluck('id');
-        $totalUnpaid = 0;
-        if ($linkedStudentIds->isNotEmpty()) {
-            $totalUnpaid = \App\Models\Invoice::where('school_id', $schoolId)
-                ->whereIn('student_id', $linkedStudentIds->toArray())
-                ->whereIn('status', ['unpaid', 'overdue'])
-                ->sum('amount');
-        }
+        $totalUnpaid = \App\Models\Invoice::outstanding($schoolId, $linkedStudentIds->all());
 
         return view('parent.dashboard', compact(
             'user',
@@ -73,7 +67,7 @@ class ParentController extends Controller
             ->whereHas('parentStudent', function ($query) use ($user) {
                 $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
             })
-            ->with(['user', 'attendances', 'grades', 'invoices'])
+            ->with(['user', 'school'])
             ->firstOrFail();
 
         // Get linked parent relationship
@@ -87,16 +81,14 @@ class ParentController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // Get attendance
-        $attendance = $student->attendances->sortByDesc('attendance_date');
+        $school = $student->school;
+        $attendanceData = $this->attendanceSummary($student);
+        $grades = $this->gradesFor($student);
+        $invoiceData = $this->feesFor($student);
+        $leaveRequests = $this->leaveFor($student);
 
-        // Get grades
-        $grades = $student->grades->sortByDesc('created_at');
-
-        // Get invoices
-        $invoices = $student->invoices->whereIn('status', ['unpaid', 'overdue', 'paid']);
-
-        return view('parent.child-dashboard', compact('user', 'student', 'parentStudent', 'attendance', 'grades', 'announcements', 'invoices'));
+        return view('parent.child-dashboard', compact('user', 'student', 'school', 'parentStudent',
+            'attendanceData', 'grades', 'announcements', 'invoiceData', 'leaveRequests'));
     }
 
     public function attendance(Request $request): View
@@ -110,25 +102,12 @@ class ParentController extends Controller
             })
             ->get();
 
-        $studentId = $request->student ?? '';
-        $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->where('id', $studentId)
-            ->first();
+        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        abort_if($studentId !== null && ! is_scalar($studentId), 404);
+        $student = $linkedStudents->first(fn ($child) => (string) $child->id === (string) $studentId);
+        abort_if($studentId !== null && ! $student, 404);
 
-        $attendanceData = [];
-        if ($student) {
-            $attendanceData = [
-                'studentId' => $student->id,
-                'studentName' => $student->full_name,
-                'present' => $student->attendances?->where('status', 'present')->count() ?? 0,
-                'absent' => $student->attendances?->where('status', 'absent')->count() ?? 0,
-                'total' => $student->attendances?->count() ?? 0,
-                'attendances' => $student->attendances->sortByDesc('attendance_date'),
-            ];
-        }
+        $attendanceData = $student ? $this->attendanceSummary($student) : null;
 
         return view('parent.attendance', compact('user', 'linkedStudents', 'attendanceData', 'studentId'));
     }
@@ -144,22 +123,12 @@ class ParentController extends Controller
             })
             ->get();
 
-        $studentId = $request->student ?? '';
-        $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->where('id', $studentId)
-            ->first();
+        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        abort_if($studentId !== null && ! is_scalar($studentId), 404);
+        $student = $linkedStudents->first(fn ($child) => (string) $child->id === (string) $studentId);
+        abort_if($studentId !== null && ! $student, 404);
 
-        $gradesData = [];
-        if ($student) {
-            $gradesData = [
-                'studentId' => $student->id,
-                'studentName' => $student->full_name,
-                'grades' => $student->grades->sortByDesc('created_at'),
-            ];
-        }
+        $gradesData = $student ? (object) ['grades' => $this->gradesFor($student)] : null;
 
         return view('parent.grades', compact('user', 'linkedStudents', 'gradesData', 'studentId'));
     }
@@ -175,31 +144,12 @@ class ParentController extends Controller
             })
             ->get();
 
-        $studentId = $request->student ?? '';
-        $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->where('id', $studentId)
-            ->first();
+        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        abort_if($studentId !== null && ! is_scalar($studentId), 404);
+        $student = $linkedStudents->first(fn ($child) => (string) $child->id === (string) $studentId);
+        abort_if($studentId !== null && ! $student, 404);
 
-        $invoices = [];
-        $invoiceData = [];
-
-        if ($student) {
-            $invoices = $student->invoices()
-                ->where('school_id', $schoolId)
-                ->orderBy('due_date', 'asc')
-                ->get();
-
-            $invoiceData = [
-                'studentId' => $student->id,
-                'studentName' => $student->full_name,
-                'invoices' => $invoices,
-                'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum('amount'),
-                'totalPaid' => $invoices->where('status', 'paid')->sum('amount'),
-            ];
-        }
+        $invoiceData = $student ? $this->feesFor($student) : null;
 
         return view('parent.fees', compact('user', 'linkedStudents', 'invoiceData', 'studentId'));
     }
@@ -215,23 +165,51 @@ class ParentController extends Controller
             })
             ->get();
 
-        $studentId = $request->student ?? '';
-        $student = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->where('id', $studentId)
-            ->first();
+        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        abort_if($studentId !== null && ! is_scalar($studentId), 404);
+        $student = $linkedStudents->first(fn ($child) => (string) $child->id === (string) $studentId);
+        abort_if($studentId !== null && ! $student, 404);
 
-        $leaveRequests = [];
-        if ($student && $student->user_id) {
-            $leaveRequests = \App\Models\LeaveRequest::where('user_id', $student->user_id)
-                ->where('school_id', $schoolId)
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
+        $leaveRequests = $student ? $this->leaveFor($student) : collect();
 
         return view('parent.leave', compact('user', 'linkedStudents', 'leaveRequests', 'studentId'));
+    }
+
+    private function attendanceSummary(Student $student): object
+    {
+        $rows = $student->attendances()->where('school_id', $student->school_id)->latest('attendance_date')->get();
+
+        return (object) [
+            'present' => $rows->where('status', 'present')->count(),
+            'absent' => $rows->where('status', 'absent')->count(),
+            'total' => $rows->count(),
+            'attendances' => $rows,
+        ];
+    }
+
+    private function gradesFor(Student $student)
+    {
+        return $student->grades()->where('school_id', $student->school_id)
+            ->with(['subject' => fn ($q) => $q->where('school_id', $student->school_id)])->latest()->get();
+    }
+
+    private function leaveFor(Student $student)
+    {
+        return $student->user_id ? \App\Models\LeaveRequest::where('user_id', $student->user_id)
+            ->where('school_id', $student->school_id)->latest()->get() : collect();
+    }
+
+    private function feesFor(Student $student): object
+    {
+        $invoices = $student->invoices()->where('school_id', $student->school_id)
+            ->withSum(['payments' => fn ($q) => $q->where('school_id', $student->school_id)], 'amount')
+            ->orderBy('due_date')->get();
+
+        return (object) [
+            'invoices' => $invoices,
+            'totalUnpaid' => $invoices->whereIn('status', ['unpaid', 'overdue'])->sum('balance'),
+            'totalPaid' => $invoices->where('status', '!=', 'cancelled')->sum('payments_sum_amount'),
+        ];
     }
 
     public function messages(Request $request): View

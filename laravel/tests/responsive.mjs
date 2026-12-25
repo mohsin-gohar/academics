@@ -72,6 +72,11 @@ try {
             await Promise.all([page.waitForNavigation(), page.locator('#password').press('Enter')]);
             if (new URL(page.url()).pathname !== paths[0]) failures.push([role, 'landing']);
             for (const path of paths) await inspect(page, path);
+            if (role === 'parent') {
+                await page.goto(base + '/parent');
+                const link = await page.locator('a[href*="/parent/children/"]').first().getAttribute('href', {timeout: 3000});
+                await inspect(page, new URL(link, base).pathname);
+            }
             await page.goto(base + paths[0]);
             await Promise.all([page.waitForNavigation(), page.locator('form[action$="/logout"]').first()
                 .evaluate(form => form.requestSubmit(), undefined, {timeout: 3000})]);

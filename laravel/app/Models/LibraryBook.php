@@ -28,16 +28,16 @@ class LibraryBook extends Model
 
     public function category(): BelongsTo
     {
-        return $this->belongsTo(LibraryCategory::class);
+        return $this->belongsTo(LibraryCategory::class, 'category_id');
     }
 
     public function author(): BelongsTo
     {
-        return $this->belongsTo(LibraryAuthor::class);
+        return $this->belongsTo(LibraryAuthor::class, 'author_id');
     }
 
     public function copies(): HasMany
     {
-        return $this->hasMany(LibraryCopy::class);
+        return $this->hasMany(LibraryCopy::class, 'book_id');
     }
 }

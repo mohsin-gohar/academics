@@ -37,7 +37,7 @@ class LibraryIssue extends Model
 
     public function copy(): BelongsTo
     {
-        return $this->belongsTo(LibraryCopy::class);
+        return $this->belongsTo(LibraryCopy::class, 'copy_id');
     }
 
     public function member(): BelongsTo

@@ -120,6 +120,19 @@ class ReleaseSafetyTest extends TestCase
         $data = ['invoice_id'=>$invoice->id,'request_id'=>(string) \Illuminate\Support\Str::uuid(),
             'amount'=>'3.33','method'=>'cash','payment_date'=>today()->toDateString()];
         $this->post('/accountant/payment',$data)->assertSessionHas('success');
+        $this->get('/accountant/finance-desk')->assertOk()->assertSee('PKR 6.67');
+        $parent = $user->replicate();
+        $parent->email = 'parent@example.test';
+        $parent->role = 'parent';
+        $parent->save();
+        \App\Models\ParentStudent::create([
+            'school_id' => $user->school_id, 'parent_id' => $parent->id,
+            'student_id' => $student->id, 'relationship' => 'Parent',
+        ]);
+        $this->actingAs($parent)->get('/parent/fees')->assertOk()->assertSee('PKR 6.67')->assertSee('PKR 3.33');
+        $this->get('/parent/children/'.$student->id)->assertOk()->assertSee('PKR 6.67');
+        $this->get('/parent/fees?student=999999')->assertNotFound();
+        $this->actingAs($user);
         $this->post('/accountant/payment',$data)->assertSessionHasErrors('invoice_id');
         $data['request_id'] = (string) \Illuminate\Support\Str::uuid();
         $data['amount'] = '6.68';
@@ -157,5 +170,31 @@ class ReleaseSafetyTest extends TestCase
         $this->actingAs($foreign)->delete($url.'/'.$course->id)->assertNotFound();
         $this->actingAs($user)->delete($url.'/'.$course->id)->assertRedirect();
         $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+    }
+
+    public function test_library_issue_reserves_one_copy_until_return(): void
+    {
+        $user = $this->user('librarian');
+        $member = $user->replicate();
+        $member->role = 'student';
+        $member->email = 'reader@example.test';
+        $member->save();
+        $book = \App\Models\LibraryBook::create(['school_id' => $user->school_id, 'title' => 'Sample Book']);
+        $copy = \App\Models\LibraryCopy::create([
+            'school_id' => $user->school_id, 'book_id' => $book->id, 'copy_code' => 'QA123', 'status' => 'available',
+        ]);
+        $url = '/library/issues';
+        $this->actingAs($user)->get($url.'/create')->assertOk()->assertSee('QA123');
+        $data = ['copy_id' => $copy->id, 'member_user_id' => $member->id,
+            'issued_by' => $member->id, 'due_date' => today()->addWeek()->toDateString()];
+        $this->post($url, $data)->assertSessionHas('success');
+        $issue = \App\Models\LibraryIssue::sole();
+        $this->assertEquals($user->id, $issue->issued_by);
+        $this->assertSame('issued', $copy->fresh()->status);
+        $this->get($url)->assertOk()->assertSee('Sample Book');
+        $this->get($url.'/'.$issue->id.'/edit')->assertOk()->assertSee('QA123');
+        $this->post($url, $data)->assertSessionHasErrors('copy_id');
+        $this->post($url.'/'.$issue->id.'/return')->assertSessionHas('success');
+        $this->assertSame('available', $copy->fresh()->status);
     }
 }

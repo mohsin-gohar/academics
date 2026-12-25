@@ -2,7 +2,7 @@
     $sid = Auth::user()->school_id;
     $invoiced = \App\Models\Invoice::where('school_id', $sid)->sum('amount');
     $collected = \App\Models\Payment::where('school_id', $sid)->sum('amount');
-    $outstanding = \App\Models\Invoice::where('school_id', $sid)->whereIn('status', ['unpaid', 'overdue'])->sum('amount');
+    $outstanding = \App\Models\Invoice::outstanding($sid);
     $todayCollected = \App\Models\Payment::where('school_id', $sid)->whereDate('payment_date', now()->toDateString())->sum('amount');
     $openInvoices = \App\Models\Invoice::where('school_id', $sid)->whereIn('status', ['unpaid', 'overdue'])->with('student')->orderBy('due_date')->limit(8)->get();
 @endphp
@@ -30,7 +30,7 @@
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Outstanding</p>
-                <h3 class="text-2xl font-extrabold text-red-600 mb-0">PKR {{ number_format($outstanding, 0) }}</h3>
+                <h3 class="text-2xl font-extrabold text-red-600 mb-0">PKR {{ number_format($outstanding, 2) }}</h3>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Today's Collection</p>

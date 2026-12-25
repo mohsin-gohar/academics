@@ -71,7 +71,7 @@
                                     @foreach (optional($attendanceData)->attendances ?? collect() as $att)
                                     <tr>
                                         <td>{{ $att->attendance_date->format('M d, Y') }}</td>
-                                        <td><span class="badge bg-{{ $att->status == 'Present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
+                                        <td><span class="badge bg-{{ $att->status == 'present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -83,7 +83,7 @@
                 <!-- Grades Tab -->
                 <div class="tab-pane fade" id="grades">
                     <h5>Recent Grades</h5>
-                    @if (empty($grades))
+                    @if ($grades->isEmpty())
                     <p>No grades recorded.</p>
                     @else
                     <div class="table-responsive">
@@ -98,7 +98,7 @@
                             <tbody>
                                 @foreach ($grades as $grade)
                                 <tr>
-                                    <td>{{ optional($grade->course)->course_name ?? 'N/A' }}</td>
+                                    <td>{{ optional($grade->subject)->subject_name ?? 'N/A' }}</td>
                                     <td>{{ $grade->letter_grade ?? $grade->grade ?? 'N/A' }}</td>
                                     <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
                                 </tr>
@@ -112,8 +112,8 @@
                 <!-- Fees Tab -->
                 <div class="tab-pane fade" id="fees">
                     <h5>Fee Balance</h5>
-                    <p>Unpaid: ${{ number_format(optional($invoiceData)->totalUnpaid ?? 0, 2) }}</p>
-                    <p>Paid: ${{ number_format(optional($invoiceData)->totalPaid ?? 0, 2) }}</p>
+                    <p>Unpaid: PKR {{ number_format(optional($invoiceData)->totalUnpaid ?? 0, 2) }}</p>
+                    <p>Paid: PKR {{ number_format(optional($invoiceData)->totalPaid ?? 0, 2) }}</p>
                     
                     <div class="mt-3">
                         <h6>Invoices</h6>
@@ -145,7 +145,7 @@
                 <!-- Leave Tab -->
                 <div class="tab-pane fade" id="leave">
                     <h5>Leave Requests</h5>
-                    @if (empty($leaveRequests))
+                    @if ($leaveRequests->isEmpty())
                     <p>No leave requests.</p>
                     @else
                     <div class="table-responsive">

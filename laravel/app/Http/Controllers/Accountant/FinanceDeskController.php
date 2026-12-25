@@ -21,9 +21,7 @@ class FinanceDeskController extends Controller
         $schoolId = $user->school_id;
 
         $kpi = [
-            'unpaid' => Invoice::where('school_id', $schoolId)
-                ->whereIn('status', ['unpaid', 'overdue'])
-                ->sum('amount'),
+            'unpaid' => Invoice::outstanding($schoolId),
             'collected' => Payment::where('school_id', $schoolId)->sum('amount'),
             'overdue' => Invoice::where('school_id', $schoolId)
                 ->where('status', 'overdue')->count(),
@@ -31,7 +29,7 @@ class FinanceDeskController extends Controller
 
         $openInvoices = Invoice::where('school_id', $schoolId)
             ->whereIn('status', ['unpaid', 'overdue'])
-            ->with(['student', 'payments'])
+            ->with('student')->withSum(['payments' => fn ($q) => $q->where('school_id', $schoolId)], 'amount')
             ->orderBy('due_date', 'asc')
             ->get();
 
