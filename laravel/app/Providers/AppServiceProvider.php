@@ -15,6 +15,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        \Illuminate\Support\Facades\View::composer('components.app-layout', function ($view) {
+            $user = auth()->user();
+            $view->with('campusAlertBanner', $user && $user->school_id
+                ? \App\Models\EmergencyAlert::visibleTo($user)->latest('id')->limit(3)->get() : collect());
+        });
         $matrix = $this->permissionMatrix();
 
         // Aggregate all roles allowed for each permission so multi-role gates work properly.

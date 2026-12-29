@@ -52,7 +52,7 @@
                     <tbody>
                         @foreach ($classes as $class)
                         <tr>
-                            <td>{{ $classes->iterationNumber($class) }}</td>
+                            <td>{{ $classes->firstItem() + $loop->index }}</td>
                             <td>{{ $class->class_code }}</td>
                             <td>{{ $class->class_name }}</td>
                             <td>{{ $class->capacity }}</td>

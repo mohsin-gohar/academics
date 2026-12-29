@@ -18,6 +18,7 @@ class SchoolEvent extends Model
         'event_date',
         'end_date',
         'is_holiday',
+        'is_public',
         'status',
         'created_by',
     ];
@@ -26,6 +27,7 @@ class SchoolEvent extends Model
         'event_date' => 'date',
         'end_date' => 'date',
         'is_holiday' => 'boolean',
+        'is_public' => 'boolean',
     ];
 
     public function school(): BelongsTo

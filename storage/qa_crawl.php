@@ -4,10 +4,21 @@
  * redirects, PHP errors/warnings and empty pages.
  * CLI only.
  */
-if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
+if (PHP_SAPI !== 'cli' || !in_array(strtolower((string)getenv('APP_ENV')), ['test', 'testing'], true)) {
+    http_response_code(403);
+    fwrite(STDERR, "QA crawler requires an isolated test environment.\n");
+    exit(1);
+}
+require_once __DIR__ . '/../tests/qa_runtime_credentials.php';
+try { requireIsolatedQaFixture(); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }
 require_once __DIR__ . '/../config/db.php';
 
-$base = getenv('ACADEMICS_BASE') ?: 'http://localhost/student-task-manager/';
+$base = rtrim(getenv('ACADEMICS_BASE') ?: 'http://localhost/student-task-manager/', '/') . '/';
+requireLoopbackQaUrl($base);
+if (!in_array(parse_url($base, PHP_URL_HOST), ['localhost', '127.0.0.1', '::1'], true)) {
+    fwrite(STDERR, "QA crawler may only use a loopback fixture server.\n");
+    exit(1);
+}
 $tmp = sys_get_temp_dir();
 
 function http_req(string $url, array $opts = []): array {
@@ -27,6 +38,7 @@ function http_req(string $url, array $opts = []): array {
         curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($opts['post']));
     }
     $raw = curl_exec($ch);
+    if ($raw === false) return ['code' => 0, 'body' => '', 'location' => '', 'headers' => ''];
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
     $headers = substr($raw, 0, $headerSize);
@@ -49,11 +61,11 @@ function login(string $base, string $email, string $pass, string $jar): array {
 }
 
 $roles = [
-    'super' => ['admin@edusphere.com', 'Admin@123'],
-    'schooladmin' => ['schooladmin@sch001.com', 'School@123'],
-    'teacher' => ['teacher@sch001.com', 'Teacher@123'],
-    'student' => ['student@sch001.com', 'Student@123'],
-    'parent' => ['parent@sch001.com', 'Parent@123'],
+    'super' => qaFixtureCredentials('ADMIN'),
+    'schooladmin' => qaFixtureCredentials('SCHOOL_ADMIN'),
+    'teacher' => qaFixtureCredentials('TEACHER'),
+    'student' => qaFixtureCredentials('STUDENT'),
+    'parent' => qaFixtureCredentials('PARENT'),
 ];
 
 $ids = [];
@@ -114,15 +126,18 @@ $routes = [
 
 $fail = 0; $tested = 0;
 foreach ($roles as $role => [$email, $pass]) {
-    $jar = $tmp . '/qa_' . $role . '.txt';
+    $jar = tempnam($tmp, 'academics_qa_');
+    register_shutdown_function(static function () use ($jar) { @unlink($jar); });
     $lr = login($base, $email, $pass, $jar);
     echo "\n=== ROLE: $role | login {$lr['code']} -> {$lr['location']} ===\n";
-    if ($lr['code'] !== 302) { echo "  LOGIN FAILED\n"; $fail++; continue; }
+    if ($lr['code'] !== 302 || $lr['location'] === '' || strpos($lr['location'], 'login.php') !== false) { echo "  LOGIN FAILED\n"; $fail++; continue; }
     $list = array_merge($routes['public'], $routes[$role]);
     foreach (array_unique($list) as $route) {
         $r = http_req($base . $route, ['cookiejar' => $jar]);
         $tested++;
         $bad = '';
+        if ($r['code'] === 0 || $r['code'] >= 500) $bad = 'HTTP_FAILURE';
+        if ($r['code'] === 302 && strpos($r['location'], 'auth/login.php') !== false) $bad = 'SESSION_INVALID';
         if (preg_match('/(Fatal error|Parse error|Uncaught|Warning:|Notice:|Deprecated:)/i', $r['body'], $m)) {
             $bad = 'PHP_ERROR: ' . $m[1];
         }

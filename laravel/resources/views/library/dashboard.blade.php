@@ -15,6 +15,8 @@
             <a href="{{ route('library.issues.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white">Manage Book Issues</a>
         </div>
 
+        <x-dashboard-insights :insights="$insights" />
+
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">
                 <p class="text-xs font-semibold uppercase text-[#667085] mb-1">Book Titles</p>

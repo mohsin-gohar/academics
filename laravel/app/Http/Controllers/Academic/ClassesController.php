@@ -70,7 +70,14 @@ class ClassesController extends Controller
 
         $class = $this->scopedSchoolClass($id);
 
-        $class->update($request->validated());
+        \Illuminate\Support\Facades\DB::transaction(function () use ($class, $request) {
+            \App\Models\School::whereKey($class->school_id)->lockForUpdate()->firstOrFail();
+            $capacity = (int) $request->validated('capacity');
+            if ($capacity > 0 && \App\Models\ClassMembership::where('class_id', $class->id)->current()->count() > $capacity) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['capacity' => 'Capacity cannot be below current enrollment.']);
+            }
+            $class->update($request->validated());
+        });
 
         return redirect()->route('academic.classes.index')->with('success', 'Class updated successfully.');
     }
@@ -81,10 +88,17 @@ class ClassesController extends Controller
 
         $class = $this->scopedSchoolClass($id);
 
-        // Delete dependent sections first (transactional safety).
-        $class->sections()->delete();
-
-        $class->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($class) {
+            \App\Models\School::whereKey($class->school_id)->lockForUpdate()->firstOrFail();
+            if (\App\Models\ClassMembership::where('class_id', $class->id)
+                ->orWhereIn('section_id', $class->sections()->select('id'))->exists() || $class->examinations()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['class' => 'Class has academic history. Deactivate instead.']);
+            }
+            if ($class->sections()->where('school_id', '!=', $class->school_id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['class' => 'Class has inconsistent section ownership. Reconcile the school records before deletion.']);
+            }
+            $class->delete();
+        });
 
         return redirect()->route('academic.classes.index')->with('success', 'Class deleted successfully.');
     }

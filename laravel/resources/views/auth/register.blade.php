@@ -62,6 +62,7 @@
             </div>
         </fieldset>
 
+        <x-turnstile action="register" />
         <button type="submit" class="ac-submit"><i class="fas fa-rocket"></i> Create School Workspace</button>
 
         <p class="text-center text-sm text-[#667085]">

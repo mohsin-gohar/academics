@@ -34,6 +34,8 @@ class RoleMiddleware
 
         // If specific permissions are provided, check those gates.
         if (count($permissions) > 0) {
+            // These routes manage records within a single school, not the platform.
+            abort_unless(Auth::user()->school_id, 403);
             foreach ($permissions as $permission) {
                 if (! Gate::allows($permission)) {
                     if ($request->expectsJson()) {
@@ -48,7 +50,7 @@ class RoleMiddleware
             $role = $user ? $user->role : '';
 
             // Students and parents cannot access administrative actions.
-            if (in_array($role, ['student', 'parent'], true)) {
+            if (! in_array($role, array_merge($this->adminRoles, $this->teacherRoles), true)) {
                 if ($request->expectsJson()) {
                     return response()->json(['message' => 'Forbidden.'], 403);
                 }

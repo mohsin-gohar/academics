@@ -31,7 +31,7 @@
                             <td>{{ $index + 1 }}</td>
                             <td>{{ $student->student_number }}</td>
                             <td>{{ $student->full_name }}</td>
-                            <td>{{ $student->user ? $student->user->email : '—' }}</td>
+                            <td>{{ $student->email ?: '—' }}</td>
                             <td>{{ $student->phone ?? '—' }}</td>
                             <td>
                                 <span class="badge bg-{{ $student->status === 'Active' ? 'success' : 'danger' }}">

@@ -3,12 +3,19 @@
  * Comprehensive Automated Page Execution & QA Suite
  * Tests rendering of EVERY single page with simulated Admin, Teacher, and Student sessions.
  */
+if (PHP_SAPI !== 'cli' || !in_array(strtolower((string)getenv('APP_ENV')), ['test', 'testing'], true)) {
+    fwrite(STDERR, "Refusing to run page QA outside an isolated test environment.\n");
+    exit(1);
+}
+require_once __DIR__ . '/qa_runtime_credentials.php';
+try { requireIsolatedQaFixture(); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 
 $pages = [
     'index.php',
     'public_events.php',
+    'contact.php',
     'dashboard.php',
     'students/index.php',
     'students/create.php',
@@ -46,14 +53,14 @@ $pages = [
 ];
 
 $roles = [
-    'admin' => ['email' => 'admin@edusphere.com', 'password' => 'Admin@123'],
-    'teacher' => ['email' => 'teacher@edusphere.com', 'password' => 'Teacher@123'],
-    'student' => ['email' => 'student@edusphere.com', 'password' => 'Student@123'],
-    'principal' => ['email' => 'principal@sch001.com', 'password' => 'Principal@123'],
-    'accountant' => ['email' => 'accountant@sch001.com', 'password' => 'Accountant@123'],
-    'hr_manager' => ['email' => 'hr@sch001.com', 'password' => 'HrManager@123'],
-    'librarian' => ['email' => 'librarian@sch001.com', 'password' => 'Librarian@123'],
-    'transport_manager' => ['email' => 'transport@sch001.com', 'password' => 'Transport@123'],
+    'admin' => array_combine(['email','password'], qaFixtureCredentials('ADMIN')),
+    'teacher' => array_combine(['email','password'], qaFixtureCredentials('TEACHER')),
+    'student' => array_combine(['email','password'], qaFixtureCredentials('STUDENT')),
+    'principal' => array_combine(['email','password'], qaFixtureCredentials('PRINCIPAL')),
+    'accountant' => array_combine(['email','password'], qaFixtureCredentials('ACCOUNTANT')),
+    'hr_manager' => array_combine(['email','password'], qaFixtureCredentials('HR_MANAGER')),
+    'librarian' => array_combine(['email','password'], qaFixtureCredentials('LIBRARIAN')),
+    'transport_manager' => array_combine(['email','password'], qaFixtureCredentials('TRANSPORT_MANAGER')),
 ];
 
 echo "====================================================================\n";
@@ -63,17 +70,23 @@ echo "====================================================================\n";
 $failures = [];
 $totalTested = 0;
 $baseUrl = rtrim(getenv('APP_BASE_URL') ?: 'http://localhost/student-task-manager/', '/') . '/';
+requireLoopbackQaUrl($baseUrl);
+if (!in_array(parse_url($baseUrl, PHP_URL_HOST), ['localhost', '127.0.0.1', '::1'], true)) {
+    fwrite(STDERR, "Page QA may only run against a loopback fixture server.\n");
+    exit(1);
+}
 
 foreach ($roles as $roleKey => $creds) {
     echo "\nTesting as Role: [{$roleKey}]\n";
     
-    $cookieFile = sys_get_temp_dir() . "/edusphere_cookie_{$roleKey}.txt";
-    if (file_exists($cookieFile)) @unlink($cookieFile);
+    $cookieFile = tempnam(sys_get_temp_dir(), 'academics_qa_');
+    register_shutdown_function(static function () use ($cookieFile) { @unlink($cookieFile); });
 
     // 1. Get CSRF Token
     $ch = curl_init($baseUrl . 'auth/login.php');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieFile);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
     $html = curl_exec($ch);
     curl_close($ch);
     
@@ -90,11 +103,19 @@ foreach ($roles as $roleKey => $creds) {
     ]));
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieFile);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
     curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieFile);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     $loginResult = curl_exec($ch);
     $loginCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $location = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     curl_close($ch);
+    if (!$csrfToken || $loginResult === false || $loginCode !== 302
+        || $location === '' || strpos($location, 'login.php') !== false) {
+        $failures[] = "[{$roleKey}] Authentication failed (HTTP {$loginCode})";
+        echo "  [FAIL] Authentication failed; skipping pages for this role\n";
+        continue;
+    }
 
     // 3. Test Each Page
     foreach ($pages as $page) {
@@ -105,14 +126,22 @@ foreach ($roles as $roleKey => $creds) {
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieFile);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
         $content = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $effectiveUrl = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
         curl_close($ch);
 
         $hasError = false;
         $errorMsg = '';
 
-        if (strpos($page, 'errors/500.php') !== false) {
+        if ($content === false || $httpCode === 0) {
+            $hasError = true;
+            $errorMsg = "HTTP transport failed";
+        } elseif (str_contains($effectiveUrl, '/auth/login.php')) {
+            $hasError = true;
+            $errorMsg = "Session redirected to sign-in";
+        } elseif (strpos($page, 'errors/500.php') !== false) {
             if ($httpCode !== 500) {
                 $hasError = true;
                 $errorMsg = "Expected HTTP 500, got {$httpCode}";
@@ -132,7 +161,7 @@ foreach ($roles as $roleKey => $creds) {
             if ($httpCode >= 500) {
                 $hasError = true;
                 $errorMsg = "HTTP {$httpCode} Server Error";
-            } elseif (preg_match('/Fatal error|Parse error|Uncaught Exception|SQLSTATE/i', $content, $m)) {
+            } elseif (preg_match('/Fatal error|Parse error|Uncaught Exception|SQLSTATE|Warning:|Notice:|Deprecated:/i', $content, $m)) {
                 $hasError = true;
                 $errorMsg = "PHP Error: " . $m[0];
             }

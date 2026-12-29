@@ -1,9 +1,53 @@
+<?php
+/** Public, tenant-scoped academic calendar. */
+require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/tenant.php';
+require_once __DIR__ . '/includes/saas.php';
+require_once __DIR__ . '/includes/public_calendar.php';
+require_once __DIR__ . '/config/db.php';
+startSecureSession();
+$is_public = true;
+
+$school = saas_bootstrap_school_context($pdo);
+$code = is_string($_GET['code'] ?? null) ? strtoupper(trim($_GET['code'])) : '';
+if (isset($_GET['code']) && !is_string($_GET['code'])) {
+    http_response_code(404);
+    $calendarError = 'School not found.';
+} elseif ($code !== '') {
+    // A school subdomain is authoritative. On the platform domain, require
+    // an explicit valid school code or an authenticated user's own school.
+    $requestedSchool = school_by_code($pdo, $code, false);
+    if (!$requestedSchool || ($school && (int)$school['id'] !== (int)$requestedSchool['id'])) {
+        http_response_code(404);
+        $school = null;
+        $calendarError = 'School not found.';
+    } else {
+        $school = $requestedSchool;
+    }
+} elseif (!$school && isLoggedIn() && currentSchoolId() !== null) {
+    // Public event data is still limited to an explicitly selected school.
+    $school = school_by_id($pdo, (int) currentSchoolId());
+}
+
+if ($school && !saas_school_is_accessible($school)) {
+    http_response_code(403);
+    $school = null;
+    $calendarError = 'This school calendar is unavailable.';
+}
+if (!empty($calendarError)) $school = null;
+
+$typeFilter = is_string($_GET['type'] ?? null) ? $_GET['type'] : '';
+if (!in_array($typeFilter, ['Holiday', 'Function', 'Exam'], true)) $typeFilter = '';
+extract(public_calendar_data($pdo, $school ? (int)$school['id'] : null, $typeFilter), EXTR_SKIP);
+$schoolName = (string)($school['school_name'] ?? APP_NAME);
+$filterUrl = static fn (string $type = ''): string => public_calendar_filter_url($school, $type);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title><?php echo htmlspecialchars($school['school_name'] . ' — Public Academic Calendar'); ?></title>
-    <meta name="description" content="Public academic calendar for <?php echo htmlspecialchars($school['school_name']); ?> — scheduled events, examinations and gazetted holidays">
+    <title><?php echo e($schoolName . ' — Public Academic Calendar'); ?></title>
+    <meta name="description" content="Public academic calendar for <?php echo e($schoolName); ?> — scheduled events, examinations and gazetted holidays">
     <link rel="icon" type="image/svg+xml" href="assets/img/academics-mark.svg">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
@@ -306,10 +350,10 @@
 <section class="ac-page-title">
     <div class="container">
         <h2 class="display-6 fw-bold text-dark">
-            <?php echo htmlspecialchars($school['school_name'] . ' — Public Academic Calendar'); ?>
+            <?php echo e($schoolName . ' — Public Academic Calendar'); ?>
         </h2>
         <p class="small">
-            Public academic calendar for <?php echo htmlspecialchars($school['school_name']); ?>
+            Public academic calendar for <?php echo e($schoolName); ?>
         </p>
     </div>
 </section>
@@ -319,16 +363,16 @@
     <div class="text-center mb-5">
         <!-- Filter Pills -->
         <div class="filter-pills d-flex gap-2 justify-content-center flex-wrap">
-            <a href="<?php echo $filterBase; ?>" class="btn btn-primary <?php echo empty($typeFilter) ? 'active' : ''; ?> rounded-pill px-3 py-2">
+            <a href="<?php echo e($filterUrl()); ?>" class="btn btn-primary <?php echo empty($typeFilter) ? 'active' : ''; ?> rounded-pill px-3 py-2">
                 All Scheduled Dates (<?php echo (int)$totalCount; ?>)
             </a>
-            <a href="<?php echo $filterBase; ?>&type=Holiday" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
+            <a href="<?php echo e($filterUrl('Holiday')); ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
                 <i class="fas fa-sun me-1"></i> Gazetted Holidays &amp; School Off (<?php echo (int)$holidayCount; ?>)
             </a>
-            <a href="<?php echo $filterBase; ?>&type=Function" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
+            <a href="<?php echo e($filterUrl('Function')); ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
                 <i class="fas fa-trophy me-1"></i> Functions &amp; Galas (<?php echo (int)$functionCount; ?>)
             </a>
-            <a href="<?php echo $filterBase; ?>&type=Exam" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
+            <a href="<?php echo e($filterUrl('Exam')); ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2">
                 <i class="fas fa-file-alt me-1"></i> Examinations (<?php echo (int)$examCount; ?>)
             </a>
         </div>
@@ -337,8 +381,16 @@
     <?php if (empty($events)): ?>
         <div class="empty-state">
             <i class="fas fa-calendar-check fa-3x text-muted mb-3 opacity-50"></i>
-            <h5>No events currently listed</h5>
-            <p>Check back later or contact administration office for details.</p>
+            <?php if (!empty($calendarError)): ?>
+                <h5><?php echo e($calendarError); ?></h5>
+                <p><a href="public/index.php">Browse available schools</a>.</p>
+            <?php elseif (!$school): ?>
+                <h5>Select a school to view its calendar</h5>
+                <p><a href="public/index.php">Browse available schools</a> and open the school's calendar.</p>
+            <?php else: ?>
+                <h5>No events currently listed</h5>
+                <p>Check back later or contact the administration office for details.</p>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -368,9 +420,9 @@
             <div class="col-md-6 col-lg-4">
                 <div class="event-card border-top border-<?php echo $ev['is_holiday'] ? 'danger' : 'primary'; ?>">
                     <div class="event-badge" style="background:<?php echo $badgeBg; ?>;color:white">
-                        <?php echo htmlspecialchars($ev['event_type']); ?>
+                        <?php echo e($ev['event_type']); ?>
                     </div>
-                    <h5 class="event-title"><?php echo htmlspecialchars($ev['title']); ?></h5>
+                    <h5 class="event-title"><?php echo e($ev['title']); ?></h5>
                     <div class="event-date">
                         <i class="fas fa-calendar-alt text-primary me-1"></i>
                         <strong><?php echo formatDate($ev['event_date'], 'l, F j, Y'); ?></strong>
@@ -380,13 +432,13 @@
                     </div>
                     <div class="event-type">
                         <span class="event-type-badge" style="background:<?php echo $badgeBg; ?>;">
-                            <?php echo htmlspecialchars(ucfirst($ev['event_type'])); ?>
+                            <?php echo e(ucfirst((string)($ev['event_type'] ?? ''))); ?>
                         </span>
                         <?php echo $tag; ?>
                     </div>
                     <?php if (!empty($ev['description'])): ?>
                         <p class="event-type" style="font-size:0.7rem;color:#667085;margin-top:0.25rem;">
-                            <?php echo nl2br(htmlspecialchars($ev['description'])); ?>
+                            <?php echo nl2br(e($ev['description'])); ?>
                         </p>
                     <?php endif; ?>
                     <?php if ($ev['is_holiday']): ?>

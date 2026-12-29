@@ -13,10 +13,18 @@ class Department extends Model
 
     protected $fillable = [
         'school_id',
+        'is_active',
         'name',
         'code',
         'description',
     ];
+
+    protected $casts = ['is_active' => 'boolean'];
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
 
     public function school(): BelongsTo
     {

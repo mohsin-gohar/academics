@@ -55,7 +55,7 @@
                         <div class="col-4"><div class="kpi"><div class="kpi-label">Courses</div><div class="kpi-value" style="color:var(--accent-teal);">{{ $totalCourses }}</div></div></div>
                     </div>
                     <div class="bg-white rounded-3 border p-3">
-                        <div class="small fw-bold mb-1" style="color:var(--primary);">Featured Member Campuses</div>
+                        <div class="small fw-bold mb-1" style="color:var(--primary);">Member Campuses</div>
                         @forelse($schools->take(3) as $s)
                             <div class="d-flex justify-content-between align-items-center gap-3 py-2 {{ !$loop->last ? 'border-bottom' : '' }}">
                                 <div class="text-truncate">
@@ -96,7 +96,7 @@
                             <div class="ac-avatar" style="background:{{ $pColor }};" aria-hidden="true">{{ $initials }}</div>
                             <div class="min-w-0">
                                 <h3 class="h6 fw-bold mb-1">{{ $s->school_name }}</h3>
-                                <span class="ac-code">{{ $s->school_code }} · {{ ucfirst($s->plan ?? 'pro') }} Campus</span>
+                                <span class="ac-code">{{ $s->school_code }} · {{ ucfirst($s->plan ?? 'basic') }} Campus</span>
                             </div>
                         </div>
                         <p class="small mb-3 ac-clamp-2" style="color:var(--text-secondary);">{{ $s->motto ?: ($s->school_address ?: 'Official member institution on the Academics platform.') }}</p>
@@ -119,7 +119,7 @@
                 <div class="col-12">
                     <div class="ac-card text-center py-5">
                         <h4 class="h6 fw-bold">No schools published yet</h4>
-                        <p class="small text-muted mb-3">Onboard your first school in under two minutes.</p>
+                        <p class="small text-muted mb-3">Register a school to start onboarding.</p>
                         <a href="{{ route('register') }}" class="ac-btn-primary">Register Your School</a>
                     </div>
                 </div>

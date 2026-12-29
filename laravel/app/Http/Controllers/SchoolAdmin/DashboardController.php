@@ -17,6 +17,7 @@ class DashboardController extends Controller
             abort(403, 'You do not have permission to access the School Admin dashboard.');
         }
 
-        return view('school-admin.dashboard', compact('user'));
+        $insights = app(\App\Services\DashboardInsights::class)->forUser($user);
+        return view('school-admin.dashboard', compact('user', 'insights'));
     }
 }

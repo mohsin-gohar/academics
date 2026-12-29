@@ -94,6 +94,24 @@ if (!defined('DB_NAME')) {
 
 if (!defined('DB_USER')) define('DB_USER', getenv('DB_USER') ?: 'root');
 
+// Tests are allowed only against an explicitly named isolated loopback DB.
+// Do this before opening a PDO connection or creating any schema.
+if ($isTestEnv) {
+    $testAllowlist = array_values(array_filter(array_map('trim', explode(',', (string)(getenv('FIXTURE_DB_ALLOWLIST') ?: getenv('DB_NAME_TEST') ?: '')))));
+    $testHost = defined('DB_HOST') ? (string) DB_HOST : (string)(getenv('DB_HOST') ?: '127.0.0.1');
+    if ((defined('IS_PRODUCTION') && IS_PRODUCTION) || !in_array(DB_NAME, $testAllowlist, true)
+        || preg_match('/prod|live|production/i', (string) DB_NAME)
+        || !in_array($testHost, ['127.0.0.1', 'localhost', '::1'], true)) {
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, "Refusing database test: use an explicitly allowlisted loopback test database.\n");
+            exit(1);
+        }
+        http_response_code(503);
+        exit('Test database is not configured.');
+    }
+}
+
+
 // Production / Remote MySQL Direct Connection
 if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
     $options = [
@@ -108,6 +126,7 @@ if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
     } catch (PDOException $e) {
         error_log("Production MySQL connection error: " . $e->getMessage());
+        if (PHP_SAPI === 'cli') { fwrite(STDERR, "Database connection failed.\n"); exit(1); }
         http_response_code(503);
         ?>
         <!DOCTYPE html>
@@ -154,7 +173,13 @@ if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
         'port' => defined('DB_PORT') ? (int)DB_PORT : 3306,
         'pass' => defined('DB_PASS') ? (string)DB_PASS : '',
     ];
-} elseif ($isLocalDev || $isTestEnv) {
+} elseif ($isTestEnv) {
+    $targets[] = [
+        'host' => $testHost,
+        'port' => defined('DB_PORT') ? (int) DB_PORT : (int)(getenv('DB_PORT') ?: 3306),
+        'pass' => defined('DB_PASS') ? (string) DB_PASS : (string)(getenv('DB_PASS') ?: ''),
+    ];
+} elseif ($isLocalDev) {
     $targets = [
         ['host' => '127.0.0.1', 'port' => 3306, 'pass' => 'root'],
         ['host' => '127.0.0.1', 'port' => 3306, 'pass' => ''],
@@ -173,7 +198,7 @@ if (defined('IS_PRODUCTION') && IS_PRODUCTION) {
 }
 
 // If custom environment variables provided, prioritize them
-if (getenv('DB_PORT') || getenv('DB_HOST') || getenv('DB_PASS') !== false) {
+if (!$isTestEnv && (getenv('DB_PORT') || getenv('DB_HOST') || getenv('DB_PASS') !== false)) {
     array_unshift($targets, [
         'host' => getenv('DB_HOST') ?: '127.0.0.1',
         'port' => (int)(getenv('DB_PORT') ?: 3306),
@@ -261,6 +286,7 @@ if ($serverPdo && $isLocalDev && !$isTestEnv) {
 
 if (!$serverPdo) {
     error_log("MySQL connection failed across all candidate targets: " . implode(" | ", $connectionErrors));
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, "Database connection failed.\n"); exit(1); }
     http_response_code(503);
     ?>
     <!DOCTYPE html>
@@ -298,11 +324,12 @@ try {
     )->fetchColumn();
 
     if (!$exists && ($isLocalDev || $isTestEnv || getenv('DB_ALLOW_CREATE') === '1')) {
-        $serverPdo->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $serverPdo->exec("CREATE DATABASE IF NOT EXISTS `" . str_replace("`", "``", DB_NAME) . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
         error_log("Database '" . DB_NAME . "' created. Run 'php database/migrate.php' to apply schema.");
     } elseif (!$exists) {
         error_log("Database '" . DB_NAME . "' does not exist and automatic creation is disabled. Create it and run 'php database/migrate.php'.");
         http_response_code(503);
+        if (PHP_SAPI === 'cli') { fwrite(STDERR, "Database is not configured.\n"); exit(1); }
         exit('Database is not configured for this installation.');
     } else {
         // Check if schema_migrations table exists (canonical migrations applied)
@@ -325,6 +352,7 @@ try {
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
     http_response_code(503);
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, "Database connection failed.\n"); exit(1); }
     die("Database connection failed. Please check your configuration and ensure migrations have been applied.");
 }
 

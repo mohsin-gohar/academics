@@ -10,7 +10,7 @@
                 <div class="card-body">
                     <h5 class="card-title">{{ $student->full_name }}</h5>
                     <p class="card-text">{{ $student->student_number }}</p>
-                    <p class="card-text"><small>Class: {{ optional($student->user)->grade_level ?? 'N/A' }}</small></p>
+                    <p class="card-text"><small>Class: {{ $membership?->classModel?->class_name ?? 'Not assigned' }}@if($membership?->section) · {{ $membership->section->section_name }}@endif</small></p>
                 </div>
             </div>
         </div>
@@ -18,7 +18,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between">
                     <h5 class="mb-0">Student Information</h5>
-                    <small>School: {{ optional($school)->school_name ?? 'N/A' }}</small>
+                    <small>School: {{ $student->school?->school_name ?? 'N/A' }}</small>
                 </div>
                 <div class="card-body">
                     <p><strong>Date of Birth:</strong> {{ $student->date_of_birth ? $student->date_of_birth->format('M d, Y') : 'Not specified' }}</p>
@@ -53,9 +53,9 @@
                 <!-- Attendance Tab -->
                 <div class="tab-pane fade show active" id="attendance">
                     <h5>Attendance Summary</h5>
-                    <p>Present: {{ optional($attendanceData)->present ?? 0 }}</p>
-                    <p>Absent: {{ optional($attendanceData)->absent ?? 0 }}</p>
-                    <p>Total: {{ optional($attendanceData)->total ?? 0 }}</p>
+                    <p>Present: {{ $attendanceData['present'] ?? 0 }}</p>
+                    <p>Absent: {{ $attendanceData['absent'] ?? 0 }}</p>
+                    <p>Total: {{ $attendanceData['total'] ?? 0 }}</p>
                     
                     <div class="mt-3">
                         <h6>Attendance History</h6>
@@ -68,10 +68,10 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (optional($attendanceData)->attendances ?? collect() as $att)
+                                    @foreach ($attendanceData['attendances'] ?? collect() as $att)
                                     <tr>
                                         <td>{{ $att->attendance_date->format('M d, Y') }}</td>
-                                        <td><span class="badge bg-{{ $att->status == 'Present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
+                                        <td><span class="badge bg-{{ $att->status == 'present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -83,37 +83,14 @@
                 <!-- Grades Tab -->
                 <div class="tab-pane fade" id="grades">
                     <h5>Recent Grades</h5>
-                    @if (empty($grades))
-                    <p>No grades recorded.</p>
-                    @else
-                    <div class="table-responsive">
-                        <table class="table table-hover small">
-                            <thead>
-                                <tr>
-                                    <th>Subject</th>
-                                    <th>Grade</th>
-                                    <th>Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($grades as $grade)
-                                <tr>
-                                    <td>{{ optional($grade->course)->course_name ?? 'N/A' }}</td>
-                                    <td>{{ $grade->letter_grade ?? $grade->grade ?? 'N/A' }}</td>
-                                    <td>{{ optional($grade->created_at)->format('M d, Y') }}</td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @endif
+                    @include('academic.partials.student-record', ['record' => $record])
                 </div>
 
                 <!-- Fees Tab -->
                 <div class="tab-pane fade" id="fees">
                     <h5>Fee Balance</h5>
-                    <p>Unpaid: ${{ number_format(optional($invoiceData)->totalUnpaid ?? 0, 2) }}</p>
-                    <p>Paid: ${{ number_format(optional($invoiceData)->totalPaid ?? 0, 2) }}</p>
+                    <p>Unpaid: PKR {{ number_format($invoiceData['totalUnpaid'] ?? 0, 2) }}</p>
+                    <p>Paid: PKR {{ number_format($invoiceData['totalPaid'] ?? 0, 2) }}</p>
                     
                     <div class="mt-3">
                         <h6>Invoices</h6>
@@ -128,12 +105,12 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($invoiceData->invoices ?? collect() as $invoice)
+                                    @foreach ($invoiceData['invoices'] ?? collect() as $invoice)
                                     <tr>
                                         <td>{{ $invoice->invoice_number }}</td>
                                         <td>{{ number_format($invoice->amount, 2) }}</td>
                                         <td><span class="badge bg-{{ match($invoice->status) { 'unpaid' => 'danger', 'overdue' => 'warning', 'paid' => 'success', default => 'secondary' } }}">{{ ucfirst($invoice->status) }}</span></td>
-                                        <td>{{ $invoice->due_date->format('M d, Y') }}</td>
+                                        <td>{{ $invoice->due_date?->format('M d, Y') }}</td>
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -145,7 +122,7 @@
                 <!-- Leave Tab -->
                 <div class="tab-pane fade" id="leave">
                     <h5>Leave Requests</h5>
-                    @if (empty($leaveRequests))
+                    @if ($leaveRequests->isEmpty())
                     <p>No leave requests.</p>
                     @else
                     <div class="table-responsive">

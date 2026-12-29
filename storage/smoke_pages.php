@@ -3,16 +3,19 @@
  * Page smoke test — logs in per role and loads every key page.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
+require_once __DIR__ . '/../tests/qa_runtime_credentials.php';
+try { requireIsolatedQaFixture(); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }
 require __DIR__ . '/../includes/functions.php';
 require __DIR__ . '/../includes/tenant.php';
 startSecureSession();
 require_once __DIR__ . '/../config/db.php';
 
 $base = getenv('ACADEMICS_BASE') ?: (getenv('EDUSPHERE_BASE') ?: 'http://127.0.0.1:8090');
+requireLoopbackQaUrl($base);
 $tmp = sys_get_temp_dir();
 $pass = 0; $fail = 0; $rows = [];
 
-function http(string $url, ?string $jar = null, array $post = null): array {
+function http(string $url, ?string $jar = null, ?array $post = null): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true,
@@ -100,7 +103,7 @@ if ($otherStudent <= 0 || $otherStudent === $sch1Student || $otherCourse <= 0 ||
     exit(1);
 }
 
-$super = login('admin@edusphere.com', 'Admin@123');
+$super = login(...qaFixtureCredentials('ADMIN'));
 foreach ([
     'super dashboard' => '/dashboard.php',
     'super schools' => '/admin/schools.php',
@@ -137,7 +140,7 @@ if ($platformOk) $pass++; else $fail++;
 $rows[] = ($platformOk ? 'PASS ' : 'FAIL ') . str_pad('super admin operational pages stay inside no school', 42)
     . ' students=' . $superStudents['code'] . ' search=' . $superSearch['code'] . ' events=' . $superEvents['code'];
 
-$schoolAdmin = login('schooladmin@sch001.com', 'School@123');
+$schoolAdmin = login(...qaFixtureCredentials('SCHOOL_ADMIN'));
 foreach ([
     'school admin dashboard' => '/school-admin/dashboard.php',
     'school admin users' => '/admin/users.php',
@@ -160,7 +163,7 @@ page('school admin cross-school course denied', '/courses/show.php?id=' . $other
 page('school admin cross-school task denied', '/tasks/show.php?id=' . $otherTask, $schoolAdmin, 403);
 page('school admin cross-school event denied', '/events/edit.php?id=' . $otherEvent, $schoolAdmin, 403);
 
-$teacher = login('teacher@sch001.com', 'Teacher@123');
+$teacher = login(...qaFixtureCredentials('TEACHER'));
 foreach ([
     'teacher dashboard' => '/dashboard.php',
     'teacher students' => '/students/index.php',
@@ -177,7 +180,7 @@ page('teacher cross-school student denied', '/students/show.php?id=' . $otherStu
 page('teacher cross-school course denied', '/courses/show.php?id=' . $otherCourse, $teacher, 403);
 page('teacher cross-school task denied', '/tasks/show.php?id=' . $otherTask, $teacher, 403);
 
-$student = login('student@sch001.com', 'Student@123');
+$student = login(...qaFixtureCredentials('STUDENT'));
 foreach ([
     'student dashboard' => '/dashboard.php',
     'student tasks' => '/tasks/index.php',
@@ -190,7 +193,7 @@ foreach ([
 studentCannotOpenOtherProfile('student cross-school profile redirects to own', $otherStudent, $sch1Student, $student);
 
 // Logout is state-changing: GET must be rejected and a valid CSRF POST must end the session.
-$logoutJar = login('admin@edusphere.com', 'Admin@123');
+$logoutJar = login(...qaFixtureCredentials('ADMIN'));
 $logoutDashboard = http($base . '/dashboard.php', $logoutJar);
 preg_match('/name="csrf_token"\\s+value="([a-f0-9]{64})"/', $logoutDashboard['body'], $logoutToken);
 $logoutGet = http($base . '/auth/logout.php', $logoutJar);
@@ -204,7 +207,7 @@ if ($logoutOk) $pass++; else $fail++;
 $rows[] = ($logoutOk ? 'PASS ' : 'FAIL ') . str_pad('logout requires CSRF POST', 42)
     . ' GET=' . $logoutGet['code'] . ' POST=' . $logoutPost['code'] . ' AFTER=' . $afterLogout['url'];
 
-$parent = login('parent@sch001.com', 'Parent@123');
+$parent = login(...qaFixtureCredentials('PARENT'));
 foreach ([
     'parent dashboard' => '/parent/dashboard.php',
     'parent children' => '/parent/children.php',

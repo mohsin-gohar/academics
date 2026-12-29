@@ -1,70 +1,15 @@
-# Laravel ERP - 5-Minute Hostinger Deployment Guide
+# Academics Laravel — Hostinger recovery quick start
 
-## Step 1: Upload Files
-- Upload all Laravel files to your Hostinger directory
-- OR use Hostinger's file manager or FTP
+**The repository root is a different, legacy PHP application. Deploy the `laravel/` application only.** The existing InfinityFree workflow does not deploy Laravel to Hostinger.
 
-## Step 2: Set DocumentRoot
-- Point your domain to: `/public/` folder
-- In Hostinger Panel: Domain → Manage → Document Root
-- Set to: `public_html/your-project/public` or just `public` if root
+This is an upgrade/recovery checklist, not a destructive reinstall. Do not run commands until the hosting site, application directory, existing database type and backups are confirmed.
 
-## Step 3: Configure Environment
-```bash
-# In your Hostinger terminal or via FTP:
-cp .env.example .env  # or use your .env.production
+1. In hPanel, open the exact Academics website, inspect the web root and private error log, and verify the PHP runtime and MySQL database assigned to it. Back up the current files (including private configuration) and database; verify a restore path.
+2. Stage only the contents of `laravel/` in a private application directory. Serve only its `public/` contents through `public_html`; use a supported document root or a reviewed front controller with the correct private application path. Do not expose the root PHP app, .env, vendor, logs, migrations, or source code.
+3. Preserve the existing Laravel APP_KEY and production database. Verify whether existing records are in the legacy PHP schema or Laravel schema before any migration. Legacy databases need a reviewed migration into a separate Laravel staging database and reconciliation.
+4. Install locked production dependencies in staging: `composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction`. Use the PHP version supported by Composer's lockfile; check platform requirements.
+5. Configure production environment securely (see checklist). From the actual Laravel directory, run `php artisan config:clear`, then `php artisan academics:preflight` and `php artisan migrate:status`. Inspect outstanding migrations in a backup clone first; run only reviewed forward migrations if compatible. Never regenerate the key or refresh/seed live data.
+6. Run the automated suite on staging/test data, verify all role workflows, mail/reset, assets, mobile layouts, and financial integrity. Do not switch traffic to staging until release blockers are resolved.
+7. After verified backup and approval, atomically switch the web root, build configuration/route/view caches, smoke-test, and retain a rollback copy.
 
-# Generate application key:
-php artisan key:generate
-
-# Edit .env with your settings:
-APP_NAME="Academics ERP"
-APP_DEBUG=false
-APP_URL=https://yourdomain.com
-
-# Database settings:
-DB_DATABASE=your_db_name
-DB_USERNAME=your_db_user
-DB_PASSWORD=your_db_password
-```
-
-## Step 3: Run Migrations
-```bash
-php artisan migrate --force
-```
-This will create all 22 tables including announcements and notifications.
-
-## Step 4: Cache Configuration
-```bash
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-## Step 5: Set Permissions
-```bash
-chmod -R 755 .
-chmod -R 775 storage/
-chmod -R 775 bootstrap/cache/
-```
-
-## Step 6: Install SSL
-- Go to Hostinger → Security → Let's Encrypt SSL
-- Or use your preferred method
-- Update APP_URL to https://
-
-## Step 7: Add Cron Job
-- Hostinger Panel → Cron Jobs
-- Add: `* * * * * cd /path-to && php artisan schedule:run >> /dev/null 2>&1`
-- Set to: Minute
-
-## Step 8: Test
-- Visit your domain
-- Login with demo credentials (if set up) or create first school
-- Test all 10 roles
-- Verify tenant isolation
-
-## ✅ You're Done!
-All 212 tests pass, 10 roles work, tenant isolation verified.
-
-**Need help?** Check the DEPLOYMENT_CHECKLIST.md for complete details.
+See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for safe commands and configuration.

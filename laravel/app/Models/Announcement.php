@@ -17,6 +17,7 @@ class Announcement extends Model
         'target_roles',
         'priority',
         'is_active',
+        'is_public',
         'start_date',
         'end_date',
         'created_by',
@@ -26,6 +27,7 @@ class Announcement extends Model
         'target_roles' => 'string',
         'priority' => 'string',
         'is_active' => 'boolean',
+        'is_public' => 'boolean',
         'start_date' => 'datetime',
         'end_date' => 'datetime',
     ];

@@ -1,4 +1,6 @@
 # Academics — Premium Student Management System (SMS)
+> **Release note (December 2026):** This repository contains **two separate applications**. This root README documents the legacy plain-PHP assignment; the current expanded school ERP candidate is in [laravel/](laravel/README.md). Deploy the Laravel application only using its [deployment checklist](laravel/deployment/DEPLOYMENT_CHECKLIST.md) and an isolated, reconciled database. Earlier audit reports and completion markers are historical, not proof of current live deployment or full coverage. Real MySQL, SMTP, Clerk production, Cloudflare DNS and live Hostinger acceptance are separate release gates. See the [current staged auth release guide](docs/ACADEMICS_CLERK_CLOUDFLARE_RELEASE.md).
+
 > **Academic Level:** Aptech Academic Assignment & Commercial SaaS Prototype  
 > **Core Stack:** Plain PHP 8.2+, MySQL 8+ / MariaDB, PDO, Bootstrap 5 CDN, Vanilla JavaScript, Fetch API, HTML5/CSS3
 
@@ -543,7 +545,7 @@ When presenting this project to your instructor or examiner, highlight these key
 2. **Demonstrate Asynchronous UX**: Open `tasks/index.php`, type into the search bar, change the priority filter, and demonstrate that the table updates instantly via Fetch API without refreshing the browser.
 3. **Showcase Inline Status Updates**: Change a task status dropdown in the table and point out the real-time toast alert and database sync.
 4. **Walk Through Security**: Show the examiner `tests/SecurityTest.php` and explain how PDO parameterized statements prevent SQL injection and how `safeCsvCell` prevents CSV formula injection.
-5. **Run the Test Suite**: Execute `php tests/run_tests.php` live in front of the instructor to prove 100% test coverage.
+5. **Run the Test Suite**: Execute `php tests/run_tests.php` live in front of the instructor to demonstrate the available test suite and report its actual pass/fail results; passing tests do not establish 100% coverage.
 
 ---
 

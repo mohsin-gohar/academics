@@ -68,6 +68,12 @@ class School extends Model
         return true;
     }
 
+    public function scopeAccessible($query)
+    {
+        return $query->where('is_active', true)->whereNotIn('status', ['suspended','disabled'])
+            ->where(fn ($q) => $q->where('status','!=','trial')->orWhereNull('trial_ends_at')->orWhere('trial_ends_at','>=',now()));
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(SchoolSubscription::class);

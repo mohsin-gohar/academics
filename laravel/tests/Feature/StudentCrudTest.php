@@ -12,7 +12,7 @@ class StudentCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_create_student(): void
     {
         $school = School::create([
@@ -54,7 +54,7 @@ class StudentCrudTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_cannot_create_student(): void
     {
         $school = School::create([
@@ -83,7 +83,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_update_own_school_student(): void
     {
         $school = School::create([
@@ -134,7 +134,7 @@ class StudentCrudTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_cannot_update_another_schools_student(): void
     {
         $school1 = School::create([
@@ -182,7 +182,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_delete_own_school_student(): void
     {
         $school = School::create([
@@ -220,7 +220,7 @@ class StudentCrudTest extends TestCase
         $this->assertDatabaseMissing('students', ['id' => $student->id]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_cannot_delete_student(): void
     {
         $school = School::create([
@@ -255,7 +255,7 @@ class StudentCrudTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_creation_validates_required_fields(): void
     {
         $school = School::create([
@@ -282,7 +282,7 @@ class StudentCrudTest extends TestCase
         $response->assertSessionHasErrors('email');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_number_is_school_scoped(): void
     {
         $school1 = School::create([
@@ -328,6 +328,8 @@ class StudentCrudTest extends TestCase
             'status' => 'Active',
         ]);
 
+        // Independent school login must not inherit the preceding school's session.
+        $this->flushSession();
         $this->actingAs($admin2)->post('/student/students', [
             'full_name' => 'Student Two',
             'email' => 's2@example.com',
@@ -338,11 +340,11 @@ class StudentCrudTest extends TestCase
         // Both schools can have STU-2026-001 (school-scoped)
         $this->assertDatabaseHas('students', [
             'school_id' => $school1->id,
-            'student_number' => 'STU-2026-001',
+            'student_number' => 'STU-'.date('Y').'-001',
         ]);
         $this->assertDatabaseHas('students', [
             'school_id' => $school2->id,
-            'student_number' => 'STU-2026-001',
+            'student_number' => 'STU-'.date('Y').'-001',
         ]);
     }
 }

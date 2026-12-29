@@ -16,10 +16,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'enforce.session' => EnforceSession::class,
             'role' => RoleMiddleware::class,
+            'parent.only' => \App\Http\Middleware\ParentOnly::class,
+            'turnstile' => \App\Http\Middleware\RequireTurnstile::class,
         ]);
 
+        $middleware->web(prepend: [\App\Http\Middleware\PrivateWebResponse::class]);
         $middleware->web(append: [
             EnforceSession::class,
+            \App\Http\Middleware\EnforceClerkSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

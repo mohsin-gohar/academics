@@ -19,6 +19,7 @@ class Result extends Model
         'rank',
         'comments',
         'published',
+        'outcome_status',
     ];
 
     public function school(): BelongsTo
@@ -33,6 +34,6 @@ class Result extends Model
 
     public function examination(): BelongsTo
     {
-        return $this->belongsTo(Examination::class);
+        return $this->belongsTo(Examination::class, 'exam_id');
     }
 }

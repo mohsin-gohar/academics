@@ -19,11 +19,14 @@ class LeaveRequest extends Model
         'reason',
         'status',
         'approved_by',
+        'submitted_by',
+        'decided_at',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
+        'decided_at' => 'datetime',
     ];
 
     public function school(): BelongsTo
@@ -34,6 +37,11 @@ class LeaveRequest extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function submittedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
     }
 
     public function approvedBy(): BelongsTo

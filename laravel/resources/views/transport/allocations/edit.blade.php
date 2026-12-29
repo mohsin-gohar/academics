@@ -10,7 +10,6 @@
             <form method="POST" action="{{ route('transport.allocations.update', $allocation->id) }}">
                 @csrf @method('PUT')
 
-                <input type="hidden" name="student_id" value="{{ $allocation->student_id }}">
 
                 <div class="row mb-3">
                     <div class="col-md-6">
@@ -20,7 +19,7 @@
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
                                     <option value="{{ $student->id }}" {{ $allocation->student_id == $student->id ? 'selected' : '' }}>
-                                        {{ $student->user->full_name }} ({{ $student->student_number }})
+                                        {{ $student->full_name }} ({{ $student->student_number }})
                                     </option>
                                 @endforeach
                             </select>
@@ -46,7 +45,7 @@
                             <select name="stop_id" id="stop_id" class="form-control" required>
                                 <option value="">Select Stop</option>
                                 @foreach ($stops as $stop)
-                                    <option value="{{ $stop->id }}" {{ $allocation->stop_id == $stop->id ? 'selected' : '' }}>{{ $stop->stop_name }}</option>
+                                    <option value="{{ $stop->id }}" {{ $allocation->stop_id == $stop->id ? 'selected' : '' }}>{{ $stop->stop_name }} (Route ID {{ $stop->route_id }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -54,7 +53,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="academic_session">Academic Session <span class="text-danger">*</span></label>
-                            <input type="text" name="academic_session" id="academic_session" class="form-control" value="{{ $allocation->academic_session }}" required>
+                            <input type="text" name="academic_session" id="academic_session" maxlength="20" class="form-control" value="{{ $allocation->academic_session }}" required>
                         </div>
                     </div>
                 </div>
@@ -73,7 +72,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary">Update Allocation</button>
-                <a href="{{ route('transport.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('transport.allocations.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

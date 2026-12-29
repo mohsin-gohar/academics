@@ -253,6 +253,28 @@ function consume_auto_login_token(PDO $pdo, string $token): ?array
     return $row;
 }
 
+/**
+ * Create a fresh authenticated auto-login session from the locked user row.
+ * The same current session revision checked by enforceSession is mandatory.
+ * This deliberately discards previous actor-specific session data.
+ */
+function auto_login_session_data(array $user): array
+{
+    return [
+        'user_id' => (int)$user['user_id'],
+        'user_name' => $user['full_name'],
+        'user_email' => $user['email'],
+        'user_role' => $user['role'],
+        'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
+        'logged_in' => true,
+        'last_activity' => time(),
+        'remember_me' => true,
+        'must_change_password' => ((int)($user['must_change_password'] ?? 0) === 1),
+        'session_version' => (int)($user['session_version'] ?? 1),
+        'auto_login_attempts' => 0,
+    ];
+}
+
 /* -------------------------------------------------------------------------
  * Audit logging with tenant awareness
  * ---------------------------------------------------------------------- */

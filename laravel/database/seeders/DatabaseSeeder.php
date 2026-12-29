@@ -10,6 +10,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // The historical fixtures use shared demo credentials. Never seed
+        // them on a deployed or staging environment.
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \LogicException('Demo seeding is restricted to local and testing environments.');
+        }
+        $ownerPassword = getenv('ACADEMICS_FIXTURE_OWNER_PASSWORD');
+        $rolePassword = getenv('ACADEMICS_FIXTURE_ROLE_PASSWORD');
+        if (! is_string($ownerPassword) || ! is_string($rolePassword)
+            || strlen($ownerPassword) < 16 || strlen($rolePassword) < 16
+            || hash_equals($ownerPassword, $rolePassword)) {
+            throw new \LogicException('Set distinct random local fixture passwords (at least 16 characters) before seeding.');
+        }
         $now = now();
         $today = $now->toDateString();
 
@@ -20,7 +32,7 @@ class DatabaseSeeder extends Seeder
                 'school_id' => null,
                 'full_name' => 'Platform Super Admin',
                 'email' => $superAdminEmail,
-                'password' => Hash::make('Acad#b981e86f9c9Z!'),
+                'password' => Hash::make($ownerPassword),
                 'role' => 'super_admin',
                 'is_active' => 1,
                 'created_at' => $now,
@@ -28,7 +40,7 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $demoHash = Hash::make('ClientDemo#2026!');
+        $demoHash = Hash::make($rolePassword);
 
         $schoolsData = [
             [

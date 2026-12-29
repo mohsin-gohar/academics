@@ -3,6 +3,7 @@
 @section('content')
 <div class="container-fluid">
     <h2 class="mt-4">Parent Dashboard</h2>
+    <x-dashboard-insights :insights="$insights" />
 
     <!-- Summary Stats -->
     <div class="row mb-4">

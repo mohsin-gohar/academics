@@ -1,3 +1,12 @@
+<?php
+// Initialize the session and helpers before sending HTML or CSRF cookies.
+require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/config/db.php';
+startSecureSession();
+$is_public = true;
+$success = ($_GET['contact_success'] ?? '') === '1';
+$error = is_string($_GET['contact_error'] ?? null) ? $_GET['contact_error'] : '';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

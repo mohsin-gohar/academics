@@ -20,9 +20,10 @@ class PublicSiteController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $schools = $this->queryActiveSchools($q);
-        $totalStudents = Student::where('status', 'Active')->count();
-        $totalTeachers = User::where('role', 'teacher')->where('is_active', 1)->count();
-        $totalCourses = Course::where('status', 'Active')->count();
+        $ids = $schools->pluck('id');
+        $totalStudents = Student::whereIn('school_id', $ids)->where('status', 'Active')->count();
+        $totalTeachers = User::whereIn('school_id', $ids)->where('role', 'teacher')->where('is_active', 1)->count();
+        $totalCourses = Course::whereIn('school_id', $ids)->where('status', 'Active')->count();
 
         return view('public.home', compact('schools', 'q', 'totalStudents', 'totalTeachers', 'totalCourses'));
     }
@@ -40,7 +41,7 @@ class PublicSiteController extends Controller
         $key = trim((string) ($identifier ?: $request->query('code', '')));
         abort_if($key === '', 404);
 
-        $school = School::where('is_active', 1)
+        $school = School::accessible()
             ->where(function ($q) use ($key) {
                 $q->where('school_code', strtoupper($key))
                   ->orWhere('subdomain', strtolower($key));
@@ -55,10 +56,10 @@ class PublicSiteController extends Controller
 
         $studentCount = Student::where('school_id', $school->id)->where('status', 'Active')->count();
         $teacherCount = User::where('school_id', $school->id)->where('role', 'teacher')->where('is_active', 1)->count();
-        $courseCount = Course::where('school_id', $school->id)->count();
+        $courseCount = Course::where('school_id', $school->id)->where('status','Active')->count();
 
         $events = SchoolEvent::where('school_id', $school->id)
-            ->where('status', '!=', 'Cancelled')
+            ->where('is_public', true)->where('status', '!=', 'Cancelled')
             ->whereDate('event_date', '>=', now()->toDateString())
             ->orderBy('event_date')
             ->limit(6)
@@ -66,7 +67,8 @@ class PublicSiteController extends Controller
 
         $announcements = Announcement::where('school_id', $school->id)
             ->where('is_active', 1)
-            ->where('target_roles', 'all')
+            ->where('target_roles', 'all')->where('is_public',true)
+            ->where('start_date','<=',now())->where(fn($q)=>$q->whereNull('end_date')->orWhere('end_date','>=',now()))
             ->orderByDesc('created_at')
             ->limit(3)
             ->get();
@@ -85,12 +87,12 @@ class PublicSiteController extends Controller
         $schools = $this->queryActiveSchools('');
         $selectedSchool = null;
         if ($code !== '') {
-            $selectedSchool = School::where('school_code', $code)->where('is_active', 1)->first();
+            $selectedSchool = School::accessible()->where('school_code', $code)->firstOrFail();
         }
 
         $eventsQuery = SchoolEvent::query()
             ->with('school')
-            ->where('status', '!=', 'Cancelled');
+            ->where('is_public', true)->where('status', '!=', 'Cancelled');
 
         if ($selectedSchool) {
             $eventsQuery->where('school_id', $selectedSchool->id);
@@ -129,8 +131,11 @@ class PublicSiteController extends Controller
             'message' => ['required', 'string', 'min:10', 'max:3000'],
         ]);
 
-        if (Schema::hasTable('contact_messages')) {
-            DB::table('contact_messages')->insert([
+        if (!empty($data['school_id']) && !School::accessible()->whereKey($data['school_id'])->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['school_id'=>'School is unavailable.']);
+        }
+        abort_unless(Schema::hasTable('contact_messages'), 503, 'Contact service is temporarily unavailable.');
+        DB::table('contact_messages')->insert([
                 'school_id' => $data['school_id'] ?? null,
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -140,22 +145,14 @@ class PublicSiteController extends Controller
                 'status' => 'new',
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
-        }
+        ]);
 
-        return back()->with('success', 'Thank you! Your message has been received and our team will respond shortly.');
+        return back()->with('success', 'Thank you. Your message has been saved for review.');
     }
 
     protected function queryActiveSchools(string $q)
     {
-        return School::query()
-            ->where('is_active', 1)
-            ->whereNotIn('status', ['suspended', 'disabled'])
-            ->where(function ($sub) {
-                $sub->where('status', '!=', 'trial')
-                    ->orWhereNull('trial_ends_at')
-                    ->orWhere('trial_ends_at', '>=', now());
-            })
+        return School::accessible()
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%' . $q . '%';
                 $query->where(function ($inner) use ($like) {

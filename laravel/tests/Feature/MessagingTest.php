@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Message;
 use App\Models\School;
+use App\Models\Student;
+use App\Models\ParentStudent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -12,7 +14,7 @@ class MessagingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function parent_can_send_message_to_student_in_same_school(): void
     {
         $school = School::create([
@@ -42,6 +44,13 @@ class MessagingTest extends TestCase
             'is_active' => 1,
         ]);
 
+        $child = Student::create([
+            'school_id' => $school->id, 'user_id' => $student->id,
+            'student_number' => 'STU-001', 'full_name' => 'Student',
+            'email' => 'student@example.com', 'enrollment_date' => today(), 'status' => 'Active',
+        ]);
+        ParentStudent::create(['school_id' => $school->id, 'parent_id' => $parent->id, 'student_id' => $child->id, 'relationship' => 'Parent']);
+
         $response = $this->actingAs($parent)->post('/parent/messages', [
             'receiver_type' => 'student',
             'receiver_id' => $student->id,
@@ -60,7 +69,7 @@ class MessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function parent_cannot_send_message_to_student_in_another_school(): void
     {
         $school1 = School::create([
@@ -115,7 +124,7 @@ class MessagingTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function parent_can_only_see_own_messages(): void
     {
         $school = School::create([
@@ -151,7 +160,7 @@ class MessagingTest extends TestCase
             'receiver_id' => $parent1->id,
             'content' => 'Only parent 1',
             'subject' => 'Private',
-            'status' => 'unread',
+            'read_status' => false,
         ]);
 
         Message::create([
@@ -160,7 +169,7 @@ class MessagingTest extends TestCase
             'receiver_id' => $parent2->id,
             'content' => 'Only parent 2',
             'subject' => 'Other',
-            'status' => 'unread',
+            'read_status' => false,
         ]);
 
         $response = $this->actingAs($parent1)->get('/parent/messages');
@@ -170,7 +179,7 @@ class MessagingTest extends TestCase
         $response->assertDontSee('Other');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function message_creation_requires_authentication(): void
     {
         $response = $this->post('/parent/messages', [
@@ -183,7 +192,7 @@ class MessagingTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function message_creation_validates_required_fields(): void
     {
         $school = School::create([

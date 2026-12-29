@@ -73,7 +73,7 @@ class Student extends Model
 
     public function leaveRequests(): HasMany
     {
-        return $this->hasMany(LeaveRequest::class);
+        return $this->hasMany(LeaveRequest::class, 'user_id', 'user_id');
     }
 
     public function grades(): HasMany

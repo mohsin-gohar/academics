@@ -22,7 +22,8 @@
                     <div class="col-md-3">
                         <select name="class_id" class="form-select">
                             <option value="">All Classes</option>
-                            @foreach ($sections->getCollection() as $section)
+                            @foreach ($classes as $class)
+                                <option value="{{ $class->id }}" @selected((string) request('class_id') === (string) $class->id)>{{ $class->class_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -53,13 +54,13 @@
                     <tbody>
                         @foreach ($sections as $section)
                         <tr>
-                            <td>{{ $sections->iterationNumber($section) }}</td>
+                            <td>{{ $sections->firstItem() + $loop->index }}</td>
                             <td>{{ $section->section_code }}</td>
                             <td>{{ $section->section_name }}</td>
                             <td>{{ $section->classModel->class_name ?? '-' }}</td>
                             <td>{{ $section->capacity ?? '-' }}</td>
                             <td>{{ $section->room ?? '-' }}</td>
-                            <td>Active</td>
+                            <td>{{ $section->classModel?->status ?? 'Unavailable' }}</td>
                             <td>
                                 <a href="{{ route('academic.sections.edit', $section->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
                                 <form action="{{ route('academic.sections.destroy', $section->id) }}" method="POST" class="d-inline"

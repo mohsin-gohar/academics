@@ -17,7 +17,7 @@
                             <select name="student_id" id="student_id" class="form-control" required>
                                 <option value="">Select Student</option>
                                 @foreach ($students as $student)
-                                    <option value="{{ $student->id }}">{{ $student->user->full_name }} ({{ $student->student_number }})</option>
+                                    <option value="{{ $student->id }}">{{ $student->full_name }} ({{ $student->student_number }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -42,7 +42,7 @@
                             <select name="stop_id" id="stop_id" class="form-control" required>
                                 <option value="">Select Stop</option>
                                 @foreach ($stops as $stop)
-                                    <option value="{{ $stop->id }}">{{ $stop->stop_name }}</option>
+                                    <option value="{{ $stop->id }}">{{ $stop->stop_name }} (Route ID {{ $stop->route_id }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -50,7 +50,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="academic_session">Academic Session <span class="text-danger">*</span></label>
-                            <input type="text" name="academic_session" id="academic_session" class="form-control" required>
+                            <input type="text" name="academic_session" id="academic_session" maxlength="20" class="form-control" required>
                         </div>
                     </div>
                 </div>
@@ -69,7 +69,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary">Create Allocation</button>
-                <a href="{{ route('transport.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('transport.allocations.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

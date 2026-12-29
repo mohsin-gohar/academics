@@ -86,7 +86,7 @@
                             <label for="instructor_id">Instructor</label>
                             <select name="instructor_id" id="instructor_id" class="form-control">
                                 <option value="">Select Instructor</option>
-                                @foreach (App\Models\User::where('role', 'teacher')->where('school_id', Auth::user()->school_id)->get() as $instructor)
+                                @foreach (App\Models\User::where('role', 'teacher')->where('school_id', Auth::user()->school_id)->where('is_active', true)->when(Auth::user()->isTeacher(), fn ($q) => $q->whereKey(Auth::id()))->get() as $instructor)
                                     <option value="{{ $instructor->id }}">{{ $instructor->full_name }}</option>
                                 @endforeach
                             </select>
@@ -95,7 +95,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary">Create Course</button>
-                <a href="{{ route('teacher.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('teacher.courses.index') }}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>

@@ -62,7 +62,7 @@ class Invoice extends Model
 
     public function getBalanceAttribute(): float
     {
-        return max(0, (float) $this->amount - $this->payments->sum('amount'));
+        return max(0, (int) round((float) $this->amount * 100) - (int) round((float) $this->payments->sum('amount') * 100)) / 100;
     }
 
     public const STATUSES = ['unpaid', 'paid', 'overdue', 'cancelled'];

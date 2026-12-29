@@ -4,26 +4,31 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ForgotPasswordController extends Controller
 {
     public function create()
     {
-        return view('auth.forgot-password');
+        return view('auth.forgot-password', ['demoMode' => config('app.academics_demo') === true]);
     }
 
     public function store(ForgotPasswordRequest $request): RedirectResponse
     {
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        if (config('app.academics_demo') === true) {
+            return redirect()->route('password.request')->withErrors(['email' => 'Email password recovery is unavailable in this demo. Existing accounts can sign in with their current password.']);
+        }
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', __($status))
-            : back()->withErrors(['email' => __($status)]);
+        try {
+            Password::sendResetLink(array_merge($request->only('email'), ['is_active' => 1]));
+        } catch (TransportExceptionInterface|\InvalidArgumentException) {
+            // Do not disclose a delivery failure for one address or log PII/credentials.
+            Log::warning('Password recovery email transport unavailable.');
+        }
+
+        return back()->with('success', 'If an active account exists and email delivery is available, a password reset link will arrive.');
     }
 }

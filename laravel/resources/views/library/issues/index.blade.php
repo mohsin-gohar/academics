@@ -7,6 +7,7 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Book Issues</h5>
+            <a href="{{ route('library.issues.create') }}" class="btn btn-primary">Issue Book</a>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -27,9 +28,9 @@
                         @foreach ($issues as $index => $issue)
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td>{{ $issue->copy->book->title }}</td>
-                            <td>{{ $issue->member->full_name }}</td>
-                            <td>{{ $issue->issuedBy->full_name }}</td>
+                            <td>{{ $issue->copy?->book?->title ?? 'Unavailable' }}</td>
+                            <td>{{ $issue->member?->full_name ?? 'Unavailable' }}</td>
+                            <td>{{ $issue->issuedBy?->full_name ?? 'Unavailable' }}</td>
                             <td>{{ $issue->issued_at ? $issue->issued_at->format('M d, Y') : '—' }}</td>
                             <td>{{ $issue->due_date ? $issue->due_date->format('M d, Y') : '—' }}</td>
                             <td>

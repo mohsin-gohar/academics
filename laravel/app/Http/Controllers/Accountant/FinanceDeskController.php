@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Accountant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\ActivityLog;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 class FinanceDeskController extends Controller
 {
@@ -18,22 +21,21 @@ class FinanceDeskController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $kpi = [
-            'unpaid' => Invoice::where('school_id', $schoolId)
-                ->whereIn('status', ['unpaid', 'overdue'])
-                ->sum('amount'),
-            'collected' => Payment::where('school_id', $schoolId)->sum('amount'),
-            'overdue' => Invoice::where('school_id', $schoolId)
-                ->where('status', 'overdue')->count(),
-        ];
-
         $openInvoices = Invoice::where('school_id', $schoolId)
             ->whereIn('status', ['unpaid', 'overdue'])
-            ->with(['student', 'payments'])
+            ->with(['student' => fn ($q) => $q->where('school_id', $schoolId), 'payments' => fn ($q) => $q->where('school_id', $schoolId)])
             ->orderBy('due_date', 'asc')
             ->get();
 
-        return view('accountant.finance-desk', compact('user', 'kpi', 'openInvoices'));
+        $kpi = [
+            'unpaid' => $openInvoices->sum('balance'),
+            'collected' => Payment::where('school_id', $schoolId)->whereHas('invoice', fn ($q) => $q->where('school_id', $schoolId))->sum('amount'),
+            'overdue' => $openInvoices->filter(fn ($invoice) => $invoice->balance > 0 && $invoice->due_date?->lt(today()))->count(),
+        ];
+
+        $submissionKey = (string) Str::uuid();
+
+        return view('accountant.finance-desk', compact('user', 'kpi', 'openInvoices', 'submissionKey'));
     }
 
     public function create(): View
@@ -44,9 +46,7 @@ class FinanceDeskController extends Controller
         // Authorization: only accountant, principal, or admin can create fees
         Gate::authorize('fees.manage', $user);
 
-        $students = \App\Models\User::where('school_id', $schoolId)
-            ->where('role', 'student')
-            ->with('studentProfile')
+        $students = \App\Models\Student::where('school_id', $schoolId)
             ->orderBy('full_name')
             ->get();
 
@@ -63,18 +63,16 @@ class FinanceDeskController extends Controller
         $data = $request->validate([
             'student_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'due_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
 
         $student = \App\Models\Student::where('school_id', $schoolId)
-            ->where(function ($q) use ($data) {
-                $q->where('id', $data['student_id'])->orWhere('user_id', $data['student_id']);
-            })
+            ->where('id', $data['student_id'])
             ->firstOrFail();
 
-        $invoiceNumber = 'INV-' . $schoolId . '-' . now()->format('ymdHis') . '-' . random_int(10, 99);
+        $invoiceNumber = 'INV-' . Str::upper(Str::random(24));
 
         Invoice::create([
             'school_id' => $schoolId,
@@ -83,6 +81,7 @@ class FinanceDeskController extends Controller
             'title' => $data['title'],
             'amount' => $data['amount'],
             'due_date' => $data['due_date'],
+            'issued_at' => now(),
             'status' => 'unpaid',
             'notes' => $data['notes'] ?? null,
             'created_by' => $user->id,
@@ -97,35 +96,54 @@ class FinanceDeskController extends Controller
         $schoolId = $user->school_id;
 
         // Authorization: only accountant, principal, or admin can record payments
-        Gate::authorize('fees.manage', $user);
+        Gate::authorize('payments.record');
 
         $request->validate([
             'invoice_id' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', 'in:cash,bank,cheque'],
             'reference' => ['nullable', 'string', 'max:100'],
+            'idempotency_key' => ['required', 'uuid'],
         ]);
 
-        $invoice = Invoice::where('school_id', $schoolId)
-            ->where('id', $request->invoice_id)
-            ->whereIn('status', ['unpaid', 'overdue'])
-            ->lockForUpdate()
-            ->first();
+        try {
+            DB::transaction(function () use ($schoolId, $request, $user) {
+            $invoice = Invoice::where('school_id', $schoolId)
+                ->where('id', $request->invoice_id)
+                ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId))
+                ->lockForUpdate()
+                ->first();
 
-        if (! $invoice) {
-            return back()->withErrors(['invoice_id' => 'Invoice not found or already settled.']);
-        }
-
-        DB::transaction(function () use ($invoice, $request, $user) {
-            // Re-calculate outstanding inside transaction with row lock
-            $alreadyPaid = $invoice->payments->sum('amount');
-            $outstanding = $invoice->amount - $alreadyPaid;
-            if ($request->amount > $outstanding) {
-                throw new \Exception('Amount exceeds outstanding balance.');
+            if (! $invoice) {
+                throw ValidationException::withMessages(['invoice_id' => 'Invoice not found in your school.']);
             }
 
-            Payment::create([
+            // Retry of an already recorded receipt is safe, including a fully paid invoice.
+            $existing = Payment::where('school_id', $schoolId)->where('idempotency_key', $request->idempotency_key)->first();
+            if ($existing) {
+                if ((int) $existing->invoice_id !== (int) $invoice->id
+                    || (int) round((float) $existing->amount * 100) !== (int) round((float) $request->amount * 100)
+                    || $existing->payment_date->toDateString() !== \Illuminate\Support\Carbon::parse($request->payment_date)->toDateString()
+                    || $existing->method !== $request->method || $existing->reference !== $request->reference) {
+                    throw ValidationException::withMessages(['idempotency_key' => 'This receipt was already recorded with different details. Reload the form.']);
+                }
+                return;
+            }
+
+            if (! in_array($invoice->status, ['unpaid', 'overdue'], true)) {
+                throw ValidationException::withMessages(['invoice_id' => 'Invoice is already settled or cancelled.']);
+            }
+
+            // Compare currency in integer minor units to avoid floating-point rounding.
+            $alreadyPaid = (int) round((float) $invoice->payments()->where('school_id', $schoolId)->sum('amount') * 100);
+            $outstanding = (int) round((float) $invoice->amount * 100) - $alreadyPaid;
+            $amount = (int) round((float) $request->amount * 100);
+            if ($amount > $outstanding) {
+                throw ValidationException::withMessages(['amount' => 'Amount exceeds outstanding balance.']);
+            }
+
+            $payment = Payment::create([
                 'school_id' => $invoice->school_id,
                 'invoice_id' => $invoice->id,
                 'amount' => $request->amount,
@@ -133,10 +151,11 @@ class FinanceDeskController extends Controller
                 'method' => $request->method,
                 'reference' => $request->reference,
                 'received_by' => $user->id,
+                'idempotency_key' => $request->idempotency_key,
             ]);
+            ActivityLog::create(['user_id' => $user->id, 'action' => 'payment.record', 'entity_type' => 'payment', 'entity_id' => $payment->id, 'description' => 'Recorded offline payment.']);
 
-            $totalPaid = $invoice->fresh()->payments->sum('amount');
-            if ($totalPaid >= $invoice->amount - 0.005) {
+            if ($amount === $outstanding) {
                 $invoice->update([
                     'status' => 'paid',
                     'paid_at' => now(),
@@ -144,7 +163,10 @@ class FinanceDeskController extends Controller
                     'transaction_ref' => $request->reference,
                 ]);
             }
-        });
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages(['idempotency_key' => 'This receipt was already submitted. Reload to check the recorded payment.']);
+        }
 
         return back()->with('success', 'Payment recorded successfully.');
     }

@@ -13,41 +13,29 @@ class NotificationsController extends Controller
     public function index(): View
     {
         $user = Auth::user();
-        $schoolId = $user->school_id;
-
-        $notifications = Notification::where(function ($q) use ($schoolId) {
-                $q->where('school_id', $schoolId)->orWhereNull('school_id');
-            })
-            ->where(function ($query) use ($user) {
-                $query->where('user_id', $user->id)->orWhereNull('user_id');
-            })
-            ->orderByDesc('created_at')
-            ->get();
-
+        $notifications = Notification::forRecipient($user)->orderByDesc('created_at')->orderByDesc('id')->paginate(30);
         return view('notifications.index', compact('user', 'notifications'));
     }
 
     public function markAsRead(string $id): RedirectResponse
     {
-        $user = Auth::user();
-        $notification = Notification::where('id', $id)
-            ->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)->orWhereNull('school_id');
-            })
-            ->firstOrFail();
-
-        $notification->update(['is_read' => true]);
-
+        $notification = Notification::forRecipient(Auth::user())->findOrFail($id);
+        if (! $notification->is_read) {
+            $notification->markAsRead();
+        }
         return back()->with('success', 'Notification marked as read.');
+    }
+
+    public function markAsUnread(string $id): RedirectResponse
+    {
+        $notification = Notification::forRecipient(Auth::user())->findOrFail($id);
+        $notification->markAsUnread();
+        return back()->with('success', 'Notification marked as unread.');
     }
 
     public function markAllAsRead(): RedirectResponse
     {
-        $user = Auth::user();
-        Notification::where('user_id', $user->id)
-            ->where('is_read', false)
-            ->update(['is_read' => true]);
-
+        Notification::forRecipient(Auth::user())->where('is_read', false)->update(['is_read' => true, 'read_at' => now()]);
         return back()->with('success', 'All notifications marked as read.');
     }
 }

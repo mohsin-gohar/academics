@@ -44,9 +44,13 @@
                             <td>{{ $announcement->created_at ? $announcement->created_at->format('M d, Y') : '—' }}</td>
                             <td>
                                 @if ($announcement->is_active)
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-secondary">Active</a>
+                                <div>{{ $announcement->is_public ? 'Public' : 'Internal' }}</div>
+                                @if($announcement->target_roles === 'all')
+                                    <form method="POST" action="{{ route('school-admin.announcements.visibility',$announcement->id) }}">@csrf<input type="hidden" name="is_public" value="{{ $announcement->is_public ? 0 : 1 }}"><button class="btn btn-sm btn-outline-primary">{{ $announcement->is_public ? 'Make internal' : 'Publish publicly (no private data)' }}</button></form>
+                                @endif
+                                <form method="POST" action="{{ route('school-admin.announcements.archive', $announcement->id) }}">@csrf <button type="submit" class="btn btn-sm btn-outline-secondary">Archive active announcement</button></form>
                                 @else
-                                <a href="javascript:void(0)" class="btn btn-sm btn-outline-danger">Inactive</a>
+                                <span class="badge bg-secondary">Archived</span>
                                 @endif
                             </td>
                         </tr>

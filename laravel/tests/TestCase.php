@@ -14,5 +14,13 @@ abstract class TestCase extends BaseTestCase
      *
      * @var string
      */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // HTTP feature tests are independent of front-end artifacts; a separate
+        // production build and Chromium suite exercise the real Vite assets.
+        $this->withoutVite();
+    }
+
     protected $baseUrl = 'http://localhost';
 }

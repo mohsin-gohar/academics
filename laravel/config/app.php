@@ -13,7 +13,10 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    // Explicit temporary-host demo mode. Never use for production certification.
+    'academics_demo' => env('ACADEMICS_DEMO_MODE', false),
+
+    'name' => env('APP_NAME', 'Academics ERP'),
 
     /*
     |--------------------------------------------------------------------------

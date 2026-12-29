@@ -12,7 +12,7 @@ class AcademicClassesTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_view_classes_index(): void
     {
         $school = School::create([
@@ -39,7 +39,7 @@ class AcademicClassesTest extends TestCase
         $response->assertViewIs('academic.classes.index');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_cannot_access_classes_index(): void
     {
         $school = School::create([
@@ -65,7 +65,7 @@ class AcademicClassesTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function principal_can_create_class(): void
     {
         $school = School::create([
@@ -98,14 +98,14 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('school_classes', [
+        $this->assertDatabaseHas('classes', [
             'class_code' => 'GRADE10',
             'class_name' => 'Grade 10',
             'school_id' => $school->id,
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function class_creation_requires_authentication(): void
     {
         $response = $this->post('/academic/classes', [
@@ -116,7 +116,7 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_update_class(): void
     {
         $school = School::create([
@@ -157,13 +157,13 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('school_classes', [
+        $this->assertDatabaseHas('classes', [
             'id' => $class->id,
             'class_name' => 'Grade 9 Updated',
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_cannot_update_another_schools_class(): void
     {
         $school1 = School::create([
@@ -210,7 +210,7 @@ class AcademicClassesTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_can_delete_own_school_class(): void
     {
         $school = School::create([
@@ -244,10 +244,10 @@ class AcademicClassesTest extends TestCase
         $response->assertRedirect('/academic/classes');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('school_classes', ['id' => $class->id]);
+        $this->assertDatabaseMissing('classes', ['id' => $class->id]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function class_code_is_unique_per_school(): void
     {
         $school = School::create([
@@ -285,7 +285,7 @@ class AcademicClassesTest extends TestCase
         $response->assertSessionHasErrors('class_code');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_cannot_access_another_schools_classes(): void
     {
         $school1 = School::create([

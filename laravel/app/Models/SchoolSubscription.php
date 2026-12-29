@@ -36,5 +36,12 @@ class SchoolSubscription extends Model
             && (!$this->expires_at || $this->expires_at->isFuture());
     }
 
+    /** Match isActive() at the exact expiry boundary without changing school access. */
+    public function scopeCurrentlyActive($query)
+    {
+        return $query->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+    }
+
     public const STATUSES = ['active', 'expired', 'cancelled'];
 }

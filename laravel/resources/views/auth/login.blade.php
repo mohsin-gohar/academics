@@ -30,10 +30,14 @@
             <input type="checkbox" name="remember" class="h-4 w-4 rounded border-gray-300 text-[#315EAA]"> Keep me signed in
         </label>
 
+        <x-turnstile action="login" />
         <button type="submit" class="ac-submit"><i class="fas fa-right-to-bracket"></i> Sign In</button>
 
         <p class="pt-4 text-center text-sm text-[#667085] border-t border-[#E5E8ED]">
             Launching a new school? <a href="{{ route('register') }}" class="font-semibold text-[#315EAA] hover:underline">Start your 30-day free trial</a>
         </p>
     </form>
+    @if(app(\App\Services\ClerkAuthentication::class)->configured())
+        <a href="{{ route('clerk.sign-in') }}" class="btn btn-outline-secondary w-100 mt-3">Sign in with Clerk</a>
+    @endif
 </x-guest-layout>

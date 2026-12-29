@@ -8,7 +8,7 @@
     $attPresent = \App\Models\Attendance::where('school_id', $sid)->whereDate('attendance_date', now()->toDateString())->whereIn('status', ['present', 'late'])->count();
     $attRate = $attTotal > 0 ? round(($attPresent / $attTotal) * 100) . '%' : '—';
     $recentStudents = \App\Models\Student::where('school_id', $sid)->latest('id')->limit(6)->get();
-    $upcomingEvents = \App\Models\SchoolEvent::where('school_id', $sid)->whereDate('event_date', '>=', now()->toDateString())->orderBy('event_date')->limit(5)->get();
+    $upcomingEvents = \App\Models\SchoolEvent::where('school_id', $sid)->whereDate('event_date', '>=', now()->toDateString())->where('status','!=','Cancelled')->orderBy('event_date')->limit(5)->get();
 @endphp
 <x-app-layout title="School Dashboard">
     <div class="space-y-6">
@@ -16,7 +16,7 @@
             <div>
                 <h2 class="text-2xl font-extrabold text-[#14243B]">{{ $school->school_name ?? 'School Dashboard' }}</h2>
                 <p class="text-sm text-[#667085] mb-0">
-                    Code: <strong>{{ $school->school_code ?? '—' }}</strong> &middot; {{ ucfirst($school->plan ?? 'pro') }} Plan
+                    Code: <strong>{{ $school->school_code ?? '—' }}</strong> &middot; {{ ucfirst($school->plan ?? 'basic') }} Plan
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -31,6 +31,8 @@
                 </a>
             </div>
         </div>
+
+        <x-dashboard-insights :insights="$insights" />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-[#E5E8ED]">

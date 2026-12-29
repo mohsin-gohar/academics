@@ -17,6 +17,7 @@ class DashboardController extends Controller
             abort(403, 'You do not have permission to access the Super Admin dashboard.');
         }
 
-        return view('super-admin.dashboard', compact('user'));
+        $insights = app(\App\Services\DashboardInsights::class)->forUser($user);
+        return view('super-admin.dashboard', compact('user', 'insights'));
     }
 }

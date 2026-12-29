@@ -6,6 +6,25 @@
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
+            <h3>Message school staff</h3>
+            <form method="POST" action="{{ route('parent.messages.send') }}">
+                @csrf
+                <input type="hidden" name="receiver_type" value="school_contact">
+                <label for="receiver-id">Recipient</label>
+                <select id="receiver-id" name="receiver_id" class="form-select" required>
+                    <option value="">Select recipient</option>
+                    @foreach($recipients as $recipient)
+                        <option value="{{ $recipient->id }}" @selected((string) old('receiver_id') === (string) $recipient->id)>{{ $recipient->full_name }} ({{ $recipient->role }})</option>
+                    @endforeach
+                </select>
+                <label for="message-subject">Subject</label><input id="message-subject" name="subject" class="form-control" maxlength="200" value="{{ old('subject') }}" required>
+                <label for="message-content">Message</label><textarea id="message-content" name="message" class="form-control" maxlength="5000" required>{{ old('message') }}</textarea>
+                <button type="submit" class="btn btn-primary mt-2">Send message</button>
+            </form>
+        </div>
+    </div>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
             <h6 class="text-muted mb-1">Total Messages</h6>
             <h3 class="fw-bold mb-0">{{ count($messages) }}</h3>
         </div>
@@ -29,7 +48,7 @@
                         <tbody>
                             @foreach ($messages as $message)
                             <tr>
-                                <td>{{ $message->content }}</td>
+                                <td><strong>{{ $message->subject }}</strong><br>{{ $message->content }}</td>
                                 <td><span class="badge bg-secondary">{{ $message->type ?? 'General' }}</span></td>
                                 <td>{{ optional($message->created_at)->format('M d, Y') }}</td>
                                 <td>

@@ -4,12 +4,15 @@
  * Run: php storage/verify_live.php
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
+require_once __DIR__ . '/../tests/qa_runtime_credentials.php';
+try { requireIsolatedQaFixture(); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }
 require __DIR__ . '/../includes/functions.php';
 require __DIR__ . '/../includes/tenant.php';
 startSecureSession();
 require __DIR__ . '/../config/db.php';
 
 $base = getenv('ACADEMICS_BASE') ?: (getenv('EDUSPHERE_BASE') ?: 'http://127.0.0.1:8090');
+requireLoopbackQaUrl($base);
 $tmp  = sys_get_temp_dir();
 $pass = 0; $fail = 0;
 $results = [];
@@ -20,7 +23,7 @@ function check(string $name, bool $ok, string $detail = ''): void {
     else     { $fail++; $results[] = "FAIL  $name" . ($detail ? "  [$detail]" : ''); }
 }
 
-function http(string $url, ?string $jar = null, array $post = null, bool $follow = true): array {
+function http(string $url, ?string $jar = null, ?array $post = null, bool $follow = true): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -68,11 +71,11 @@ function bodyHas(array $res, string $needle): bool {
 }
 
 $roles = [
-    'super_admin'  => ['admin@edusphere.com', 'Admin@123', 'dashboard.php', 'Dashboard'],
-    'school_admin' => ['schooladmin@sch001.com', 'School@123', 'school-admin/dashboard.php', 'Academics International School'],
-    'teacher'      => ['teacher@sch001.com', 'Teacher@123', 'dashboard.php', 'Dashboard'],
-    'student'      => ['student@sch001.com', 'Student@123', 'dashboard.php', 'Dashboard'],
-    'parent'       => ['parent@sch001.com', 'Parent@123', 'parent/dashboard.php', 'Parent Dashboard'],
+    'super_admin'  => array_merge(qaFixtureCredentials('ADMIN'), ['dashboard.php', 'Dashboard']),
+    'school_admin' => array_merge(qaFixtureCredentials('SCHOOL_ADMIN'), ['school-admin/dashboard.php', 'Academics International School']),
+    'teacher'      => array_merge(qaFixtureCredentials('TEACHER'), ['dashboard.php', 'Dashboard']),
+    'student'      => array_merge(qaFixtureCredentials('STUDENT'), ['dashboard.php', 'Dashboard']),
+    'parent'       => array_merge(qaFixtureCredentials('PARENT'), ['parent/dashboard.php', 'Parent Dashboard']),
 ];
 
 $jars = [];

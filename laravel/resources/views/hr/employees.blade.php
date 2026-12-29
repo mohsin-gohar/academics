@@ -32,7 +32,7 @@
                     <tbody>
                         @forelse ($employees as $index => $employee)
                         <tr>
-                            <td class="ps-4">{{ $index + 1 }}</td>
+                            <td class="ps-4">{{ $employees->firstItem() + $index }}</td>
                             <td class="font-monospace small fw-semibold">{{ $employee->employee_number }}</td>
                             <td class="fw-semibold">{{ optional($employee->user)->full_name ?? '—' }}</td>
                             <td class="text-muted small">{{ optional($employee->user)->email ?? '—' }}</td>
@@ -51,8 +51,8 @@
                                 <form action="{{ route('hr.employees.destroy', $employee->id) }}" method="POST" class="d-inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this employee profile?')">
-                                        <i class="fas fa-trash"></i>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Mark employee terminated? Existing records remain.')">
+                                        Mark terminated
                                     </button>
                                 </form>
                             </td>
@@ -67,5 +67,6 @@
             </div>
         </div>
     </div>
+    {{ $employees->links() }}
 </div>
 @endsection

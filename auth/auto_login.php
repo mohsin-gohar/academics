@@ -25,17 +25,19 @@ if ($_SESSION['auto_login_attempts'] > 5) {
 }
 
 // --- Validate token format (must be 64 hex chars = 256-bit hash) ---
-if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
+if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) {
     header('Location: login.php?error=' . urlencode('Invalid auto-login token format.'));
     exit;
 }
 
 // --- Consume token with atomic race-safe operation ---
 $hash = hash('sha256', $token);
+$versionColumn = dbTableHasColumn($pdo, 'users', 'session_version') ? ', u.session_version' : '';
+$schoolContext = saas_bootstrap_school_context($pdo);
 $pdo->beginTransaction();
 try {
     $st = $pdo->prepare("
-        SELECT c.*, u.is_active, u.must_change_password, u.school_id, u.role, u.email, u.full_name
+        SELECT c.user_id, u.is_active, u.must_change_password, u.school_id, u.role, u.email, u.full_name{$versionColumn}
         FROM user_redis_cache c
         JOIN users u ON u.id = c.user_id
         WHERE c.token_hash = ?
@@ -57,12 +59,32 @@ try {
     }
 
     $schoolId = $row['school_id'] !== null ? (int)$row['school_id'] : null;
+    if ($schoolContext && !isPlatformOperator((string)$row['role'], $schoolId)
+        && $schoolId !== (int)$schoolContext['id']) {
+        $pdo->rollBack();
+        header('Location: login.php?error=' . urlencode('This account belongs to a different school portal.'));
+        exit;
+    }
+    if (in_array((string)$row['role'], tenant_scoped_roles(), true) && $schoolId === null) {
+        $pdo->rollBack();
+        header('Location: login.php?error=' . urlencode('This school portal is not available right now.'));
+        exit;
+    }
     if ($schoolId !== null) {
         $school = school_by_id($pdo, $schoolId);
         if (!$school || !saas_school_is_accessible($school)) {
             $pdo->rollBack();
             header('Location: login.php?error=' . urlencode('This school portal is not available right now.'));
             exit;
+        }
+        if ($row['role'] === 'parent') {
+            $setting = $pdo->prepare("SELECT allow_parent_auto_login FROM school_settings WHERE school_id = ?");
+            $setting->execute([$schoolId]);
+            if ((int)$setting->fetchColumn() !== 1) {
+                $pdo->rollBack();
+                header('Location: login.php?error=' . urlencode('Auto-login is disabled for this school. Please sign in.'));
+                exit;
+            }
         }
     }
 
@@ -77,17 +99,11 @@ try {
     exit;
 }
 
-session_regenerate_id(true);
-$_SESSION['user_id']    = (int)$row['user_id'];
-$_SESSION['user_name']  = $row['full_name'];
-$_SESSION['user_email'] = $row['email'];
-$_SESSION['user_role']  = $row['role'];
-$_SESSION['school_id']  = $row['school_id'] !== null ? (int)$row['school_id'] : null;
-$_SESSION['logged_in']  = true;
-$_SESSION['last_activity'] = time();
-$_SESSION['remember_me'] = true;
-$_SESSION['must_change_password'] = ((int)($row['must_change_password'] ?? 0) === 1);
-$_SESSION['auto_login_attempts'] = 0;
+if (!session_regenerate_id(true)) {
+    header('Location: login.php?error=' . urlencode('Unable to create a secure session. Please sign in.'));
+    exit;
+}
+$_SESSION = auto_login_session_data($row);
 
 $pdo->prepare("UPDATE users SET last_login = NOW() WHERE id = ?")->execute([(int)$row['user_id']]);
 tenant_log($pdo, 'auto_login', 'user', (int)$row['user_id'], 'Signed in with a single-use auto-login token');

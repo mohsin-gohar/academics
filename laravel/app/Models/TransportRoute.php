@@ -42,12 +42,12 @@ class TransportRoute extends Model
 
     public function stops(): HasMany
     {
-        return $this->hasMany(TransportStop::class);
+        return $this->hasMany(TransportStop::class, 'route_id');
     }
 
     public function allocations(): HasMany
     {
-        return $this->hasMany(TransportAllocation::class);
+        return $this->hasMany(TransportAllocation::class, 'route_id');
     }
 
     public function activeAllocationCount(): int

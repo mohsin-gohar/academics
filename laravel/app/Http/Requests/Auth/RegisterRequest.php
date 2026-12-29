@@ -11,6 +11,16 @@ class RegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        foreach (['school_code','subdomain','school_email','admin_email'] as $field) {
+            if (is_string($this->input($field))) {
+                $value = trim($this->input($field));
+                $this->merge([$field => $field === 'school_code' ? strtoupper($value) : strtolower($value)]);
+            }
+        }
+    }
+
     public function rules(): array
     {
         return [

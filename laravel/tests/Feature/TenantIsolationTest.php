@@ -11,7 +11,7 @@ class TenantIsolationTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_cannot_access_another_schools_students(): void
     {
         $school1 = School::create([
@@ -56,7 +56,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function teacher_cannot_access_another_schools_students(): void
     {
         $school1 = School::create([
@@ -101,7 +101,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function super_admin_can_access_all_schools(): void
     {
         $school = School::create([
@@ -127,7 +127,7 @@ class TenantIsolationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function student_index_is_school_scoped(): void
     {
         $school1 = School::create([
@@ -182,7 +182,7 @@ class TenantIsolationTest extends TestCase
         $response->assertDontSee('School Two Student');
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function school_admin_cannot_access_another_schools_classes(): void
     {
         $school1 = School::create([

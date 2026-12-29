@@ -3,12 +3,15 @@
  * Write-flow verification: tenant stamping, cross-school access, school deactivation.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
+require_once __DIR__ . '/../tests/qa_runtime_credentials.php';
+try { requireIsolatedQaFixture(); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }
 require __DIR__ . '/../includes/functions.php';
 require __DIR__ . '/../includes/tenant.php';
 startSecureSession();
 require __DIR__ . '/../config/db.php';
 
 $base = getenv('ACADEMICS_BASE') ?: (getenv('EDUSPHERE_BASE') ?: 'http://127.0.0.1:8090');
+requireLoopbackQaUrl($base);
 $tmp = sys_get_temp_dir();
 $pass = 0; $fail = 0; $rows = [];
 
@@ -18,7 +21,7 @@ function check(string $name, bool $ok, string $detail = ''): void {
     $rows[] = ($ok ? 'PASS ' : 'FAIL ') . $name . ($detail !== '' ? "  [$detail]" : '');
 }
 
-function http(string $url, ?string $jar = null, array $post = null): array {
+function http(string $url, ?string $jar = null, ?array $post = null): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true,
@@ -52,7 +55,7 @@ $school2 = (int)$pdo->query("SELECT id FROM schools WHERE school_code='SCH002'")
 $stamp = time();
 
 // ---------------- School admin write flows ----------------
-$admin = login('schooladmin@sch001.com', 'School@123');
+$admin = login(...qaFixtureCredentials('SCHOOL_ADMIN'));
 $jar = $admin['jar'];
 check('School admin login for write tests', $admin['res']['code'] === 200);
 
@@ -105,7 +108,7 @@ $page = http("$base/admin/create_user.php", $jar);
 $teacherEmail = 'verify.teacher.' . $stamp . '@sch001.test';
 $res = http("$base/admin/create_user.php", $jar, [
     'csrf_token' => token($page['body']), 'full_name' => 'Verify Teacher ' . $stamp,
-    'email' => $teacherEmail, 'password' => 'Verify@123', 'role' => 'teacher', 'is_active' => '1',
+    'email' => $teacherEmail, 'password' => bin2hex(random_bytes(16)).'!Aa1', 'role' => 'teacher', 'is_active' => '1',
 ]);
 $u2 = $pdo->prepare("SELECT * FROM users WHERE email = ?");
 $u2->execute([$teacherEmail]);
@@ -126,7 +129,7 @@ $res = http("$base/admin/settings.php", $jar, [
 check('School admin can save school branding settings', strpos($res['body'], 'updated successfully') !== false);
 
 // ---------------- Super admin creates a school ----------------
-$super = login('admin@edusphere.com', 'Admin@123');
+$super = login(...qaFixtureCredentials('ADMIN'));
 $page = http("$base/admin/schools.php", $super['jar']);
 $newCode = 'VER' . substr((string)$stamp, -6);
 $newSubdomain = 'ver-' . substr((string)$stamp, -8);
@@ -160,22 +163,22 @@ if ($nsRow) {
 $sch2Student = (int)$pdo->query("SELECT st.id FROM students st JOIN users u ON u.id=st.user_id WHERE u.email='student@sch002.com' LIMIT 1")->fetchColumn();
 $sch2Task = (int)$pdo->query("SELECT id FROM tasks WHERE school_id = $school2 LIMIT 1")->fetchColumn();
 
-$parent = login('parent@sch001.com', 'Parent@123');
+$parent = login(...qaFixtureCredentials('PARENT'));
 $pRes = http("$base/students/show.php?id=" . $sch2Student, $parent['jar']);
 check('Parent cannot view another school child', strpos($pRes['url'], 'parent/children.php') !== false, $pRes['url']);
 $pTask = http("$base/tasks/show.php?id=" . $sch2Task, $parent['jar']);
 check('Parent cannot view another school task', strpos($pTask['url'], 'errors/403.php') !== false, $pTask['url']);
 
-$student = login('student@sch001.com', 'Student@123');
+$student = login(...qaFixtureCredentials('STUDENT'));
 $sRes = http("$base/tasks/show.php?id=" . $sch2Task, $student['jar']);
 check('Student cannot view another school task', strpos($sRes['url'], 'errors/403.php') !== false, $sRes['url']);
 
 // ---------------- School deactivation blocks login ----------------
 $pdo->prepare("UPDATE schools SET is_active = 0 WHERE id = ?")->execute([$school2]);
-$blocked = login('schooladmin@sch002.com', 'School@123');
+$blocked = login(...qaFixtureCredentials('SCHOOL_ADMIN'));
 check('Deactivated school login is blocked', strpos($blocked['res']['url'], 'login.php') !== false && strpos($blocked['res']['body'], 'disabled') !== false, $blocked['res']['url']);
 $pdo->prepare("UPDATE schools SET is_active = 1 WHERE id = ?")->execute([$school2]);
-$restored = login('schooladmin@sch002.com', 'School@123');
+$restored = login(...qaFixtureCredentials('SCHOOL_ADMIN'));
 check('Reactivated school login works again', strpos($restored['res']['url'], 'school-admin/dashboard.php') !== false, $restored['res']['url']);
 
 // ---------------- Cleanup verification rows ----------------
