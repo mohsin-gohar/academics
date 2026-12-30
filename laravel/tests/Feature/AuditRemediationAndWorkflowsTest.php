@@ -171,8 +171,20 @@ final class AuditRemediationAndWorkflowsTest extends TestCase
         $this->assertTrue(EmergencyAlert::visibleTo($emp)->where('title', 'Open Notice')->exists());
 
         // LeaveWorkflow ignores spoofed status in $data
-        $req = app(LeaveWorkflow::class)->submit($emp, ['leave_type' => 'Sick', 'start_date' => today()->toDateString(), 'end_date' => today()->toDateString(), 'reason' => 'Flu', 'status' => 'Approved']);
+        $req = app(LeaveWorkflow::class)->submit($emp, ['leave_type' => 'Medical', 'start_date' => today()->toDateString(), 'end_date' => today()->toDateString(), 'reason' => 'Flu', 'status' => 'Approved', 'approved_by' => $hr->id, 'decided_at' => now()]);
         $this->assertSame('Pending', $req->status);
+        $this->assertNull($req->approved_by);
+        $this->assertNull($req->decided_at);
+        try {
+            app(LeaveWorkflow::class)->submit($emp, [
+                'leave_type' => 'Sick', 'start_date' => today()->addDay()->toDateString(),
+                'end_date' => today()->addDay()->toDateString(), 'reason' => 'Synthetic invalid type',
+            ]);
+            $this->fail('Invalid leave type was accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('leave_type', $e->errors());
+        }
+        $this->assertDatabaseCount('leave_requests', 1);
 
         // Profile password change requires current_password
         $this->flushSession();

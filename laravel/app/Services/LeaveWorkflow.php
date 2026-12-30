@@ -5,12 +5,19 @@ namespace App\Services;
 use App\Models\{ActivityLog, LeaveRequest, School, Student, User};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 
 class LeaveWorkflow
 {
     public function submit(User $actor, array $data, ?int $childId = null): LeaveRequest
     {
         abort_unless($actor->school_id && $actor->is_active && ! $actor->isSuperAdmin(), 403);
+        $data = validator($data, [
+            'leave_type' => ['required', Rule::in(LeaveRequest::TYPES)],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ])->validate();
         return DB::transaction(function () use ($actor, $data, $childId) {
             $school = $actor->school_id;
             // Consistent school lock also serializes overlapping submissions from
