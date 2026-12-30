@@ -1,16 +1,32 @@
-<x-guest-layout title="Register Your School">
+<x-guest-layout title="Register Your Institution">
     <form method="POST" action="{{ route('register.store') }}" class="space-y-5">
         @csrf
         <div>
-            <h1 class="text-2xl font-extrabold text-[#14243B]">Register Your School</h1>
-            <p class="mt-1 text-sm text-[#667085]">Launch your multi-role school workspace with a 30-day free trial.</p>
+            <h1 class="text-2xl font-extrabold text-[#14243B]">Register Your Institution</h1>
+            <p class="mt-1 text-sm text-[#667085]">Launch your school, college, university, or training center workspace with a 30-day free trial.</p>
         </div>
 
         @if ($errors->any())<div class="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>@endif
 
         <fieldset class="space-y-3">
-            <legend class="text-xs font-bold uppercase tracking-wider text-[#315EAA] mb-1">School Details</legend>
+            <legend class="text-xs font-bold uppercase tracking-wider text-[#315EAA] mb-1">Institution Details</legend>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="institution_type" class="ac-label">Institution Type</label>
+                    <select id="institution_type" name="institution_type" class="ac-input">
+                        @foreach(\App\Services\InstitutionProfile::TYPES as $key => $label)
+                            <option value="{{ $key }}" @selected(old('institution_type', 'school') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="currency_code" class="ac-label">Currency</label>
+                    <select id="currency_code" name="currency_code" class="ac-input">
+                        @foreach(\App\Services\InstitutionProfile::CURRENCIES as $code)
+                            <option value="{{ $code }}" @selected(old('currency_code', 'PKR') === $code)>{{ $code }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div>
                     <label for="school_name" class="ac-label">School Name *</label>
                     <input id="school_name" type="text" name="school_name" value="{{ old('school_name') }}" required placeholder="e.g. Oxford Grammar" class="ac-input">
@@ -63,7 +79,7 @@
         </fieldset>
 
         <x-turnstile action="register" />
-        <button type="submit" class="ac-submit"><i class="fas fa-rocket"></i> Create School Workspace</button>
+        <button type="submit" class="ac-submit"><i class="fas fa-rocket"></i> Create Institution Workspace</button>
 
         <p class="text-center text-sm text-[#667085]">
             Already registered? <a href="{{ route('login') }}" class="font-semibold text-[#315EAA] hover:underline">Sign in</a>

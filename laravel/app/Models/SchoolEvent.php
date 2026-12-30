@@ -42,8 +42,10 @@ class SchoolEvent extends Model
 
     public function scopeUpcoming($query)
     {
-        return $query->where('event_date', '>=', today())
-            ->where('status', '!=', 'Cancelled');
+        $today = today()->toDateString();
+        return $query->where('status', '!=', 'Cancelled')
+            ->where(fn ($q) => $q->whereDate('event_date', '>=', $today)
+                ->orWhere(fn ($m) => $m->whereNotNull('end_date')->whereDate('end_date', '>=', $today)));
     }
 
     public const TYPES = ['Function', 'Holiday', 'Exam', 'Meeting', 'Other'];

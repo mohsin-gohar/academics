@@ -1,8 +1,9 @@
+@php $currency = \App\Services\InstitutionProfile::currency(Auth::user()?->school); @endphp
 <x-app-layout title="Principal Dashboard">
     <div class="space-y-6">
         <div>
-            <h2 class="text-xl font-bold text-gray-900">Principal Dashboard</h2>
-            <p class="text-gray-600">Academic oversight, approvals and school performance.</p>
+            <h2 class="text-2xl font-extrabold text-[#14243B] mb-0">Principal Dashboard</h2>
+            <p class="text-sm text-[#667085] mb-0">Academic oversight, approvals and campus performance.</p>
         </div>
 
         <x-dashboard-insights :insights="$insights" />
@@ -50,7 +51,7 @@
                         <div class="flex items-center justify-between py-2 border-b border-gray-50">
                             <div>
                                 <p class="text-sm font-medium text-gray-900">{{ $ex['title'] }}</p>
-                                <p class="text-xs text-gray-500">{{ $ex['created'] }} &bull; PKR {{ number_format($ex['amount'], 2) }}</p>
+                                <p class="text-xs text-gray-500">{{ $ex['created'] }} &bull; {{ $currency }} {{ number_format($ex['amount'], 2) }}</p>
                             </div>
                             <div class="flex gap-2">
                                 <form method="POST" action="{{ route('principal.workspace.decide') }}" class="inline" onsubmit="return confirm('Approve this expense?')">

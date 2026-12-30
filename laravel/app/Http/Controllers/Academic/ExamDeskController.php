@@ -42,8 +42,9 @@ class ExamDeskController extends Controller
         $exams = Examination::where('school_id',$school)->whereNotNull('roster_frozen_at')
             ->whereHas('classModel',fn($q)=>$q->where('school_id',$school))
             ->whereHas('subject',fn($q)=>$q->where('school_id',$school))
-            ->with(['classModel','subject'])->latest('id')->paginate(20, ['*'], 'exam_page')->withQueryString();
-        return view('academic.exam-desk.index', compact('students','classes','sections','subjects','memberships','exams'));
+            ->with(['classModel','subject','academicTerm'])->latest('id')->paginate(20, ['*'], 'exam_page')->withQueryString();
+        $terms = \App\Models\AcademicTerm::where('school_id', $school)->orderByDesc('is_current')->orderByDesc('start_date')->get();
+        return view('academic.exam-desk.index', compact('students','classes','sections','subjects','memberships','exams','terms'));
     }
 
     public function assign(Request $request)
@@ -108,11 +109,14 @@ class ExamDeskController extends Controller
     public function schedule(Request $request)
     {
         $school = $this->school();
-        $data = $request->validate(['class_id'=>'required|integer','subject_id'=>'required|integer','title'=>'required|string|max:200','exam_date'=>'required|date_format:Y-m-d','max_marks'=>'required|numeric|decimal:0,2|min:0.01|max:9999.99']);
+        $data = $request->validate(['class_id'=>'required|integer','subject_id'=>'required|integer','academic_term_id'=>'nullable|integer','title'=>'required|string|max:200','exam_date'=>'required|date_format:Y-m-d','max_marks'=>'required|numeric|decimal:0,2|min:0.01|max:9999.99']);
         $exam = DB::transaction(function() use($school,$data) {
             $this->lockSchool($school);
             $class = SchoolClass::where('school_id',$school)->active()->findOrFail($data['class_id']);
             Subject::where('school_id',$school)->active()->findOrFail($data['subject_id']);
+            if (! empty($data['academic_term_id'])) {
+                \App\Models\AcademicTerm::where('school_id', $school)->findOrFail($data['academic_term_id']);
+            }
             $previous = Examination::where('school_id',$school)->where('class_id',$class->id)->where('subject_id',$data['subject_id'])
                 ->where('title',$data['title'])->whereDate('exam_date',$data['exam_date'])->whereNotNull('roster_frozen_at')->first();
             if ($previous) {
@@ -160,11 +164,17 @@ class ExamDeskController extends Controller
         DB::transaction(function() use($school,$id,$resultId,$data) {
             $exam = $this->exam($school,$id,true);
             abort_unless($exam->status === 'Scheduled',409,'Exam is no longer editable.');
-            if ($exam->exam_date > today()->toDateString()) throw ValidationException::withMessages(['total_marks'=>'The examination has not taken place yet.']);
+            if (\Illuminate\Support\Carbon::parse($exam->exam_date)->toDateString() > today()->toDateString()) throw ValidationException::withMessages(['total_marks'=>'The examination has not taken place yet.']);
             $result = $this->results($exam)->findOrFail($resultId);
             abort_if($result->published,409,'Published results cannot be edited.');
             if (($data['total_marks'] ?? 0) > $exam->max_marks) throw ValidationException::withMessages(['total_marks'=>'Marks exceed the exam maximum.']);
-            $result->update(['outcome_status'=>$data['outcome_status'],'total_marks'=>$data['total_marks']??null,'grade'=>$data['grade']??null,'comments'=>$data['comments']??null,'rank'=>null]);
+            $grade = $data['grade'] ?? null;
+            if ($data['outcome_status'] === 'marked' && empty($grade) && (float) $exam->max_marks > 0) {
+                $pct = ((float) $data['total_marks'] / (float) $exam->max_marks) * 100;
+                $schoolModel = School::find($school);
+                $grade = app(\App\Services\AcademicTranscriptService::class)->resolveGrade($school, $pct, (string) ($schoolModel?->grading_mode ?? 'percentage'))['grade_letter'] ?? null;
+            }
+            $result->update(['outcome_status'=>$data['outcome_status'],'total_marks'=>$data['total_marks']??null,'grade'=>$grade,'comments'=>$data['comments']??null,'rank'=>null]);
             $this->log('exam_result_draft_saved','Result',$result->id);
         });
         return back()->with('success','Draft result saved; not yet visible to families.');
@@ -178,7 +188,7 @@ class ExamDeskController extends Controller
             $exam = $this->exam($school,$id,true);
             if ($exam->status === 'Completed') return;
             abort_unless($exam->status === 'Scheduled',409);
-            if ($exam->exam_date > today()->toDateString()) throw ValidationException::withMessages(['exam'=>'Cannot publish before the exam date.']);
+            if (\Illuminate\Support\Carbon::parse($exam->exam_date)->toDateString() > today()->toDateString()) throw ValidationException::withMessages(['exam'=>'Cannot publish before the exam date.']);
             $results = $this->results($exam)->get();
             if ($results->isEmpty() || $results->count() !== $exam->results()->count() || $results->pluck('student_id')->unique()->count() !== $results->count()
                 || $results->contains(fn($r)=>!in_array($r->outcome_status,['marked','absent'],true)
@@ -189,6 +199,8 @@ class ExamDeskController extends Controller
             $this->results($exam)->update(['published'=>true]);
             $exam->update(['status'=>'Completed']);
             $this->log('exam_results_published','Examination',$exam->id);
+            $studentUserIds = Student::where('school_id', $school)->whereIn('id', $results->pluck('student_id'))->whereNotNull('user_id')->pluck('user_id')->all();
+            \App\Services\InAppNotifier::send($school, $studentUserIds, 'Exam results published', "Results for {$exam->title} are now available.", route('credentials.transcript'), 'fa-graduation-cap', 'success');
         });
         return back()->with('success','Results published to authorized students and linked parents.');
     }

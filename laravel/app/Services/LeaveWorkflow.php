@@ -24,8 +24,11 @@ class LeaveWorkflow
                 $student = Student::where('school_id', $school)->active()
                     ->whereHas('parentStudent', fn ($q) => $q->where('school_id', $school)->where('parent_id', $actor->id))
                     ->findOrFail($childId);
-                $target = User::whereKey($student->user_id)->where('school_id', $school)
-                    ->where('role', 'student')->where('is_active', true)->firstOrFail();
+                $target = $student->user_id ? User::whereKey($student->user_id)->where('school_id', $school)
+                    ->where('role', 'student')->where('is_active', true)->first() : null;
+                if (! $target) {
+                    throw ValidationException::withMessages(['student_id' => 'This student does not have an active linked portal account yet.']);
+                }
             } else {
                 abort_unless($childId === null && ($actor->isStudent() || $actor->isStaff()), 403);
                 if ($actor->isStudent()) {
@@ -46,8 +49,12 @@ class LeaveWorkflow
             if ($existing->isNotEmpty()) {
                 throw ValidationException::withMessages(['start_date' => 'A pending or approved leave request already overlaps these dates.']);
             }
-            $record = LeaveRequest::create($data + ['school_id' => $school, 'user_id' => $target->id,
-                'submitted_by' => $actor->id, 'status' => 'Pending']);
+            $record = LeaveRequest::create(array_merge($data, [
+                'school_id' => $school,
+                'user_id' => $target->id,
+                'submitted_by' => $actor->id,
+                'status' => 'Pending',
+            ]));
             $this->audit($actor, $record, 'leave.submitted');
             return $record;
         });

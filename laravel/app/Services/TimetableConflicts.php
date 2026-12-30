@@ -26,7 +26,11 @@ class TimetableConflicts
 
     private function slotsOverlap(Timetable $slot, string $start, string $end): bool
     {
-        return $slot->startLabel() < $end && $slot->endLabel() > $start;
+        $aStart = substr(trim($slot->startLabel()), 0, 5);
+        $aEnd = substr(trim($slot->endLabel()), 0, 5);
+        $bStart = substr(trim($start), 0, 5);
+        $bEnd = substr(trim($end), 0, 5);
+        return $aStart < $bEnd && $aEnd > $bStart;
     }
 
     private function room(string|null $room): string
@@ -34,18 +38,20 @@ class TimetableConflicts
         return mb_strtolower(trim((string) $room));
     }
 
-    public function checkNew(Course $course, array $data): void
+    public function checkNew(Course $course, array $data, ?int $ignoreTimetableId = null): void
     {
         $school = $course->school_id;
+        $teacherId = (int) ($data['teacher_id'] ?? $course->instructor_id ?? 0);
         $students = Enrollment::where('school_id', $school)->where('course_id', $course->id)->active()
             ->whereHas('student', fn ($q) => $q->where('school_id', $school)->active())->pluck('student_id');
         $otherCourses = Enrollment::where('school_id', $school)->whereIn('student_id', $students)->active()->pluck('course_id');
-        foreach ($this->current($school)->where('day_of_week', $data['day_of_week'])->get() as $slot) {
+        foreach ($this->current($school)->where('day_of_week', $data['day_of_week'])
+            ->when($ignoreTimetableId, fn ($q) => $q->where('id', '!=', $ignoreTimetableId))->get() as $slot) {
             if (! $this->termsOverlap($course, $slot->course)
                 || ! $this->slotsOverlap($slot, $data['start_time'], $data['end_time'])) {
                 continue;
             }
-            if ($slot->course_id === $course->id || $slot->teacher_id === $course->instructor_id
+            if ($slot->course_id === $course->id || ($teacherId > 0 && (int) $slot->teacher_id === $teacherId)
                 || ($this->room($data['room'] ?? null) !== '' && $this->room($slot->room) === $this->room($data['room']))
                 || $otherCourses->contains($slot->course_id)) {
                 throw ValidationException::withMessages(['start_time' => 'Timetable overlaps an existing course, teacher, room or enrolled student.']);

@@ -17,6 +17,6 @@ class ApplicationSetting extends Model
 
     public function scopeFor($query, string $key)
     {
-        return $query->where('setting_key', $key)->first();
+        return $query->where('setting_key', $key);
     }
 }

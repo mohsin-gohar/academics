@@ -1,18 +1,14 @@
-@php
-    $sid = Auth::user()->school_id;
-    $vehicles = \App\Models\TransportVehicle::where('school_id', $sid)->active()->count();
-    $routes = \App\Models\TransportRoute::where('school_id', $sid)->count();
-    $drivers = \App\Models\TransportDriver::where('school_id', $sid)->active()->count();
-    $allocations = \App\Models\TransportAllocation::where('school_id', $sid)->where('status', 'active')->count();
-@endphp
-<x-app-layout title="Transport">
+<x-app-layout title="Transport & Fleet">
     <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="text-2xl font-extrabold text-[#14243B]">Transport & Fleet Management</h2>
+                <h2 class="text-2xl font-extrabold text-[#14243B] mb-0">Transport &amp; Fleet Management</h2>
                 <p class="text-sm text-[#667085] mb-0">Campus buses, routes, drivers, and active student allocations.</p>
             </div>
-            <a href="{{ route('transport.allocations.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#14243B] text-white">Route Allocations</a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('transport.setup.index') }}" class="btn btn-outline-secondary btn-sm">Fleet Setup</a>
+                <a href="{{ route('transport.allocations.index') }}" class="btn btn-primary btn-sm">Route Allocations</a>
+            </div>
         </div>
 
         <x-dashboard-insights :insights="$insights" />

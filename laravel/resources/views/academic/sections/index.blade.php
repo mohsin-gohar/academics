@@ -1,12 +1,9 @@
 @extends('layouts.app')
 
+@section('title', 'Sections Management')
 @section('content')
 <div class="container-fluid">
-    <h2 class="mt-4">Sections Management</h2>
-
-    @if (session('success'))
-    <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
+    <h2 class="mt-2 mb-3">Sections Management</h2>
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">

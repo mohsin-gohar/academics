@@ -16,17 +16,14 @@
             <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">{{ session('success') ?? session('status') }}</div>
         @endif
         @if ($errors->any())
-            <div class="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
+            <div class="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>
         @endif
         <div>
-            <label class="block text-sm font-medium text-[#182230] mb-1">Email Address</label>
-            <input type="email" name="email" value="{{ old('email') }}" required
-                class="w-full rounded-lg border border-[#E5E8ED] px-3.5 py-2.5 text-sm focus:border-[#315EAA] focus:outline-none">
+            <label for="forgot-email" class="ac-label">Email Address</label>
+            <input id="forgot-email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" class="ac-input">
         </div>
         <x-turnstile action="password-recovery" />
-        <button type="submit" class="w-full py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-[#14243B] hover:bg-[#315EAA] transition">
-            Send Password Reset Link
-        </button>
+        <button type="submit" class="ac-submit"><i class="fas fa-paper-plane"></i> Send Password Reset Link</button>
         <p class="text-center text-sm text-[#667085]">
             <a href="{{ route('login') }}" class="font-semibold text-[#315EAA] hover:underline">Back to Sign In</a>
         </p>

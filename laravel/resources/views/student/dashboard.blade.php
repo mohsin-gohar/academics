@@ -1,8 +1,15 @@
 <x-app-layout title="Student Portal">
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-extrabold text-[#14243B]">Welcome, {{ $u->full_name }}</h2>
-            <p class="text-sm text-[#667085] mb-0">{{ optional($st)->student_number ?? 'Scholar' }} &middot; {{ optional($u->school)->school_name }}</p>
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <h2 class="text-2xl font-extrabold text-[#14243B]">Welcome, {{ $u->full_name }}</h2>
+                <p class="text-sm text-[#667085] mb-0">{{ optional($st)->student_number ?? 'Scholar' }} &middot; {{ optional($u->school)->school_name }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('credentials.transcript') }}" target="_blank" class="btn btn-sm btn-outline-primary">Transcript / Report Card</a>
+                <a href="{{ route('credentials.id-card') }}" target="_blank" class="btn btn-sm btn-outline-secondary">My ID Card</a>
+                <a href="{{ route('credentials.certificates.index') }}" class="btn btn-sm btn-outline-secondary">Certificates</a>
+            </div>
         </div>
 
         <x-dashboard-insights :insights="$insights" />

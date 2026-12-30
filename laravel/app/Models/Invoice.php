@@ -18,6 +18,8 @@ class Invoice extends Model
         'invoice_number',
         'title',
         'amount',
+        'discount_amount',
+        'discount_reason',
         'due_date',
         'status',
         'issued_at',
@@ -30,6 +32,7 @@ class Invoice extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
         'due_date' => 'date',
         'issued_at' => 'datetime',
         'paid_at' => 'datetime',
@@ -60,9 +63,22 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function installments(): HasMany
+    {
+        return $this->hasMany(InvoiceInstallment::class)->orderBy('installment_number');
+    }
+
+    public function getNetAmountAttribute(): float
+    {
+        $gross = (int) round((float) $this->amount * 100);
+        $discount = (int) round((float) ($this->discount_amount ?? 0) * 100);
+
+        return max(0, $gross - $discount) / 100;
+    }
+
     public function getBalanceAttribute(): float
     {
-        return max(0, (int) round((float) $this->amount * 100) - (int) round((float) $this->payments->sum('amount') * 100)) / 100;
+        return max(0, (int) round($this->net_amount * 100) - (int) round((float) $this->payments->sum('amount') * 100)) / 100;
     }
 
     public const STATUSES = ['unpaid', 'paid', 'overdue', 'cancelled'];

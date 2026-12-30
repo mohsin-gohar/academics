@@ -17,6 +17,9 @@ class SchoolSubscription extends Model
         'started_at',
         'expires_at',
         'status',
+        'billing_cycle',
+        'payment_method',
+        'transaction_id',
     ];
 
     protected $casts = [

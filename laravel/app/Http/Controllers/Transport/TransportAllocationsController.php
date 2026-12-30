@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\Auth;
 
 class TransportAllocationsController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return $this->__invoke();
+        return $this->__invoke($request);
     }
 
     public function show(string $id): View
@@ -26,17 +26,20 @@ class TransportAllocationsController extends Controller
         return $this->edit($id);
     }
 
-    public function __invoke(): View
+    public function __invoke(Request $request): View
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+        $status = (string) $request->query('status', 'all');
 
         $allocations = TransportAllocation::where('school_id', $schoolId)
             ->with(['student' => fn ($q) => $q->where('school_id', $schoolId), 'route' => fn ($q) => $q->where('school_id', $schoolId), 'stop' => fn ($q) => $q->where('school_id', $schoolId)])
-            ->orderBy('academic_session', 'desc')
-            ->get();
+            ->when(in_array($status, ['active', 'inactive'], true), fn ($q) => $q->where('status', $status))
+            ->orderByDesc('academic_session')
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('transport.allocations.index', compact('user', 'allocations'));
+        return view('transport.allocations.index', compact('user', 'allocations', 'status'));
     }
 
     public function create(): View

@@ -163,6 +163,18 @@ class PayrollController extends Controller
         return back()->with('success', 'Offline payroll payment recorded. No money was transferred by the software.');
     }
 
+    public function payslip(Request $request, int $id): View
+    {
+        $user = $request->user();
+        abort_unless($user && $user->school_id && $user->is_active, 403);
+        $item = PayrollItem::where('school_id', $user->school_id)
+            ->with(['school', 'user', 'period'])
+            ->findOrFail($id);
+        abort_unless((int) $item->user_id === (int) $user->id || $user->can('payroll.manage'), 403);
+
+        return view('hr.payslip', compact('item'));
+    }
+
     private function requireSchoolAdministrator(Request $request): void
     {
         abort_unless($request->user()->hasAnyRole(['school_admin', 'admin']) && $request->user()->school_id, 403);

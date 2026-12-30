@@ -17,7 +17,12 @@ class DashboardController extends Controller
             abort(403, 'You do not have permission to access the Transport dashboard.');
         }
 
+        $sid = $user->school_id;
+        $vehicles = \App\Models\TransportVehicle::where('school_id', $sid)->active()->count();
+        $routes = \App\Models\TransportRoute::where('school_id', $sid)->count();
+        $drivers = \App\Models\TransportDriver::where('school_id', $sid)->active()->count();
+        $allocations = \App\Models\TransportAllocation::where('school_id', $sid)->where('status', 'active')->count();
         $insights = app(\App\Services\DashboardInsights::class)->forUser($user);
-        return view('transport.dashboard', compact('user', 'insights'));
+        return view('transport.dashboard', compact('user', 'insights', 'vehicles', 'routes', 'drivers', 'allocations'));
     }
 }

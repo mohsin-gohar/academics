@@ -1,16 +1,4 @@
-@php
-    $sid = Auth::user()->school_id;
-    $school = Auth::user()->school;
-    $studentCount = \App\Models\Student::where('school_id', $sid)->where('status', 'Active')->count();
-    $teacherCount = \App\Models\User::where('school_id', $sid)->where('role', 'teacher')->where('is_active', 1)->count();
-    $staffCount = \App\Models\User::where('school_id', $sid)->whereNotIn('role', ['student', 'parent', 'super_admin'])->where('is_active', 1)->count();
-    $attTotal = \App\Models\Attendance::where('school_id', $sid)->whereDate('attendance_date', now()->toDateString())->count();
-    $attPresent = \App\Models\Attendance::where('school_id', $sid)->whereDate('attendance_date', now()->toDateString())->whereIn('status', ['present', 'late'])->count();
-    $attRate = $attTotal > 0 ? round(($attPresent / $attTotal) * 100) . '%' : '—';
-    $recentStudents = \App\Models\Student::where('school_id', $sid)->latest('id')->limit(6)->get();
-    $upcomingEvents = \App\Models\SchoolEvent::where('school_id', $sid)->whereDate('event_date', '>=', now()->toDateString())->where('status','!=','Cancelled')->orderBy('event_date')->limit(5)->get();
-@endphp
-<x-app-layout title="School Dashboard">
+<x-app-layout title="{{ $school ? \App\Services\InstitutionProfile::typeLabel($school).' Dashboard' : 'School Dashboard' }}">
     <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>

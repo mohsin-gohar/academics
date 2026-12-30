@@ -43,7 +43,7 @@ class TimetableController extends Controller
                 $students = Student::where('school_id', $school)->active();
                 if ($user->isParent()) {
                     $children = (clone $students)->whereHas('parentStudent', fn ($q) => $q->where('school_id', $school)->where('parent_id', $user->id))->orderBy('full_name')->get();
-                    $id = $request->query('student', $children->first()?->id);
+                    $id = $request->filled('student') ? $request->integer('student') : $children->first()?->id;
                     $selected = $id === null ? null : $children->firstWhere('id', $id);
                     abort_if($id !== null && ! $selected, 404);
                 } else {

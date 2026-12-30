@@ -203,6 +203,7 @@ class ParentController extends Controller
         if ($student) {
             $invoices = $student->invoices()
                 ->where('school_id', $schoolId)
+                ->whereIn('status', ['unpaid', 'overdue', 'paid'])
                 ->orderBy('due_date', 'asc')->with(['payments' => fn ($q) => $q->where('school_id', $schoolId)])
                 ->get();
 
@@ -229,7 +230,7 @@ class ParentController extends Controller
         $linkedStudents = Student::where('school_id', $user->school_id)
             ->whereHas('parentStudent', fn ($q) => $q->where('parent_id', $user->id)->where('school_id', $user->school_id))
             ->orderBy('full_name')->get();
-        $studentId = $request->query('student', $linkedStudents->first()?->id);
+        $studentId = $request->filled('student') ? $request->integer('student') : $linkedStudents->first()?->id;
         $student = $studentId === null ? null : $linkedStudents->firstWhere('id', $studentId);
         abort_if($studentId !== null && ! $student, 404);
         $leaveRequests = $student?->user_id ? $student->leaveRequests()->where('school_id', $user->school_id)
@@ -244,12 +245,6 @@ class ParentController extends Controller
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
-
-        $linkedStudents = Student::where('school_id', $schoolId)
-            ->whereHas('parentStudent', function ($query) use ($user) {
-                $query->where('parent_id', $user->id)->where('school_id', $user->school_id);
-            })
-            ->get();
 
         $messageType = $request->input('type', 'all');
         abort_unless(in_array($messageType, ['all', 'sent', 'received'], true), 422);
@@ -282,7 +277,7 @@ class ParentController extends Controller
 
         $request->validate([
             'receiver_type' => ['required', 'in:student,parent,teacher,staff,school_contact'],
-            'receiver_id' => ['required', 'integer', 'exists:users,id'],
+            'receiver_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('school_id', $schoolId)->where('is_active', true)],
             'subject' => ['required', 'string', 'max:200'],
             'message' => ['required', 'string', 'max:5000'],
         ]);
@@ -295,6 +290,9 @@ class ParentController extends Controller
 
         if (! $receiver) {
             return back()->withErrors(['receiver_id' => 'Receiver not found in your school or is inactive.']);
+        }
+        if ($receiver->id === $user->id) {
+            return back()->withErrors(['receiver_id' => 'You cannot send a message to yourself.']);
         }
 
         // Verify the receiver's role matches the declared receiver_type.
@@ -335,5 +333,16 @@ class ParentController extends Controller
         ]);
 
         return back()->with('success', 'Message sent successfully.');
+    }
+
+    public function markRead(int $id): \Illuminate\Http\RedirectResponse
+    {
+        $user = Auth::user();
+        $message = Message::where('school_id', $user->school_id)
+            ->where('receiver_id', $user->id)
+            ->findOrFail($id);
+        $message->update(['read_status' => true]);
+
+        return back()->with('success', 'Message marked as read.');
     }
 }

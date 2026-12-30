@@ -24,6 +24,8 @@ class Course extends Model
         'capacity',
         'status',
         'created_by',
+        'program_id',
+        'academic_term_id',
     ];
 
     protected $casts = [
@@ -31,12 +33,21 @@ class Course extends Model
         'capacity' => 'integer',
         'start_date' => 'date',
         'end_date' => 'date',
-        'capacity' => 'integer',
     ];
 
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(AcademicProgram::class, 'program_id');
+    }
+
+    public function academicTerm(): BelongsTo
+    {
+        return $this->belongsTo(AcademicTerm::class, 'academic_term_id');
     }
 
     public function instructor(): BelongsTo

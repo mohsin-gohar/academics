@@ -30,11 +30,25 @@ class SchoolSettingsController extends Controller
         $data=$request->validate([
             'school_name'=>'required|string|max:150','school_phone'=>'nullable|string|max:20','school_address'=>'nullable|string|max:500',
             'motto'=>'nullable|string|max:255','website'=>'nullable|url:http,https|max:255',
+            'institution_type'=>['nullable',Rule::in(array_keys(\App\Services\InstitutionProfile::TYPES))],
+            'currency_code'=>['nullable',Rule::in(\App\Services\InstitutionProfile::CURRENCIES)],
+            'grading_mode'=>['nullable',Rule::in(array_keys(\App\Services\InstitutionProfile::GRADING_MODES))],
+            'attendance_mode'=>['nullable',Rule::in(array_keys(\App\Services\InstitutionProfile::ATTENDANCE_MODES))],
+            'certificate_verification_public'=>'nullable|boolean',
             'primary_color'=>['required','regex:/^#[0-9a-fA-F]{6}$/'],'secondary_color'=>['required','regex:/^#[0-9a-fA-F]{6}$/'],
             'public_page_title'=>'nullable|string|max:200','public_page_description'=>'nullable|string|max:5000',
         ]);
-        DB::transaction(function() use($id,$data) {
-            School::lockForUpdate()->findOrFail($id)->update(collect($data)->except(['public_page_title','public_page_description'])->all());
+        DB::transaction(function() use($id,$data,$request) {
+            $schoolUpdate = collect($data)->except(['public_page_title','public_page_description','certificate_verification_public'])->all();
+            foreach (['institution_type', 'currency_code', 'grading_mode', 'attendance_mode'] as $nonNullable) {
+                if (array_key_exists($nonNullable, $schoolUpdate) && $schoolUpdate[$nonNullable] === null) {
+                    unset($schoolUpdate[$nonNullable]);
+                }
+            }
+            if ($request->has('certificate_verification_public')) {
+                $schoolUpdate['certificate_verification_public'] = $request->boolean('certificate_verification_public');
+            }
+            School::lockForUpdate()->findOrFail($id)->update($schoolUpdate);
             $setting=collect($data)->only(['public_page_title','public_page_description','primary_color','secondary_color'])->all();
             $existing=DB::table('school_settings')->where('school_id',$id);
             if ($existing->exists()) $existing->update($setting+['updated_at'=>now()]);

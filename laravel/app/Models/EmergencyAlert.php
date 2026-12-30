@@ -33,6 +33,7 @@ class EmergencyAlert extends Model
         $date = today()->toDateString();
         return $query->where('school_id', $user->school_id)->where('is_active', true)
             ->whereNull('revoked_at')->whereIn('audience', $audiences)
-            ->whereDate('effective_date', '<=', $date)->whereDate('end_date', '>=', $date);
+            ->whereDate('effective_date', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $date));
     }
 }

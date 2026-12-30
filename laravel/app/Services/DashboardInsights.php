@@ -92,6 +92,11 @@ final class DashboardInsights
         return $series;
     }
 
+    private function currency(int $school): string
+    {
+        return InstitutionProfile::currency(School::find($school));
+    }
+
     private function campus(User $user, int $school): array
     {
         $pendingAdmissions = AdmissionApplication::where('school_id', $school)->whereIn('status', ['submitted','under_review'])->count();
@@ -118,8 +123,9 @@ final class DashboardInsights
             $metrics[] = $this->metric('Active faculty', User::where('school_id',$school)->where('role','teacher')->where('is_active',true)->count(),'Campus faculty');
         } else {
             $collected = $this->paymentQuery($school)->whereDate('payment_date','>=',today()->startOfMonth())->whereDate('payment_date','<=',today())->sum('amount');
-            $metrics[] = $this->metric('Collected this month','PKR '.number_format((float)$collected,2),'Recorded receipts');
-            $metrics[] = $this->metric('Current outstanding','PKR '.number_format($this->outstanding($school),2),'After recorded payments');
+            $cur = $this->currency($school);
+            $metrics[] = $this->metric('Collected this month',$cur.' '.number_format((float)$collected,2),'Recorded receipts');
+            $metrics[] = $this->metric('Current outstanding',$cur.' '.number_format($this->outstanding($school),2),'After recorded payments');
         }
         return $this->panel($user->role === 'principal' ? 'Academic command center' : 'Campus command center', 'Daily operations and upcoming decisions for your campus.', $metrics,
             'Recorded attendance · last 7 days', $this->attendanceSeries($school), $actions,
@@ -145,9 +151,9 @@ final class DashboardInsights
         if ($overdue) {
             $invoices->whereDate('due_date', '<', today());
         }
-        $source = $invoices->select(['id','amount'])->withSum(['payments as paid_amount' => fn ($q) => $q->where('school_id', $school)], 'amount');
+        $source = $invoices->select(['id','amount','discount_amount'])->withSum(['payments as paid_amount' => fn ($q) => $q->where('school_id', $school)], 'amount');
         $total = DB::query()->fromSub($source->toBase(), 'open_balances')
-            ->selectRaw('COALESCE(SUM(CASE WHEN amount > COALESCE(paid_amount,0) THEN amount - COALESCE(paid_amount,0) ELSE 0 END),0) AS total')->first()->total;
+            ->selectRaw('COALESCE(SUM(CASE WHEN (amount - COALESCE(discount_amount,0)) > COALESCE(paid_amount,0) THEN (amount - COALESCE(discount_amount,0)) - COALESCE(paid_amount,0) ELSE 0 END),0) AS total')->first()->total;
         return round((float) $total, 2);
     }
 
@@ -157,17 +163,18 @@ final class DashboardInsights
         $payments = $this->paymentQuery($school);
         $monthly = (clone $payments)->whereDate('payment_date','>=',$start)->whereDate('payment_date','<=',today())
             ->selectRaw('SUBSTR(payment_date, 1, 7) as month_key, SUM(amount) as total')->groupBy('month_key')->pluck('total', 'month_key');
+        $cur = $this->currency($school);
         $series = [];
         for ($i = 0; $i < 6; $i++) {
             $month = $start->copy()->addMonths($i);
             $amount = (float) ($monthly[$month->format('Y-m')] ?? 0);
-            $series[] = $this->row($month->format('M Y'), $amount, 'PKR '.number_format($amount, 2));
+            $series[] = $this->row($month->format('M Y'), $amount, $cur.' '.number_format($amount, 2));
         }
         $monthCollected = (clone $payments)->whereDate('payment_date','>=',today()->startOfMonth())->whereDate('payment_date','<=',today())->sum('amount');
         return $this->panel('Finance command center', 'Recorded offline collections and remaining invoice balances.', [
-            $this->metric('Collected this month', 'PKR '.number_format((float) $monthCollected, 2), 'Cash, bank, cheque'),
-            $this->metric('Current outstanding', 'PKR '.number_format($this->outstanding($school), 2), 'After recorded payments'),
-            $this->metric('Past-due balance', 'PKR '.number_format($this->outstanding($school, null, true), 2), 'Unpaid amount past due'),
+            $this->metric('Collected this month', $cur.' '.number_format((float) $monthCollected, 2), 'Cash, bank, cheque'),
+            $this->metric('Current outstanding', $cur.' '.number_format($this->outstanding($school), 2), 'After recorded payments'),
+            $this->metric('Past-due balance', $cur.' '.number_format($this->outstanding($school, null, true), 2), 'Unpaid amount past due'),
         ], 'Monthly receipts', $series, [$this->action('Record payments', 'accountant.finance-desk'), $this->action('New invoice', 'accountant.fees.create'),$this->action('Fee ledger & vouchers','accountant.ledger'),$this->action('Campus targets','campus-targets.index')],
             'Receipts grouped by payment date; not a historical closing balance.');
     }
@@ -183,7 +190,9 @@ final class DashboardInsights
         $tasks = Task::where('school_id',$school)->whereIn('course_id',$courseIds)->whereIn('student_id',$studentIds)
             ->whereIn('status',['Pending','In Progress'])->whereDate('due_date','<',today())->count();
         $slots = app(TimetableConflicts::class)->current($school)->where('teacher_id',$user->id)->whereIn('course_id',$courseIds)
-            ->where('day_of_week',today()->format('l'))->whereDate('effective_from','<=',today())->whereDate('effective_until','>=',today())->count();
+            ->where('day_of_week',today()->format('l'))
+            ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from','<=',today()))
+            ->where(fn ($q) => $q->whereNull('effective_until')->orWhereDate('effective_until','>=',today()))->count();
         return $this->panel('Teaching command center', 'Your courses, learner activity and work waiting for review.', [
             $this->metric('Classes today', $slots, 'Scheduled timetable slots'),
             $this->metric('Active learners', count($studentIds), 'Unique enrolled students'),
@@ -210,7 +219,9 @@ final class DashboardInsights
         $courseIds = Enrollment::where('school_id',$school)->whereIn('student_id',$ids)->active()
             ->whereHas('course',fn ($q) => $q->where('school_id',$school)->active())->pluck('course_id');
         $slots = app(TimetableConflicts::class)->current($school)->whereIn('course_id',$courseIds)
-            ->where('day_of_week',today()->format('l'))->whereDate('effective_from','<=',today())->whereDate('effective_until','>=',today())->count();
+            ->where('day_of_week',today()->format('l'))
+            ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from','<=',today()))
+            ->where(fn ($q) => $q->whereNull('effective_until')->orWhereDate('effective_until','>=',today()))->count();
         $streak=0; $recorded=Attendance::where('school_id',$school)->whereIn('student_id',$ids)->orderByDesc('attendance_date')->limit(90)->pluck('status');
         foreach($recorded as $status) { if (!in_array($status,['present','late'],true)) break; $streak++; }
         return $this->panel('My learning center', 'Stay on top of your own learning and deadlines.', [
@@ -219,7 +230,7 @@ final class DashboardInsights
             $this->metric('Attendance streak', $recorded->isEmpty() ? '—' : ($streak===90?'90+':$streak), 'Consecutive recorded attendance entries'),
             $this->metric('Tasks due soon', $due, 'Next 7 days'),
             $this->metric('Classes today', $slots, 'Scheduled timetable slots'),
-            $this->metric('My outstanding fees', $student ? 'PKR '.number_format($this->outstanding($school,$ids),2) : '—', 'Remaining balance only'),
+            $this->metric('My outstanding fees', $student ? $this->currency($school).' '.number_format($this->outstanding($school,$ids),2) : '—', 'Remaining balance only'),
         ], 'My attendance · last 7 days', $this->attendanceSeries($school,$ids),
             [$this->action('My assignments','student.assignments.index'),$this->action('My timetable','timetable.index'),$this->action('My course progress','curriculum.index'),$this->action('Book activities & labs','campus-activities.index'),$this->action('My fee statement','student.fees'),$this->action('Attendance history','student.attendance-history'),$this->action('Support requests','student-support.index')], 'Recorded daily attendance only; missing records are not absences.');
     }
@@ -237,7 +248,7 @@ final class DashboardInsights
         return $this->panel('Family overview', 'A private view of your linked children only.', [
             $this->metric('Linked children', $children->count(), 'Your family'),
             $this->metric('Absences this week', $recentAbsent, 'Last 7 calendar days'),
-            $this->metric('Outstanding fees', 'PKR '.number_format($this->outstanding($school,$ids),2), 'After recorded payments'),
+            $this->metric('Outstanding fees', $this->currency($school).' '.number_format($this->outstanding($school,$ids),2), 'After recorded payments'),
         ], 'Attendance by child · last 30 days', $series, [$this->action('Attendance','parent.attendance'),$this->action('Results','parent.grades'),$this->action('Fee statements','parent.fees'),$this->action('Course progress','curriculum.index'),$this->action('Support requests','student-support.index')], 'Only linked children and school-scoped recorded attendance.');
     }
 

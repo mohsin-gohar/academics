@@ -13,13 +13,25 @@ body{font:15px system-ui,sans-serif;color:#14243b;background:#f5f8fa;margin:0;pa
 <dl><dt>Invoice number</dt><dd>{{ $invoice->invoice_number }}</dd><dt>Student</dt><dd>{{ $invoice->student?->full_name }} · {{ $invoice->student?->student_number }}</dd><dt>Fee description</dt><dd>{{ $invoice->title }}</dd>
 @if($payment)<dt>Receipt ID</dt><dd>#{{ $payment->id }}</dd><dt>Payment date</dt><dd>{{ $payment->payment_date?->format('d M Y') }}</dd><dt>Offline method</dt><dd>{{ ucfirst($payment->method) }}</dd>
 @else<dt>Issue date</dt><dd>{{ $invoice->issued_at?->format('d M Y') ?? 'Not recorded' }}</dd><dt>Due date</dt><dd>{{ $invoice->due_date?->format('d M Y') ?? 'Not recorded' }}</dd><dt>Status</dt><dd>{{ ucfirst($invoice->status) }}</dd>@endif</dl>
+@php $currency = \App\Services\InstitutionProfile::currency($invoice->school ?? auth()->user()?->school); @endphp
 @if($payment)
-    <p class="sum">Recorded payment: PKR {{ number_format($payment->amount,2) }}</p>
+    <p class="sum">Recorded payment: {{ $currency }} {{ number_format($payment->amount,2) }}</p>
 @else
-    <p class="sum">Invoice amount: PKR {{ number_format($invoice->amount,2) }}</p>
-    <p>Recorded receipts: PKR {{ number_format($invoice->payments->sum('amount'),2) }}</p>
-    <p class="sum">Current remaining: PKR {{ number_format(in_array($invoice->status,['unpaid','overdue'],true)?$invoice->balance:0,2) }}</p>
-    <table><thead><tr><th>Date</th><th>Method</th><th>Amount (PKR)</th><th class="no-print">Receipt</th></tr></thead><tbody>
+    <p class="sum">Invoice amount: {{ $currency }} {{ number_format($invoice->amount,2) }}</p>
+    @if((float)($invoice->discount_amount ?? 0) > 0)
+        <p>Scholarship / Discount ({{ $invoice->discount_reason ?: 'Applied discount' }}): -{{ $currency }} {{ number_format($invoice->discount_amount,2) }}</p>
+        <p><strong>Net payable: {{ $currency }} {{ number_format($invoice->net_amount,2) }}</strong></p>
+    @endif
+    <p>Recorded receipts: {{ $currency }} {{ number_format($invoice->payments->sum('amount'),2) }}</p>
+    <p class="sum">Current remaining: {{ $currency }} {{ number_format(in_array($invoice->status,['unpaid','overdue'],true)?$invoice->balance:0,2) }}</p>
+    @if($invoice->installments->isNotEmpty())
+        <h3>Installment Schedule</h3>
+        <table><thead><tr><th>#</th><th>Installment</th><th>Due Date</th><th>Amount ({{ $currency }})</th><th>Status</th></tr></thead><tbody>
+            @foreach($invoice->installments as $inst)<tr><td>{{ $inst->installment_number }}</td><td>{{ $inst->title }}</td><td>{{ $inst->due_date?->format('d M Y') }}</td><td>{{ number_format($inst->amount,2) }}</td><td>{{ ucfirst($inst->status) }}</td></tr>@endforeach
+        </tbody></table>
+    @endif
+    <h3>Recorded Receipts</h3>
+    <table><thead><tr><th>Date</th><th>Method</th><th>Amount ({{ $currency }})</th><th class="no-print">Receipt</th></tr></thead><tbody>
         @forelse($invoice->payments as $line)<tr><td>{{ $line->payment_date?->format('d M Y') }}</td><td>{{ ucfirst($line->method) }}</td><td>{{ number_format($line->amount,2) }}</td><td class="no-print"><a href="{{ route('fee-documents.receipt',$line->id) }}">#{{ $line->id }}</a></td></tr>@empty<tr><td colspan="4">No recorded receipts on this invoice.</td></tr>@endforelse
     </tbody></table>
 @endif

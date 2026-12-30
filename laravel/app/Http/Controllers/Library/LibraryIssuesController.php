@@ -14,9 +14,9 @@ use Illuminate\Validation\ValidationException;
 
 class LibraryIssuesController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return $this->__invoke();
+        return $this->__invoke($request);
     }
 
     public function show(string $id): View
@@ -24,15 +24,20 @@ class LibraryIssuesController extends Controller
         return $this->edit($id);
     }
 
-    public function __invoke(): View
+    public function __invoke(Request $request): View
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+        $status = (string) $request->query('status', 'all');
         $issues = LibraryIssue::where('school_id', $schoolId)
             ->with(['copy' => fn ($q) => $q->where('school_id', $schoolId)->with(['book' => fn ($b) => $b->where('school_id', $schoolId)]), 'member' => fn ($q) => $q->where('school_id', $schoolId), 'issuedBy' => fn ($q) => $q->where('school_id', $schoolId)])
-            ->orderBy('issued_at', 'desc')->get();
+            ->when($status === 'overdue', fn ($q) => $q->where('status', 'active')->whereDate('due_date', '<', today()))
+            ->when(in_array($status, ['active', 'returned', 'lost'], true), fn ($q) => $q->where('status', $status))
+            ->orderByDesc('issued_at')
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('library.issues.index', compact('user', 'issues'));
+        return view('library.issues.index', compact('user', 'issues', 'status'));
     }
 
     public function create(): View

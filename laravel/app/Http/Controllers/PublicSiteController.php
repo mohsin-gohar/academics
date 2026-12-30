@@ -31,9 +31,13 @@ class PublicSiteController extends Controller
     public function directory(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
-        $schools = $this->queryActiveSchools($q);
+        $type = strtolower(trim((string) $request->query('type', '')));
+        if (! array_key_exists($type, \App\Services\InstitutionProfile::TYPES)) {
+            $type = '';
+        }
+        $schools = $this->queryActiveSchools($q, $type);
 
-        return view('public.schools', compact('schools', 'q'));
+        return view('public.schools', compact('schools', 'q', 'type'));
     }
 
     public function school(Request $request, ?string $identifier = null): View
@@ -150,9 +154,10 @@ class PublicSiteController extends Controller
         return back()->with('success', 'Thank you. Your message has been saved for review.');
     }
 
-    protected function queryActiveSchools(string $q)
+    protected function queryActiveSchools(string $q, string $type = '')
     {
         return School::accessible()
+            ->when($type !== '', fn ($query) => $query->where('institution_type', $type))
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%' . $q . '%';
                 $query->where(function ($inner) use ($like) {

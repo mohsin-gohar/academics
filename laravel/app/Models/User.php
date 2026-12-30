@@ -23,6 +23,7 @@ class User extends Authenticatable
         'role',
         'is_active',
         'session_version',
+        'last_login',
     ];
 
     /**
@@ -42,6 +43,7 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login' => 'datetime',
         'is_active' => 'boolean',
         'session_version' => 'string',
     ];

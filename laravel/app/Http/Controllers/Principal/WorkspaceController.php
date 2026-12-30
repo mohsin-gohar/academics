@@ -19,6 +19,7 @@ class WorkspaceController extends Controller
 
         $pendingLeave = LeaveRequest::where('school_id', $schoolId)
             ->where('status', 'Pending')
+            ->where('user_id', '!=', $user->id)
             ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with('user')
             ->orderBy('created_at', 'asc')
@@ -65,17 +66,31 @@ class WorkspaceController extends Controller
             if (! $user->can('expenses.approve')) {
                 return back()->withErrors(['decision' => 'Not authorized.']);
             }
-            $record = Expense::where('id', $request->id)
-                ->where('school_id', $schoolId)
-                ->where('status', 'pending')
-                ->first();
-            if ($record) {
-                $updated = $record->newQuery()->where('school_id', $schoolId)->whereKey($record->id)->where('status', $record->status)->update([
-                    'status' => $request->decision === 'approve' ? 'approved' : 'rejected',
+            $newStatus = $request->decision === 'approve' ? 'approved' : 'rejected';
+            $decided = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $schoolId, $user, $newStatus) {
+                $record = Expense::where('id', $request->id)
+                    ->where('school_id', $schoolId)
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->first();
+                if (! $record) {
+                    return false;
+                }
+                $record->update([
+                    'status' => $newStatus,
                     'approved_by' => $user->id,
                 ]);
-                abort_unless($updated === 1, 409, 'Expense already decided.');
-                return back()->with('success', 'Expense ' . $request->decision . '.');
+                \App\Models\ActivityLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'expense_'.$newStatus,
+                    'entity_type' => 'Expense',
+                    'entity_id' => $record->id,
+                    'description' => $record->title,
+                ]);
+                return true;
+            });
+            if ($decided) {
+                return back()->with('success', 'Expense '.$newStatus.'.');
             }
             return back()->withErrors(['id' => 'Expense not found or already decided.']);
         }

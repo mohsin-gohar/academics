@@ -21,6 +21,7 @@ class Examination extends Model
         'status',
         'created_by',
         'roster_frozen_at',
+        'academic_term_id',
     ];
 
     public function school(): BelongsTo
@@ -41,6 +42,11 @@ class Examination extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    public function academicTerm(): BelongsTo
+    {
+        return $this->belongsTo(AcademicTerm::class, 'academic_term_id');
     }
 
     public function grades(): HasMany

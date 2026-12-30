@@ -15,6 +15,11 @@ class School extends Model
     protected $fillable = [
         'school_name',
         'school_code',
+        'institution_type',
+        'currency_code',
+        'grading_mode',
+        'attendance_mode',
+        'certificate_verification_public',
         'subdomain',
         'school_email',
         'school_phone',
@@ -34,7 +39,18 @@ class School extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'trial_ends_at' => 'datetime',
+        'certificate_verification_public' => 'boolean',
     ];
+
+    public function profileLabels(): array
+    {
+        return \App\Services\InstitutionProfile::labels($this);
+    }
+
+    public function currencyCode(): string
+    {
+        return \App\Services\InstitutionProfile::currency($this);
+    }
 
     public function users(): HasMany
     {

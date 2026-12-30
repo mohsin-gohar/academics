@@ -13,9 +13,9 @@ use Illuminate\Validation\Rule;
 
 class CoursesController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return $this->__invoke();
+        return $this->__invoke($request);
     }
 
     public function show(string $id): View
@@ -23,27 +23,34 @@ class CoursesController extends Controller
         return $this->edit($id);
     }
 
-    public function __invoke(): View
+    public function __invoke(Request $request): View
     {
         $user = Auth::user();
         $schoolId = $user->school_id;
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', '');
 
         $courses = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
-            ->with('instructor')
+            ->with(['instructor', 'program', 'academicTerm'])
+            ->when($q !== '', fn ($query) => $query->where(fn ($i) => $i->where('course_name', 'like', '%'.$q.'%')->orWhere('course_code', 'like', '%'.$q.'%')))
+            ->when(in_array($status, ['Active', 'Inactive', 'Archived'], true), fn ($query) => $query->where('status', $status))
             ->orderBy('course_name')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('teacher.courses.index', compact('user', 'courses'));
+        return view('teacher.courses.index', compact('user', 'courses', 'q', 'status'));
     }
 
     public function create(): View
     {
         $user = Auth::user();
+        Gate::authorize('courses.manage', $user);
+        $teachers = User::where('school_id', $user->school_id)->where('role', 'teacher')->where('is_active', true)
+            ->when($user->isTeacher(), fn ($q) => $q->whereKey($user->id))->orderBy('full_name')->get();
+        $programs = \App\Models\AcademicProgram::where('school_id', $user->school_id)->active()->orderBy('program_name')->get();
+        $terms = \App\Models\AcademicTerm::where('school_id', $user->school_id)->orderByDesc('is_current')->orderByDesc('start_date')->get();
 
-        // Authorization: only teachers can access course creation
-        Gate::authorize('manage courses', $user);
-
-        return view('teacher.courses.create', compact('user'));
+        return view('teacher.courses.create', compact('user', 'teachers', 'programs', 'terms'));
     }
 
     public function store(Request $request)
@@ -51,21 +58,29 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        // Authorization: only teachers can create courses
-        Gate::authorize('manage courses', $user);
+        Gate::authorize('courses.manage', $user);
 
         $request->validate([
             'course_code' => ['required', 'string', 'max:20', Rule::unique('courses', 'course_code')->where('school_id', $schoolId)],
             'course_name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
-            'instructor_id' => ['nullable', 'exists:users,id'],
+            'instructor_id' => ['nullable', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)],
+            'program_id' => ['nullable', 'integer'],
+            'academic_term_id' => ['nullable', 'integer'],
             'schedule' => ['nullable', 'string', 'max:100'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'capacity' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'in:Active,Inactive,Archived'],
         ]);
+
+        if ($request->filled('program_id')) {
+            \App\Models\AcademicProgram::where('school_id', $schoolId)->findOrFail($request->integer('program_id'));
+        }
+        if ($request->filled('academic_term_id')) {
+            \App\Models\AcademicTerm::where('school_id', $schoolId)->findOrFail($request->integer('academic_term_id'));
+        }
 
         // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
@@ -84,6 +99,8 @@ class CoursesController extends Controller
             'description' => $request->description,
             'credits' => $request->credits,
             'instructor_id' => $instructorId,
+            'program_id' => $request->input('program_id') ?: null,
+            'academic_term_id' => $request->input('academic_term_id') ?: null,
             'schedule' => $request->schedule,
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
@@ -91,6 +108,7 @@ class CoursesController extends Controller
             'status' => $request->status,
             'created_by' => $user->id,
         ]);
+        \App\Models\ActivityLog::create(['user_id' => $user->id, 'action' => 'course_created', 'entity_type' => 'Course', 'entity_id' => $course->id, 'description' => $course->course_code]);
 
         return back()->with('success', 'Course created successfully.');
     }
@@ -105,10 +123,13 @@ class CoursesController extends Controller
             ->with('instructor')
             ->firstOrFail();
 
-        // Authorization: only teacher who created the course or staff can edit
-        Gate::authorize('manage courses', $user);
+        Gate::authorize('courses.manage', $user);
+        $teachers = User::where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)
+            ->when($user->isTeacher(), fn ($q) => $q->whereKey($user->id))->orderBy('full_name')->get();
+        $programs = \App\Models\AcademicProgram::where('school_id', $schoolId)->active()->orderBy('program_name')->get();
+        $terms = \App\Models\AcademicTerm::where('school_id', $schoolId)->orderByDesc('is_current')->orderByDesc('start_date')->get();
 
-        return view('teacher.courses.edit', compact('user', 'course'));
+        return view('teacher.courses.edit', compact('user', 'course', 'teachers', 'programs', 'terms'));
     }
 
     public function update(Request $request, string $id)
@@ -120,21 +141,28 @@ class CoursesController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
-        // Authorization: only teacher who created the course or staff can update
-        Gate::authorize('manage courses', $user);
+        Gate::authorize('courses.manage', $user);
 
         $request->validate([
             'course_code' => ['required', 'string', 'max:20', Rule::unique('courses', 'course_code')->where('school_id', $schoolId)->ignore($course->id)],
             'course_name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'credits' => ['required', 'integer', 'min:1'],
-            'instructor_id' => ['nullable', 'exists:users,id'],
+            'instructor_id' => ['nullable', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'teacher')->where('is_active', true)],
+            'program_id' => ['nullable', 'integer'],
+            'academic_term_id' => ['nullable', 'integer'],
             'schedule' => ['nullable', 'string', 'max:100'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'capacity' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'in:Active,Inactive,Archived'],
         ]);
+        if ($request->filled('program_id')) {
+            \App\Models\AcademicProgram::where('school_id', $schoolId)->findOrFail($request->integer('program_id'));
+        }
+        if ($request->filled('academic_term_id')) {
+            \App\Models\AcademicTerm::where('school_id', $schoolId)->findOrFail($request->integer('academic_term_id'));
+        }
 
         // Verify instructor belongs to the same school
         $instructorId = $request->instructor_id;
@@ -161,6 +189,8 @@ class CoursesController extends Controller
                 'description' => $request->description,
                 'credits' => $request->credits,
                 'instructor_id' => $instructorId,
+                'program_id' => $request->has('program_id') ? ($request->input('program_id') ?: null) : $course->program_id,
+                'academic_term_id' => $request->has('academic_term_id') ? ($request->input('academic_term_id') ?: null) : $course->academic_term_id,
                 'schedule' => $request->schedule,
                 'start_date' => $request->start_date,
                 'end_date' => $request->end_date,

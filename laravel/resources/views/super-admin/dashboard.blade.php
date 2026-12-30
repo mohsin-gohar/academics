@@ -1,15 +1,3 @@
-@php
-    $schoolsList = \App\Models\School::withCount([
-        'students as active_students_count' => fn($q) => $q->where('status', 'Active'),
-        'users as teachers_count' => fn($q) => $q->where('role', 'teacher')->where('is_active', 1),
-    ])->orderBy('school_name')->get();
-    $totalSchools = $schoolsList->count();
-    $activeSchools = $schoolsList->filter(fn($school) => $school->isAccessible())->count();
-    $totalStudents = \App\Models\Student::where('status', 'Active')->count();
-    $activeSubs = \Illuminate\Support\Facades\Schema::hasTable('school_subscriptions')
-        ? \App\Models\SchoolSubscription::currentlyActive()->count()
-        : 0;
-@endphp
 <x-app-layout title="Platform Overview">
     <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -83,7 +71,14 @@
                             <td class="px-6 py-3.5 font-semibold">{{ $sch->active_students_count }}</td>
                             <td class="px-6 py-3.5 font-semibold">{{ $sch->teachers_count }}</td>
                             <td class="px-6 py-3.5">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
+                                @php
+                                    $stBadge = match ($sch->status) {
+                                        'active' => 'bg-emerald-50 text-emerald-700',
+                                        'trial' => 'bg-blue-50 text-blue-700',
+                                        default => 'bg-red-50 text-red-700',
+                                    };
+                                @endphp
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $stBadge }}">
                                     {{ ucfirst($sch->status ?? 'active') }}
                                 </span>
                             </td>

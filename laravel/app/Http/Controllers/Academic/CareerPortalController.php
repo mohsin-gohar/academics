@@ -103,7 +103,10 @@ final class CareerPortalController extends Controller
     }
     public function cv(Request $r){
         $sid=$this->school($r);$student=$this->requireAdult($r,$sid);
-        $profile=CareerProfile::where('school_id',$sid)->where('student_id',$student->id)->firstOrFail();
+        $profile=CareerProfile::where('school_id',$sid)->where('student_id',$student->id)->first();
+        if (!$profile) {
+            return redirect()->route('career.index')->with('error', 'Save your CV profile first before opening the printable preview.');
+        }
         return view('academic.career-cv',compact('student','profile'));
     }
 }

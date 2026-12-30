@@ -43,12 +43,12 @@ class TransportVehicle extends Model
 
     public function fuelRecords(): HasMany
     {
-        return $this->hasMany(TransportFuelRecord::class);
+        return $this->hasMany(TransportFuelRecord::class, 'vehicle_id');
     }
 
     public function maintenance(): HasMany
     {
-        return $this->hasMany(TransportMaintenance::class);
+        return $this->hasMany(TransportMaintenance::class, 'vehicle_id');
     }
 
     public function scopeActive($query)

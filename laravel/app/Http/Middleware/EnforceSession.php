@@ -39,7 +39,11 @@ class EnforceSession
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            return redirect('/login')->withErrors(['email' => 'Your account credentials, role or school membership have changed. Please sign in again.']);
+            $msg = 'Your account credentials, role or school membership have changed. Please sign in again.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg], 401);
+            }
+            return redirect('/login')->withErrors(['email' => $msg]);
         }
 
         // Refresh session school_id.

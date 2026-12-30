@@ -19,7 +19,6 @@ class TransportStop extends Model
     ];
 
     protected $casts = [
-        'pickup_time' => 'datetime:H:i',
         'sequence_no' => 'integer',
     ];
 

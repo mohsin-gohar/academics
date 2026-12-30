@@ -29,7 +29,7 @@
                     <tbody>
                         @foreach ($notifications as $index => $notification)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $notifications->firstItem() + $loop->index }}</td>
                             <td>
                                 @if($notification->title)
                                     <strong>{{ $notification->title }}</strong><br>

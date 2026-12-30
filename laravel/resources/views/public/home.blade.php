@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Run Your School With Clarity — Academics ERP')
+@section('title', 'Run Every Institution With Clarity — Academics ERP')
 
 @push('styles')
 <style>
@@ -26,12 +26,13 @@
     <div class="ac-container position-relative">
         <div class="row align-items-center g-5">
             <div class="col-lg-6">
-                <span class="ac-eyebrow"><i class="fas fa-shield-halved"></i> Multi-School ERP · 10 Role Workspaces</span>
-                <h1>Run Your School With Clarity.</h1>
-                <p class="hero-lead">Unify admissions, daily attendance, gradebooks, offline fee ledgers, HR payroll, library circulation, transport routes, and parent communication inside one structured platform.</p>
+                <span class="ac-eyebrow"><i class="fas fa-shield-halved"></i> Schools · Colleges · Universities · Centers</span>
+                <h1>Run Every Institution With Clarity.</h1>
+                <p class="hero-lead">Built for schools, colleges, universities, and coaching/training centers — unifying admissions, terms &amp; semesters, daily &amp; lecture attendance, GPA/CGPA transcripts, ID cards, verifiable certificates, fees &amp; scholarships, HR payroll, library, and transport.</p>
                 <div class="d-flex flex-wrap gap-2 mb-4">
                     <a href="{{ route('register') }}" class="ac-btn-primary ac-btn-lg">Start Your Free Month <i class="fas fa-arrow-right"></i></a>
-                    <a href="{{ route('schools.directory') }}" class="ac-btn-outline ac-btn-lg"><i class="fas fa-building-columns"></i> Browse Schools ({{ $schools->count() }})</a>
+                    <a href="{{ route('schools.directory') }}" class="ac-btn-outline ac-btn-lg"><i class="fas fa-building-columns"></i> Browse Institutions ({{ $schools->count() }})</a>
+                    <a href="{{ route('public.certificate.verify') }}" class="ac-btn-outline ac-btn-lg"><i class="fas fa-certificate"></i> Verify Certificate</a>
                 </div>
                 <div class="hero-metrics">
                     <span><strong>{{ number_format($schools->count()) }}</strong> Active Campuses</span>
@@ -96,7 +97,7 @@
                             <div class="ac-avatar" style="background:{{ $pColor }};" aria-hidden="true">{{ $initials }}</div>
                             <div class="min-w-0">
                                 <h3 class="h6 fw-bold mb-1">{{ $s->school_name }}</h3>
-                                <span class="ac-code">{{ $s->school_code }} · {{ ucfirst($s->plan ?? 'basic') }} Campus</span>
+                                <span class="ac-code">{{ \App\Services\InstitutionProfile::typeLabel($s) }} · {{ $s->school_code }} · {{ ucfirst($s->plan ?? 'basic') }}</span>
                             </div>
                         </div>
                         <p class="small mb-3 ac-clamp-2" style="color:var(--text-secondary);">{{ $s->motto ?: ($s->school_address ?: 'Official member institution on the Academics platform.') }}</p>
@@ -124,6 +125,34 @@
                     </div>
                 </div>
             @endforelse
+        </div>
+    </div>
+</section>
+
+<section id="institutions" class="ac-section pb-3">
+    <div class="ac-container">
+        <div class="ac-section-head">
+            <div>
+                <h2>Adapted to Your Institution Type</h2>
+                <p>Switch terminology, grading scales, attendance tracking, and currency automatically for your campus.</p>
+            </div>
+        </div>
+        <div class="row g-4">
+            @foreach([
+                ['school', 'fa-school', 'Schools (K-12)', 'Classes, sections, daily attendance, term report cards, parent portal, transport, and library.'],
+                ['college', 'fa-building-columns', 'Colleges', 'Programs, semesters, dual daily & lecture attendance, 4.0 GPA transcripts, scholarships, and ID cards.'],
+                ['university', 'fa-university', 'Universities', 'Departments, degree programs, credit-weighted SGPA/CGPA, faculty courses, and verifiable credentials.'],
+                ['center', 'fa-chalkboard-user', 'Coaching & Training Centers', 'Batches, intakes, competency grading (Distinction/Merit/Pass), installments, and completion certificates.'],
+            ] as [$typeKey, $icon, $title, $desc])
+                <div class="col-12 col-md-6 col-lg-3 d-flex">
+                    <div class="ac-card ac-card-hover w-100">
+                        <div class="feature-icon" aria-hidden="true"><i class="fas {{ $icon }}"></i></div>
+                        <h3 class="h6 fw-bold mb-2">{{ $title }}</h3>
+                        <p class="small mb-3" style="color:var(--text-secondary);">{{ $desc }}</p>
+                        <a href="{{ route('schools.directory', ['type' => $typeKey]) }}" class="small fw-semibold" style="color:var(--primary-blue);">Explore {{ $title }} &rarr;</a>
+                    </div>
+                </div>
+            @endforeach
         </div>
     </div>
 </section>

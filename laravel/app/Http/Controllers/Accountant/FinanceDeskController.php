@@ -64,28 +64,62 @@ class FinanceDeskController extends Controller
             'student_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'discount_reason' => ['nullable', 'string', 'max:150'],
+            'installments_count' => ['nullable', 'integer', 'min:1', 'max:12'],
             'due_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        $grossCents = (int) round((float) $data['amount'] * 100);
+        $discountCents = (int) round((float) ($data['discount_amount'] ?? 0) * 100);
+        if ($discountCents >= $grossCents) {
+            throw ValidationException::withMessages(['discount_amount' => 'Discount / scholarship must be less than the invoice amount.']);
+        }
 
         $student = \App\Models\Student::where('school_id', $schoolId)
             ->where('id', $data['student_id'])
             ->firstOrFail();
 
         $invoiceNumber = 'INV-' . Str::upper(Str::random(24));
+        $installmentsCount = (int) ($data['installments_count'] ?? 1);
 
-        Invoice::create([
-            'school_id' => $schoolId,
-            'student_id' => $student->id,
-            'invoice_number' => $invoiceNumber,
-            'title' => $data['title'],
-            'amount' => $data['amount'],
-            'due_date' => $data['due_date'],
-            'issued_at' => now(),
-            'status' => 'unpaid',
-            'notes' => $data['notes'] ?? null,
-            'created_by' => $user->id,
-        ]);
+        DB::transaction(function () use ($schoolId, $student, $invoiceNumber, $data, $user, $grossCents, $discountCents, $installmentsCount) {
+            $invoice = Invoice::create([
+                'school_id' => $schoolId,
+                'student_id' => $student->id,
+                'invoice_number' => $invoiceNumber,
+                'title' => $data['title'],
+                'amount' => $data['amount'],
+                'discount_amount' => number_format($discountCents / 100, 2, '.', ''),
+                'discount_reason' => $data['discount_reason'] ?? null,
+                'due_date' => $data['due_date'],
+                'issued_at' => now(),
+                'status' => 'unpaid',
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $user->id,
+            ]);
+
+            if ($installmentsCount > 1) {
+                $netCents = $grossCents - $discountCents;
+                $baseCents = intdiv($netCents, $installmentsCount);
+                $remainder = $netCents % $installmentsCount;
+                $firstDue = \Illuminate\Support\Carbon::parse($data['due_date']);
+
+                for ($i = 1; $i <= $installmentsCount; $i++) {
+                    $partCents = $baseCents + ($i === 1 ? $remainder : 0);
+                    \App\Models\InvoiceInstallment::create([
+                        'school_id' => $schoolId,
+                        'invoice_id' => $invoice->id,
+                        'installment_number' => $i,
+                        'title' => "Installment {$i} of {$installmentsCount}",
+                        'amount' => number_format($partCents / 100, 2, '.', ''),
+                        'due_date' => $firstDue->copy()->addMonthsNoOverflow($i - 1)->toDateString(),
+                        'status' => 'pending',
+                    ]);
+                }
+            }
+        });
 
         return redirect()->route('accountant.finance-desk')->with('success', 'Invoice created successfully.');
     }
@@ -137,7 +171,8 @@ class FinanceDeskController extends Controller
 
             // Compare currency in integer minor units to avoid floating-point rounding.
             $alreadyPaid = (int) round((float) $invoice->payments()->where('school_id', $schoolId)->sum('amount') * 100);
-            $outstanding = (int) round((float) $invoice->amount * 100) - $alreadyPaid;
+            $netCents = max(0, (int) round((float) $invoice->amount * 100) - (int) round((float) ($invoice->discount_amount ?? 0) * 100));
+            $outstanding = $netCents - $alreadyPaid;
             $amount = (int) round((float) $request->amount * 100);
             if ($amount > $outstanding) {
                 throw ValidationException::withMessages(['amount' => 'Amount exceeds outstanding balance.']);
@@ -155,6 +190,15 @@ class FinanceDeskController extends Controller
             ]);
             ActivityLog::create(['user_id' => $user->id, 'action' => 'payment.record', 'entity_type' => 'payment', 'entity_id' => $payment->id, 'description' => 'Recorded offline payment.']);
 
+            $totalPaidAfter = $alreadyPaid + $amount;
+            $cumulative = 0;
+            foreach ($invoice->installments()->where('school_id', $schoolId)->orderBy('installment_number')->get() as $installment) {
+                $cumulative += (int) round((float) $installment->amount * 100);
+                if ($totalPaidAfter >= $cumulative && $installment->status !== 'paid') {
+                    $installment->update(['status' => 'paid']);
+                }
+            }
+
             if ($amount === $outstanding) {
                 $invoice->update([
                     'status' => 'paid',
@@ -169,5 +213,27 @@ class FinanceDeskController extends Controller
         }
 
         return back()->with('success', 'Payment recorded successfully.');
+    }
+
+    public function cancelInvoice(int $id)
+    {
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+        Gate::authorize('fees.manage');
+
+        DB::transaction(function () use ($schoolId, $id, $user) {
+            $invoice = Invoice::where('school_id', $schoolId)->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($invoice->payments()->where('school_id', $schoolId)->exists()) {
+                throw ValidationException::withMessages(['invoice' => 'Invoices with recorded payments cannot be cancelled.']);
+            }
+            if (! in_array($invoice->status, ['unpaid', 'overdue'], true)) {
+                throw ValidationException::withMessages(['invoice' => 'Invoice is already paid or cancelled.']);
+            }
+            $invoice->update(['status' => 'cancelled']);
+            $invoice->installments()->where('school_id', $schoolId)->update(['status' => 'cancelled']);
+            ActivityLog::create(['user_id' => $user->id, 'action' => 'invoice.cancelled', 'entity_type' => 'Invoice', 'entity_id' => $invoice->id, 'description' => $invoice->invoice_number]);
+        });
+
+        return back()->with('success', 'Unpaid invoice cancelled; history retained.');
     }
 }

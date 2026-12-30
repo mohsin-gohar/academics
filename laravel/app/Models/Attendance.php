@@ -42,6 +42,6 @@ class Attendance extends Model
 
     public function scopeForDate($query, string $date)
     {
-        return $query->where('attendance_date', $date);
+        return $query->whereDate('attendance_date', $date);
     }
 }

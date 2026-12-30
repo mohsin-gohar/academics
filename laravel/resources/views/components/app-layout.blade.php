@@ -30,6 +30,7 @@
                 <div>
                     <div class="font-bold text-white text-sm brand-heading leading-tight">Academics ERP</div>
                     <div class="text-[11px] text-slate-400 truncate max-w-[145px]">{{ $schoolName ?: 'Platform Console' }}</div>
+                    @if($authUser?->school_id)<div class="text-[10px] text-[#7dd3d0] font-semibold">{{ $institutionTypeLabel ?? 'School' }}</div>@endif
                 </div>
             </a>
             <button type="button" id="sidebar-close" aria-label="Close navigation" onclick="toggleSidebar()" class="text-slate-400 hover:text-white sm:hidden">
@@ -83,6 +84,7 @@
                     <a href="{{ route('teacher.online-assignments.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Online Assignments</a>
                     <a href="{{ route('teacher.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-clipboard-check w-5 text-center"></i> Attendance & Tasks</a>
                 @else
+                    <a href="{{ route('academic.structure.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('academic.structure.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-layer-group w-5 text-center"></i> Terms, Programs &amp; GPA</a>
                     <a href="{{ route('academic.classes.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Classes</a>
                     <a href="{{ route('academic.exam-desk.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Class roster &amp; exams</a>
                     <a href="{{ route('academic.enrollments.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">Enrollment</a>
@@ -101,10 +103,13 @@
             @if(in_array($role, ['school_admin', 'admin', 'principal', 'accountant'], true))
                 <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Finance</div>
                 @can('fees.manage')
-                <a href="{{ route('accountant.finance-desk') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
-                    <i class="fas fa-file-invoice-dollar w-5 text-center"></i> Fees & Invoices
+                <a href="{{ route('accountant.finance-desk') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.finance-desk', 'accountant.fees.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                    <i class="fas fa-file-invoice-dollar w-5 text-center"></i> Fees &amp; Invoices
                 </a>
-                <a href="{{ route('accountant.ledger') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-file-invoice w-5 text-center"></i> Fee Statements</a>
+                <a href="{{ route('accountant.fee-structures.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.fee-structures.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                    <i class="fas fa-layer-group w-5 text-center"></i> Fee Structures
+                </a>
+                <a href="{{ route('accountant.ledger') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('accountant.ledger') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-file-invoice w-5 text-center"></i> Fee Statements</a>
                 @endcan
                 <a href="{{ route('principal.expenses') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('principal.expenses*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <i class="fas fa-receipt w-5 text-center"></i> Campus Expenses
@@ -140,18 +145,21 @@
             @endif
 
             @if(in_array($role,['school_admin','admin','principal','student'],true))
-                @if(in_array($role,['school_admin','admin'],true) || ($authUser?->school_id && (bool) \Illuminate\Support\Facades\DB::table('campus_career_settings')->where('school_id',$authUser->school_id)->value('enabled')))
-                <a href="{{ route('career.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-briefcase w-5 text-center"></i> Career &amp; Placement</a>
+                @if(in_array($role,['school_admin','admin'],true) || ($careerEnabled ?? false))
+                <a href="{{ route('career.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('career.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-briefcase w-5 text-center"></i> Career &amp; Placement</a>
                 @endif
-                @if(in_array($role,['school_admin','admin'],true) || ($authUser?->school_id && (bool) \Illuminate\Support\Facades\DB::table('recognition_settings')->where('school_id',$authUser->school_id)->value('enabled')))
-                <a href="{{ route('recognition.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-award w-5 text-center"></i> Recognition &amp; Badges</a>
+                @if(in_array($role,['school_admin','admin'],true) || ($recognitionEnabled ?? false))
+                <a href="{{ route('recognition.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('recognition.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-award w-5 text-center"></i> Recognition &amp; Badges</a>
                 @endif
-                <a href="{{ route('campus-activities.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-calendar-check w-5 text-center"></i> Campus Activities</a>
+                <a href="{{ route('campus-activities.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('campus-activities.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-calendar-check w-5 text-center"></i> Campus Activities</a>
             @endif
             @if(in_array($role,['school_admin','admin','principal','student','parent'],true))
+                <a href="{{ route('credentials.certificates.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('credentials.certificates.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-certificate w-5 text-center"></i> Certificates</a>
                 <a href="{{ route('student-support.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-headset w-5 text-center"></i> Student Support Desk</a>
             @endif
             @if($role === 'student')
+                <a href="{{ route('credentials.transcript') }}" target="_blank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-file-lines w-5 text-center"></i> My {{ $institutionLabels['credential'] ?? 'Transcript' }}</a>
+                <a href="{{ route('credentials.id-card') }}" target="_blank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-id-card w-5 text-center"></i> My ID Card</a>
                 <a href="{{ route('student.attendance-history') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-calendar-days w-5 text-center"></i> Attendance History</a>
                 <a href="{{ route('student.fees') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-wallet w-5 text-center"></i> My Fee Statement</a>
                 <a href="{{ route('student.assignments.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white">My Assignments</a>
@@ -173,6 +181,7 @@
             @endif
 
             @if(in_array($role, ['school_admin','admin','principal','teacher','student','parent'], true))
+                <a href="{{ route('course-attendance.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('course-attendance.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-user-check w-5 text-center"></i> Course Attendance</a>
                 <a href="{{ route('curriculum.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-list-ol w-5 text-center"></i> Course Progress</a>
                 <a href="{{ route('timetable.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-clock w-5 text-center"></i> Timetable</a>
             @endif
@@ -184,7 +193,11 @@
             @endif
             <div class="pt-3 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Account</div>
             @if($authUser?->school_id)
-                <a href="{{ route('campus-alerts.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><i class="fas fa-triangle-exclamation w-5 text-center"></i> Campus Notices</a>
+                <a href="{{ route('messages.index') }}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg {{ request()->routeIs('messages.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                    <span class="flex items-center gap-3"><i class="fas fa-envelope w-5 text-center"></i> Messages</span>
+                    @if(($unreadMessagesCount ?? 0) > 0)<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#168F8A] text-white">{{ $unreadMessagesCount }}</span>@endif
+                </a>
+                <a href="{{ route('campus-alerts.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('campus-alerts.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}"><i class="fas fa-triangle-exclamation w-5 text-center"></i> Campus Notices</a>
             @endif
             <a href="{{ route('notifications.index') }}"  class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('notifications.*') ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                 <i class="fas fa-bell w-5 text-center"></i> Notifications

@@ -8,13 +8,19 @@
         <span class="ac-eyebrow" style="background:#E7F6F5; color:var(--accent-teal);">Academics Multi-School Network</span>
         <h1 class="fw-bold mt-3 mb-2" style="font-size:clamp(1.9rem, 3.8vw, 2.6rem);">Find Your School</h1>
         <p class="mb-4" style="color:var(--text-secondary); max-width:620px;">Every institution on Academics has its own isolated workspace, public campus portal, and academic events calendar.</p>
-        <form method="GET" action="{{ route('schools.directory') }}" class="d-flex flex-wrap gap-2" style="max-width:600px;" role="search">
+        <form method="GET" action="{{ route('schools.directory') }}" class="d-flex flex-wrap gap-2" style="max-width:760px;" role="search">
             <div class="position-relative flex-grow-1" style="min-width:220px;">
                 <i class="fas fa-magnifying-glass position-absolute" style="left:14px; top:50%; transform:translateY(-50%); color:#98A2B3;" aria-hidden="true"></i>
-                <input type="search" name="q" value="{{ $q }}" placeholder="Search by school name, code, or city" aria-label="Search schools" class="form-control" style="padding-left:40px;">
+                <input type="search" name="q" value="{{ $q }}" placeholder="Search by institution name, code, or city" aria-label="Search institutions" class="form-control" style="padding-left:40px;">
             </div>
+            <select name="type" class="form-select" style="width:auto;" aria-label="Institution type">
+                <option value="">All Types</option>
+                @foreach(\App\Services\InstitutionProfile::TYPES as $key => $label)
+                    <option value="{{ $key }}" @selected(($type ?? '') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
             <button type="submit" class="ac-btn-primary"><i class="fas fa-search"></i> Search</button>
-            @if($q !== '')
+            @if($q !== '' || ! empty($type))
                 <a href="{{ route('schools.directory') }}" class="ac-btn-outline" aria-label="Clear search filter"><i class="fas fa-xmark"></i> Clear</a>
             @endif
         </form>
@@ -40,7 +46,7 @@
                             <div class="ac-avatar" style="background:{{ $pColor }};" aria-hidden="true">{{ $initials }}</div>
                             <div class="min-w-0">
                                 <h3 class="h6 fw-bold mb-1">{{ $s->school_name }}</h3>
-                                <span class="ac-code">{{ $s->school_code }}</span>
+                                <span class="ac-code">{{ \App\Services\InstitutionProfile::typeLabel($s) }} · {{ $s->school_code }}</span>
                             </div>
                         </div>
                         <p class="small mb-2 ac-clamp-2" style="color:var(--text-secondary);">{{ $s->motto ?: 'Official member school on the Academics platform.' }}</p>

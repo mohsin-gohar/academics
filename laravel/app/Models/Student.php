@@ -24,6 +24,8 @@ class Student extends Model
         'status',
         'profile_image',
         'school_id',
+        'program_id',
+        'current_term_id',
     ];
 
     protected $casts = [
@@ -39,6 +41,16 @@ class Student extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(AcademicProgram::class, 'program_id');
+    }
+
+    public function currentTerm(): BelongsTo
+    {
+        return $this->belongsTo(AcademicTerm::class, 'current_term_id');
     }
 
     public function enrollments(): HasMany

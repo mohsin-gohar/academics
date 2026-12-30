@@ -26,6 +26,8 @@ class RegisterRequest extends FormRequest
         return [
             'school_name' => ['required', 'string', 'max:150'],
             'school_code' => ['required', 'string', 'max:20', 'unique:schools,school_code'],
+            'institution_type' => ['nullable', 'in:school,college,university,center'],
+            'currency_code' => ['nullable', 'in:PKR,USD,EUR,GBP,AED,SAR,INR,CAD,AUD'],
             'subdomain' => ['nullable', 'string', 'max:50', 'alpha_dash', 'unique:schools,subdomain'],
             'school_email' => ['required', 'email', 'max:150', 'unique:schools,school_email'],
             'school_phone' => ['nullable', 'string', 'max:20'],

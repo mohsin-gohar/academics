@@ -131,7 +131,14 @@ class ClerkAuthentication
         if (! $this->configured() || ! $this->subjectValid($subject)) {
             throw new RuntimeException('Invalid provider identity.');
         }
-        $response = $this->api()->get('https://api.clerk.com/v1/users/'.$subject);
+        try {
+            $response = $this->api()->get('https://api.clerk.com/v1/users/'.$subject);
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            throw new ClerkProviderUnavailable('Identity provider is temporarily unreachable.');
+        }
+        if ($response->status() === 408 || $response->status() === 429 || $response->serverError()) {
+            throw new ClerkProviderUnavailable('Identity provider is temporarily unavailable.');
+        }
         $user = $response->successful() ? $response->json() : null;
         if (! is_array($user) || ($user['id'] ?? null) !== $subject || ($user['banned'] ?? null) !== false
             || ($user['locked'] ?? null) !== false || ($user['deprovisioned'] ?? false)

@@ -22,6 +22,12 @@ class Result extends Model
         'outcome_status',
     ];
 
+    protected $casts = [
+        'total_marks' => 'decimal:2',
+        'rank' => 'integer',
+        'published' => 'boolean',
+    ];
+
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

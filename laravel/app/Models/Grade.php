@@ -20,6 +20,10 @@ class Grade extends Model
         'remarks',
     ];
 
+    protected $casts = [
+        'points' => 'decimal:2',
+    ];
+
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

@@ -34,7 +34,9 @@ final class CampusTargetsController extends Controller
                 $actual=$summary->recorded?round(100*$summary->attended/$summary->recorded,2):null;
             }
             $target=$stored->get($metric)?->target;
-            $rows[$metric]=self::METRICS[$metric]+['target'=>$target,'actual'=>$actual,'progress'=>$target&&$actual!==null?round(100*$actual/(float)$target,1):null];
+            $meta=self::METRICS[$metric];
+            if($metric==='fees_collected')$meta['unit']=\App\Services\InstitutionProfile::currency(School::find($sid));
+            $rows[$metric]=$meta+['target'=>$target,'actual'=>$actual,'progress'=>$target&&$actual!==null?round(100*$actual/(float)$target,1):null];
         }
         return view('school-admin.campus-targets',compact('rows','month','manage'));
     }

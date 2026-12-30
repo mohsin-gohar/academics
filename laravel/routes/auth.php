@@ -13,6 +13,7 @@ Route::get('/', [PublicSiteController::class, 'home'])->name('home');
 Route::get('/schools', [PublicSiteController::class, 'directory'])->name('schools.directory');
 Route::get('/school/{identifier}', [PublicSiteController::class, 'school'])->name('school.portal');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
+Route::get('/verify-certificate', [\App\Http\Controllers\Academic\CredentialsController::class, 'verifyPublic'])->middleware('throttle:20,1')->name('public.certificate.verify');
 Route::get('/contact', [PublicSiteController::class, 'contact'])->name('public.contact');
 Route::post('/contact', [PublicSiteController::class, 'submitContact'])->middleware(['throttle:5,1', 'turnstile:contact'])->name('public.contact.store');
 

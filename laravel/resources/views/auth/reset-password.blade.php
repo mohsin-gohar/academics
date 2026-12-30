@@ -7,25 +7,26 @@
             <p class="mt-1 text-sm text-[#667085]">Choose a strong password of at least 10 characters.</p>
         </div>
         @if ($errors->any())
-            <div class="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
+            <div class="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>
         @endif
         <div>
-            <label class="block text-sm font-medium text-[#182230] mb-1">Email Address</label>
-            <input type="email" name="email" value="{{ old('email', $email ?? request('email')) }}" required
-                class="w-full rounded-lg border border-[#E5E8ED] px-3.5 py-2 text-sm">
+            <label for="reset-email" class="ac-label">Email Address</label>
+            <input id="reset-email" type="email" name="email" value="{{ old('email', $email ?? request('email')) }}" required autocomplete="email" class="ac-input">
         </div>
         <div>
-            <label class="block text-sm font-medium text-[#182230] mb-1">New Password</label>
-            <input type="password" name="password" required minlength="10"
-                class="w-full rounded-lg border border-[#E5E8ED] px-3.5 py-2 text-sm">
+            <label for="reset-password" class="ac-label">New Password</label>
+            <div class="ac-pw">
+                <input id="reset-password" type="password" name="password" required minlength="10" autocomplete="new-password" class="ac-input">
+                <button type="button" class="ac-pw-toggle" data-pw-toggle="reset-password" aria-label="Show password" aria-pressed="false"><i class="fas fa-eye"></i></button>
+            </div>
         </div>
         <div>
-            <label class="block text-sm font-medium text-[#182230] mb-1">Confirm New Password</label>
-            <input type="password" name="password_confirmation" required minlength="10"
-                class="w-full rounded-lg border border-[#E5E8ED] px-3.5 py-2 text-sm">
+            <label for="reset-password-confirmation" class="ac-label">Confirm New Password</label>
+            <div class="ac-pw">
+                <input id="reset-password-confirmation" type="password" name="password_confirmation" required minlength="10" autocomplete="new-password" class="ac-input">
+                <button type="button" class="ac-pw-toggle" data-pw-toggle="reset-password-confirmation" aria-label="Show password" aria-pressed="false"><i class="fas fa-eye"></i></button>
+            </div>
         </div>
-        <button type="submit" class="w-full py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-[#14243B] hover:bg-[#315EAA] transition">
-            Update Password
-        </button>
+        <button type="submit" class="ac-submit"><i class="fas fa-key"></i> Update Password</button>
     </form>
 </x-guest-layout>

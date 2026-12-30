@@ -37,13 +37,23 @@ class SchoolManagementController extends Controller
             'admin_email'=>is_string($request->admin_email)?Str::lower(trim($request->admin_email)):$request->admin_email]);
         $data=$request->validate([
             'school_name'=>'required|string|max:150','school_code'=>'required|alpha_dash:ascii|max:20|unique:schools,school_code',
+            'institution_type'=>'nullable|in:school,college,university,center',
+            'currency_code'=>'nullable|in:PKR,USD,EUR,GBP,AED,SAR,INR,CAD,AUD',
+            'grading_mode'=>'nullable|in:percentage,gpa_4,competency',
+            'attendance_mode'=>'nullable|in:daily,course,both',
             'school_email'=>'required|email|max:150|unique:schools,school_email','school_phone'=>'nullable|string|max:20','school_address'=>'nullable|string|max:500',
             'owner_name'=>'required|string|max:100','admin_email'=>'required|email|max:150|unique:users,email',
             'group_id'=>'nullable|integer|exists:school_groups,id',
         ]);
         DB::transaction(function() use($data) {
             $group=isset($data['group_id']) ? SchoolGroup::lockForUpdate()->findOrFail($data['group_id']) : null;
-            $school=School::create(collect($data)->except(['admin_email','group_id'])->all()+[
+            $type=\App\Services\InstitutionProfile::normalizeType($data['institution_type'] ?? 'school');
+            $defaults=\App\Services\InstitutionProfile::defaultsForType($type);
+            $school=School::create(collect($data)->except(['admin_email','group_id','institution_type','currency_code','grading_mode','attendance_mode'])->all()+[
+                'institution_type'=>$type,
+                'currency_code'=>strtoupper((string)($data['currency_code'] ?? 'PKR')),
+                'grading_mode'=>$data['grading_mode'] ?? $defaults['grading_mode'],
+                'attendance_mode'=>$data['attendance_mode'] ?? $defaults['attendance_mode'],
                 'status'=>'trial','is_active'=>true,'plan'=>'basic','subscription_plan'=>'basic','trial_ends_at'=>now()->addDays(30),
             ]);
             SchoolAccountProvisioner::create($school->id,$data['owner_name'],$data['admin_email'],'school_admin');

@@ -7,6 +7,12 @@ use Illuminate\Support\Facades\Route;
 // Require authentication; EnforceSession is already installed in the web middleware group.
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', \App\Http\Controllers\DashboardController::class)->name('dashboard');
+    Route::prefix('messages')->name('messages.')->controller(\App\Http\Controllers\Messages\MessagesController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('/read-all', 'markAllRead')->name('read-all');
+        Route::post('/{id}/read', 'markRead')->whereNumber('id')->name('read');
+    });
 
     Route::prefix('school-groups')->name('school-groups.')->controller(\App\Http\Controllers\SchoolGroups\SchoolGroupController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -23,6 +29,16 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'index'])->name('timetable.index');
     Route::post('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'store'])->middleware('role:academic.manage')->name('timetable.store');
     Route::post('/timetable/{id}/cancel', [\App\Http\Controllers\Academic\TimetableController::class, 'cancel'])->whereNumber('id')->middleware('role:academic.manage')->name('timetable.cancel');
+    Route::get('/course-attendance', [\App\Http\Controllers\Academic\CourseAttendanceController::class, 'index'])->name('course-attendance.index');
+    Route::post('/course-attendance', [\App\Http\Controllers\Academic\CourseAttendanceController::class, 'store'])->name('course-attendance.store');
+    Route::prefix('credentials')->name('credentials.')->controller(\App\Http\Controllers\Academic\CredentialsController::class)->group(function () {
+        Route::get('/transcript/{studentId?}', 'transcript')->whereNumber('studentId')->name('transcript');
+        Route::get('/id-card/{studentId?}', 'idCard')->whereNumber('studentId')->name('id-card');
+        Route::get('/certificates', 'certificates')->name('certificates.index');
+        Route::post('/certificates', 'storeCertificate')->name('certificates.store');
+        Route::post('/certificates/{id}/revoke', 'revokeCertificate')->whereNumber('id')->name('certificates.revoke');
+        Route::get('/certificates/{id}/print', 'printCertificate')->whereNumber('id')->name('certificates.print');
+    });
     Route::prefix('curriculum')->name('curriculum.')->controller(\App\Http\Controllers\Academic\CurriculumController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/{courseId}/resources','resource')->whereNumber('courseId')->name('resource');
@@ -87,11 +103,12 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/expenses', \App\Http\Controllers\Principal\ExpensesController::class)->name('expenses');
             Route::get('/expenses/create', [\App\Http\Controllers\Principal\ExpensesController::class, 'create'])->name('expenses.create');
             Route::post('/expenses', [\App\Http\Controllers\Principal\ExpensesController::class, 'store'])->name('expenses.store');
-            Route::get('/expenses/{id}/edit', [\App\Http\Controllers\Principal\ExpensesController::class, 'edit'])->name('expenses.edit');
-            Route::put('/expenses/{id}', [\App\Http\Controllers\Principal\ExpensesController::class, 'update'])->name('expenses.update');
-            Route::post('/expenses/{id}/approve', [\App\Http\Controllers\Principal\ExpensesController::class, 'approve'])->middleware('role:expenses.approve')->name('expenses.approve');
-            Route::post('/expenses/{id}/reject', [\App\Http\Controllers\Principal\ExpensesController::class, 'reject'])->middleware('role:expenses.approve')->name('expenses.reject');
-            Route::delete('/expenses/{id}', [\App\Http\Controllers\Principal\ExpensesController::class, 'destroy'])->name('expenses.destroy');
+            Route::get('/expenses/{id}/edit', [\App\Http\Controllers\Principal\ExpensesController::class, 'edit'])->whereNumber('id')->name('expenses.edit');
+            Route::put('/expenses/{id}', [\App\Http\Controllers\Principal\ExpensesController::class, 'update'])->whereNumber('id')->name('expenses.update');
+            Route::post('/expenses/{id}/approve', [\App\Http\Controllers\Principal\ExpensesController::class, 'approve'])->whereNumber('id')->middleware('role:expenses.approve')->name('expenses.approve');
+            Route::post('/expenses/{id}/reject', [\App\Http\Controllers\Principal\ExpensesController::class, 'reject'])->whereNumber('id')->middleware('role:expenses.approve')->name('expenses.reject');
+            Route::post('/expenses/{id}/mark-paid', [\App\Http\Controllers\Principal\ExpensesController::class, 'markPaid'])->whereNumber('id')->middleware('role:expenses.approve')->name('expenses.mark-paid');
+            Route::delete('/expenses/{id}', [\App\Http\Controllers\Principal\ExpensesController::class, 'destroy'])->whereNumber('id')->name('expenses.destroy');
         });
     });
 
@@ -103,6 +120,13 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(['role:fees.manage'])->group(function () {
             Route::get('/fees/create', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'create'])->name('fees.create');
             Route::post('/fees', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'store'])->name('fees.store');
+            Route::post('/invoices/{id}/cancel', [\App\Http\Controllers\Accountant\FinanceDeskController::class, 'cancelInvoice'])->whereNumber('id')->name('invoices.cancel');
+            Route::prefix('fee-structures')->name('fee-structures.')->controller(\App\Http\Controllers\Accountant\FeeStructuresController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::post('/{id}/toggle', 'toggle')->whereNumber('id')->name('toggle');
+                Route::post('/bulk-invoice', 'bulkInvoice')->name('bulk-invoice');
+            });
         });
     });
 
@@ -128,6 +152,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/leave', \App\Http\Controllers\Hr\LeaveController::class)->middleware('role:leave.approve')->name('leave');
         Route::post('/leave/decide', [\App\Http\Controllers\Hr\LeaveController::class, 'decide'])->middleware('role:leave.approve')->name('leave.decide');
         Route::get('/payroll', \App\Http\Controllers\Hr\PayrollController::class)->middleware('role:payroll.manage')->name('payroll');
+        Route::get('/payroll/item/{id}/payslip', [\App\Http\Controllers\Hr\PayrollController::class, 'payslip'])->whereNumber('id')->name('payroll.payslip');
         Route::prefix('payroll')->name('payroll.')->middleware('role:payroll.manage')->controller(\App\Http\Controllers\Hr\PayrollController::class)->group(function () {
             Route::post('/salary', 'setSalary')->name('salary');
             Route::post('/period', 'createPeriod')->name('period');
@@ -219,6 +244,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('student')->name('student.')->group(function () {
         Route::get('/', \App\Http\Controllers\Student\DashboardController::class)->name('dashboard');
         Route::post('/tasks/{id}/complete', [\App\Http\Controllers\Student\DashboardController::class, 'completeTask'])->whereNumber('id')->name('tasks.complete');
+        Route::get('/students-export', [\App\Http\Controllers\Student\StudentsController::class, 'exportCsv'])->middleware('role:students.manage')->name('students.export');
         Route::resource('students', \App\Http\Controllers\Student\StudentsController::class)->middleware('role:students.manage');
     });
 
@@ -233,6 +259,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/leave-requests', [\App\Http\Controllers\Parent\ParentController::class, 'leaveRequests'])->name('leave-requests');
         Route::get('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'messages'])->name('messages');
         Route::post('/messages', [\App\Http\Controllers\Parent\ParentController::class, 'sendMessage'])->name('messages.send');
+        Route::post('/messages/{id}/read', [\App\Http\Controllers\Parent\ParentController::class, 'markRead'])->whereNumber('id')->name('messages.read');
     });
 
     Route::prefix('notifications')->name('notifications.')->group(function () {
@@ -279,6 +306,17 @@ Route::middleware(['auth'])->group(function () {
     // ----- Academic: Classes & Sections -----
     // School administration permissions apply to academic records.
     Route::prefix('academic')->name('academic.')->group(function () {
+        Route::prefix('structure')->name('structure.')->middleware('role:academic.manage')->controller(\App\Http\Controllers\Academic\AcademicStructureController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/terms', 'storeTerm')->name('terms.store');
+            Route::post('/terms/{id}/current', 'setCurrentTerm')->whereNumber('id')->name('terms.current');
+            Route::post('/terms/{id}/status', 'termStatus')->whereNumber('id')->name('terms.status');
+            Route::post('/programs', 'storeProgram')->name('programs.store');
+            Route::post('/programs/{id}/status', 'programStatus')->whereNumber('id')->name('programs.status');
+            Route::post('/grading-scales', 'storeScale')->name('scales.store');
+            Route::post('/grading-scales/preset', 'applyPreset')->name('scales.preset');
+            Route::delete('/grading-scales/{id}', 'destroyScale')->whereNumber('id')->name('scales.destroy');
+        });
         Route::middleware('role:academic.manage')->controller(\App\Http\Controllers\Academic\EnrollmentsController::class)->group(function () {
             Route::get('/enrollments', 'index')->name('enrollments.index');
             Route::post('/enrollments', 'store')->name('enrollments.store');

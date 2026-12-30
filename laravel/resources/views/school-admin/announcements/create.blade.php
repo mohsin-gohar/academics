@@ -58,7 +58,7 @@
                 <div class="mb-3"><label><input type="checkbox" name="is_public" value="1"> Also publish this notice on the public school website (all roles only; no private information)</label></div>
                 <div class="text-end">
                     <button type="submit" class="btn btn-primary">Post Announcement</button>
-                    <a href="{{ route('school-admin.dashboard') }}" class="btn btn-secondary">Cancel</a>
+                    <a href="{{ route('school-admin.announcements') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

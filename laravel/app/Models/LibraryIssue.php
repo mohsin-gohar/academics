@@ -15,6 +15,7 @@ class LibraryIssue extends Model
         'copy_id',
         'member_user_id',
         'issued_by',
+        'issued_at',
         'due_date',
         'returned_at',
         'status',

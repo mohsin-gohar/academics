@@ -17,8 +17,15 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Support\Facades\View::composer('components.app-layout', function ($view) {
             $user = auth()->user();
+            $school = $user?->school;
             $view->with('campusAlertBanner', $user && $user->school_id
                 ? \App\Models\EmergencyAlert::visibleTo($user)->latest('id')->limit(3)->get() : collect());
+            $view->with('institutionLabels', \App\Services\InstitutionProfile::labels($school));
+            $view->with('institutionTypeLabel', \App\Services\InstitutionProfile::typeLabel($school));
+            $sid = $user?->school_id;
+            $view->with('careerEnabled', $sid ? (bool) \Illuminate\Support\Facades\DB::table('campus_career_settings')->where('school_id', $sid)->value('enabled') : false);
+            $view->with('recognitionEnabled', $sid ? (bool) \Illuminate\Support\Facades\DB::table('recognition_settings')->where('school_id', $sid)->value('enabled') : false);
+            $view->with('unreadMessagesCount', ($user && $sid) ? \App\Models\Message::where('school_id', $sid)->where('receiver_id', $user->id)->where('read_status', false)->count() : 0);
         });
         $matrix = $this->permissionMatrix();
 
@@ -33,16 +40,16 @@ class AppServiceProvider extends ServiceProvider
         foreach ($rolesByPermission as $permission => $allowedRoles) {
             $uniqueRoles = array_values(array_unique($allowedRoles));
             Gate::define($permission, fn (User $user) =>
-                $user->isSuperAdmin() || in_array($user->role, $uniqueRoles, true)
+                $user->is_active && ($user->isSuperAdmin() || in_array($user->role, $uniqueRoles, true))
             );
         }
 
         if (! isset($rolesByPermission['*'])) {
-            Gate::define('*', fn (User $user) => $user->isSuperAdmin());
+            Gate::define('*', fn (User $user) => $user->is_active && $user->isSuperAdmin());
         }
 
         Gate::define('view-own', fn (User $user, $model) =>
-            optional($model)->user_id === $user->id || $user->isSuperAdmin()
+            $user->is_active && ($user->isSuperAdmin() || (optional($model)->user_id === $user->id && (! isset($model->school_id) || (int) $model->school_id === (int) $user->school_id)))
         );
     }
 

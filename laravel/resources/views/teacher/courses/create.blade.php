@@ -1,101 +1,85 @@
 @extends('layouts.app')
+@section('title', 'Add Course')
 
 @section('content')
 <div class="container-fluid">
-    <h2 class="mt-4">Add Course</h2>
-
-    <div class="card mb-4">
-        <div class="card-header">Course Details</div>
+    <h2 class="mt-2 mb-3">Add Course</h2>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold">Course Details</div>
         <div class="card-body">
-            <form method="POST" action="{{ route('teacher.courses.store') }}">
+            <form method="POST" action="{{ route('teacher.courses.store') }}" class="row g-3">
                 @csrf
-
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="course_code">Course Code <span class="text-danger">*</span></label>
-                            <input type="text" name="course_code" id="course_code" class="form-control" required>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="course_name">Course Name <span class="text-danger">*</span></label>
-                            <input type="text" name="course_name" id="course_name" class="form-control" required>
-                        </div>
-                    </div>
+                <div class="col-md-4">
+                    <label for="course_code" class="form-label fw-semibold">Course Code <span class="text-danger">*</span></label>
+                    <input type="text" name="course_code" id="course_code" value="{{ old('course_code') }}" class="form-control" required>
                 </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="credits">Credits <span class="text-danger">*</span></label>
-                            <input type="number" name="credits" id="credits" class="form-control" min="1" required>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="capacity">Capacity <span class="text-danger">*</span></label>
-                            <input type="number" name="capacity" id="capacity" class="form-control" min="1" required>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="status">Status <span class="text-danger">*</span></label>
-                            <select name="status" id="status" class="form-control" required>
-                                <option value="">Select Status</option>
-                                <option value="Active">Active</option>
-                                <option value="Inactive">Inactive</option>
-                            </select>
-                        </div>
-                    </div>
+                <div class="col-md-8">
+                    <label for="course_name" class="form-label fw-semibold">Course Name <span class="text-danger">*</span></label>
+                    <input type="text" name="course_name" id="course_name" value="{{ old('course_name') }}" class="form-control" required>
                 </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="description">Description</label>
-                            <textarea name="description" id="description" class="form-control" rows="3"></textarea>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="schedule">Schedule</label>
-                            <input type="text" name="schedule" id="schedule" class="form-control" placeholder="e.g., Mon/Wed 10:00-12:00">
-                        </div>
-                    </div>
+                <div class="col-md-4">
+                    <label for="credits" class="form-label fw-semibold">Credits <span class="text-danger">*</span></label>
+                    <input type="number" name="credits" id="credits" value="{{ old('credits', 3) }}" class="form-control" min="1" required>
                 </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="start_date">Start Date <span class="text-danger">*</span></label>
-                            <input type="date" name="start_date" id="start_date" class="form-control" required>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="end_date">End Date <span class="text-danger">*</span></label>
-                            <input type="date" name="end_date" id="end_date" class="form-control" required>
-                        </div>
-                    </div>
+                <div class="col-md-4">
+                    <label for="capacity" class="form-label fw-semibold">Capacity <span class="text-danger">*</span></label>
+                    <input type="number" name="capacity" id="capacity" value="{{ old('capacity', 40) }}" class="form-control" min="1" required>
                 </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="instructor_id">Instructor</label>
-                            <select name="instructor_id" id="instructor_id" class="form-control">
-                                <option value="">Select Instructor</option>
-                                @foreach (App\Models\User::where('role', 'teacher')->where('school_id', Auth::user()->school_id)->where('is_active', true)->when(Auth::user()->isTeacher(), fn ($q) => $q->whereKey(Auth::id()))->get() as $instructor)
-                                    <option value="{{ $instructor->id }}">{{ $instructor->full_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
+                <div class="col-md-4">
+                    <label for="status" class="form-label fw-semibold">Status <span class="text-danger">*</span></label>
+                    <select name="status" id="status" class="form-select" required>
+                        <option value="Active" @selected(old('status', 'Active') === 'Active')>Active</option>
+                        <option value="Inactive" @selected(old('status') === 'Inactive')>Inactive</option>
+                        <option value="Archived" @selected(old('status') === 'Archived')>Archived</option>
+                    </select>
                 </div>
-
-                <button type="submit" class="btn btn-primary">Create Course</button>
-                <a href="{{ route('teacher.courses.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="col-md-4">
+                    <label for="instructor_id" class="form-label fw-semibold">Instructor</label>
+                    <select name="instructor_id" id="instructor_id" class="form-select">
+                        <option value="">Select Instructor</option>
+                        @foreach ($teachers ?? [] as $instructor)
+                            <option value="{{ $instructor->id }}" @selected(old('instructor_id') == $instructor->id)>{{ $instructor->full_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="program_id" class="form-label fw-semibold">Program / Track (optional)</label>
+                    <select name="program_id" id="program_id" class="form-select">
+                        <option value="">— Optional —</option>
+                        @foreach ($programs ?? [] as $prog)
+                            <option value="{{ $prog->id }}" @selected(old('program_id') == $prog->id)>{{ $prog->program_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="academic_term_id" class="form-label fw-semibold">Academic Term (optional)</label>
+                    <select name="academic_term_id" id="academic_term_id" class="form-select">
+                        <option value="">— Optional —</option>
+                        @foreach ($terms ?? [] as $term)
+                            <option value="{{ $term->id }}" @selected(old('academic_term_id', $term->is_current ? $term->id : null) == $term->id)>{{ $term->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="start_date" class="form-label fw-semibold">Start Date <span class="text-danger">*</span></label>
+                    <input type="date" name="start_date" id="start_date" value="{{ old('start_date') }}" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="end_date" class="form-label fw-semibold">End Date <span class="text-danger">*</span></label>
+                    <input type="date" name="end_date" id="end_date" value="{{ old('end_date') }}" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="schedule" class="form-label fw-semibold">Schedule</label>
+                    <input type="text" name="schedule" id="schedule" value="{{ old('schedule') }}" class="form-control" placeholder="e.g., Mon/Wed 10:00-12:00">
+                </div>
+                <div class="col-12">
+                    <label for="description" class="form-label fw-semibold">Description</label>
+                    <textarea name="description" id="description" class="form-control" rows="2">{{ old('description') }}</textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Create Course</button>
+                    <a href="{{ route('teacher.courses.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
             </form>
         </div>
     </div>

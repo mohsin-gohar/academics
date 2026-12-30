@@ -6,6 +6,16 @@ use Illuminate\Support\Facades\Schedule;
 
 // Only expired password-reset tokens are cleared; no school/financial records are pruned.
 Schedule::command('auth:clear-resets')->hourly()->withoutOverlapping(10);
+Schedule::command('academics:mark-overdue-invoices')->dailyAt('00:15')->withoutOverlapping(15);
+
+Artisan::command('academics:mark-overdue-invoices', function () {
+    $count = \App\Models\Invoice::where('status', 'unpaid')
+        ->whereNotNull('due_date')
+        ->whereDate('due_date', '<', today())
+        ->update(['status' => 'overdue']);
+    $this->info("Marked {$count} past-due unpaid invoice(s) as overdue.");
+    return 0;
+})->purpose('Transition past-due unpaid invoices to overdue status');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -122,7 +132,10 @@ $releasePreflight = function (bool $demo = false) {
             }
         }
         foreach (['users' => ['school_id', 'session_version'], 'schools' => ['school_name', 'is_active'],
-            'school_group_branches' => ['school_id'], 'school_group_managers' => ['user_id']] as $table => $columns) {
+            'school_group_branches' => ['school_id'], 'school_group_managers' => ['user_id'],
+            'academic_terms' => ['school_id', 'code'], 'academic_programs' => ['school_id', 'program_code'],
+            'grading_scales' => ['school_id', 'grade_letter'], 'student_certificates' => ['school_id', 'verification_code'],
+            'course_attendance' => ['school_id', 'course_id', 'student_id'], 'invoice_installments' => ['school_id', 'invoice_id']] as $table => $columns) {
             if (! $schema->hasTable($table) || ! $schema->hasColumns($table, $columns)) {
                 $fail('Required current schema is missing or inconsistent: '.$table);
             }
