@@ -7,6 +7,7 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Transport Allocations</h5>
+            <a href="{{ route('transport.allocations.create') }}" class="btn btn-primary">Add Allocation</a>
         </div>
         <div class="card-body">
             <div class="table-responsive">

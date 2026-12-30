@@ -28,12 +28,25 @@ class CoursesController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
-        $courses = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))
-            ->with('instructor')
-            ->orderBy('course_name')
-            ->get();
+        $filters = validator(request()->query(), [
+            'q' => 'nullable|string|max:100',
+            'status' => 'nullable|in:Active,Inactive,Archived',
+        ])->validate();
+        $q = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? '';
+        $courses = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($query) => $query->where('instructor_id', $user->id))
+            ->with(['instructor' => fn ($query) => $query->where('school_id', $schoolId)])
+            ->withCount(['enrollments as active_enrollments_count' => fn ($query) => $query->where('school_id', $schoolId)->active()])
+            ->when($q !== '', function ($query) use ($q) {
+                $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q).'%';
+                $query->where(fn ($query) => $query->whereRaw("course_name LIKE ? ESCAPE '!'", [$term])
+                    ->orWhereRaw("course_code LIKE ? ESCAPE '!'", [$term]));
+            })
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->orderBy('course_name')->orderBy('id')->paginate(25)
+            ->appends(array_filter(['q' => $q, 'status' => $status], fn ($value) => $value !== ''));
 
-        return view('teacher.courses.index', compact('user', 'courses'));
+        return view('teacher.courses.index', compact('user', 'courses', 'q', 'status'));
     }
 
     public function create(): View
@@ -149,6 +162,9 @@ class CoursesController extends Controller
         \Illuminate\Support\Facades\DB::transaction(function () use ($course, $user, $schoolId, $request, $instructorId) {
             \App\Models\School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
             $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))->lockForUpdate()->findOrFail($course->id);
+            if ((int) $request->capacity < $course->enrollments()->where('school_id', $schoolId)->active()->count()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['capacity' => 'Capacity cannot be smaller than the number of active enrollments.']);
+            }
             if ($course->timetables()->active()->exists() && (
                 (int) $course->instructor_id !== (int) $instructorId || $course->status !== $request->status
                 || $course->start_date?->format('Y-m-d') !== $request->start_date
@@ -183,7 +199,9 @@ class CoursesController extends Controller
         return \Illuminate\Support\Facades\DB::transaction(function () use ($course, $user, $schoolId) {
             \App\Models\School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
             $course = Course::where('school_id', $schoolId)->when($user->isTeacher(), fn ($q) => $q->where('instructor_id', $user->id))->lockForUpdate()->findOrFail($course->id);
-            if ($course->timetables()->exists() || $course->enrollments()->exists() || $course->assessments()->exists() || \App\Models\Task::where('course_id', $course->id)->exists()) {
+            if ($course->timetables()->exists() || $course->enrollments()->exists() || $course->assessments()->exists() || \App\Models\Task::where('course_id', $course->id)->exists()
+                || \App\Models\CourseTopic::where('course_id', $course->id)->exists()
+                || \App\Models\CourseLearningResource::where('course_id', $course->id)->exists()) {
                 return back()->withErrors(['course' => 'The course has academic history. Archive it instead of deleting it.']);
             }
             $course->delete();

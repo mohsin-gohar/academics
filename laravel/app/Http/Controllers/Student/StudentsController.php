@@ -28,11 +28,26 @@ class StudentsController extends Controller
         $user = Auth::user();
         $schoolId = $user->school_id;
 
+        $filters = validator(request()->query(), [
+            'q' => 'nullable|string|max:100',
+            'status' => 'nullable|in:Active,Inactive,Graduated,Suspended',
+        ])->validate();
+        $q = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? '';
         $students = Student::where('school_id', $schoolId)
-            ->orderBy('full_name')
-            ->get();
+            ->when($q !== '', function ($query) use ($q) {
+                $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q).'%';
+                $query->where(function ($query) use ($term) {
+                    $query->whereRaw("full_name LIKE ? ESCAPE '!'", [$term])
+                        ->orWhereRaw("student_number LIKE ? ESCAPE '!'", [$term])
+                        ->orWhereRaw("email LIKE ? ESCAPE '!'", [$term]);
+                });
+            })
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->orderBy('full_name')->orderBy('id')->paginate(25)
+            ->appends(array_filter(['q' => $q, 'status' => $status], fn ($value) => $value !== ''));
 
-        return view('student.students.index', compact('user', 'students'));
+        return view('student.students.index', compact('user', 'students', 'q', 'status'));
     }
 
     public function create(): View
@@ -170,7 +185,8 @@ class StudentsController extends Controller
             \App\Models\School::whereKey($student->school_id)->lockForUpdate()->firstOrFail();
             $studentUser = $student->user;
             if ($studentUser) {
-                abort_unless($studentUser->school_id == $student->school_id && $studentUser->role === 'student', 409, 'Student account linkage requires reconciliation.');
+                abort_unless($studentUser->school_id == $student->school_id && $studentUser->role === 'student'
+                    && ! Student::where('user_id', $studentUser->id)->whereKeyNot($student->id)->exists(), 409, 'Student account linkage requires reconciliation.');
                 $updates = ['full_name' => $validated['full_name'], 'email' => $validated['email']];
                 if ($studentUser->email !== $validated['email'] || $validated['status'] !== 'Active') {
                     \Illuminate\Support\Facades\Password::broker()->deleteToken($studentUser);
@@ -212,19 +228,35 @@ class StudentsController extends Controller
 
         DB::transaction(function () use ($student) {
             \App\Models\School::whereKey($student->school_id)->lockForUpdate()->firstOrFail();
+            $student = Student::where('school_id', $student->school_id)->lockForUpdate()->findOrFail($student->id);
+            $studentUser = $student->user_id ? User::whereKey($student->user_id)->lockForUpdate()->first() : null;
+            if ($studentUser) {
+                abort_unless($studentUser->school_id == $student->school_id && $studentUser->role === 'student'
+                    && ! Student::where('user_id', $studentUser->id)->whereKeyNot($student->id)->exists(), 409, 'Student account linkage requires reconciliation.');
+            }
             if (\App\Models\AssessmentTextSubmission::where('student_id', $student->id)->exists()
                 || \App\Models\AdmissionApplication::where('student_id', $student->id)->exists()
                 || \App\Models\ClassMembership::where('student_id', $student->id)->exists()
                 || \App\Models\Result::where('student_id', $student->id)->exists()
                 || $student->enrollments()->exists() || $student->marks()->exists() || $student->grades()->exists()
                 || $student->attendances()->exists() || $student->invoices()->exists() || $student->transportAllocations()->exists()
-                || ($student->user_id && ($student->leaveRequests()->exists() || \App\Models\ClerkIdentityLink::where('user_id', $student->user_id)->exists()))) {
+                || $student->parentStudent()->exists()
+                || \App\Models\Task::where('student_id', $student->id)->exists()
+                || \App\Models\CampusActivityBooking::where('student_id', $student->id)->exists()
+                || \App\Models\RecognitionAward::where('student_id', $student->id)->exists()
+                || \App\Models\CareerProfile::where('student_id', $student->id)->exists()
+                || \App\Models\CareerApplication::where('student_id', $student->id)->exists()
+                || \App\Models\StudentSupportRequest::where('student_id', $student->id)->exists()
+                || ($studentUser && ($student->leaveRequests()->exists() || $studentUser->libraryIssues()->exists()
+                    || $studentUser->sentMessages()->exists() || $studentUser->receivedMessages()->exists()
+                    || \App\Models\Task::where('user_id', $studentUser->id)->exists()
+                    || \App\Models\ClerkIdentityLink::where('user_id', $studentUser->id)->exists()))) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['student' => 'Student has school records. Change the status to inactive rather than deleting history.']);
             }
             // Delete associated user if one exists (avoid null dereference).
-            if ($student->user) {
-                abort_unless($student->user->school_id == $student->school_id && $student->user->role === 'student', 409, 'Student account linkage requires reconciliation.');
-                $student->user->delete();
+            if ($studentUser) {
+                \Illuminate\Support\Facades\Password::broker()->deleteToken($studentUser);
+                $studentUser->delete();
             }
 
             $student->delete();

@@ -12,6 +12,24 @@
             </a>
         </div>
         <div class="card-body">
+            <form method="GET" action="{{ route('student.students.index') }}" class="mb-3 flex flex-wrap items-end gap-3">
+                <div>
+                    <label for="student-search" class="block font-medium">Search students</label>
+                    <input id="student-search" name="q" type="search" maxlength="100" value="{{ $q }}" placeholder="Name, number or email" class="form-control" >
+                </div>
+                <div>
+                    <label for="student-status" class="block font-medium">Status</label>
+                    <select id="student-status" name="status" class="form-select">
+                        <option value="">All statuses</option>
+                        @foreach(['Active','Inactive','Graduated','Suspended'] as $option)
+                            <option value="{{ $option }}" @selected($status === $option)>{{ $option }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a href="{{ route('student.students.index') }}" class="btn btn-outline-secondary">Clear</a>
+            </form>
+            <p class="mb-2">{{ $students->total() }} matching {{ \Illuminate\Support\Str::plural('student', $students->total()) }}</p>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead>
@@ -26,9 +44,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($students as $index => $student)
+                        @forelse ($students as $index => $student)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $students->firstItem() + $index }}</td>
                             <td>{{ $student->student_number }}</td>
                             <td>{{ $student->full_name }}</td>
                             <td>{{ $student->email ?: '—' }}</td>
@@ -44,16 +62,19 @@
                                 </a>
                                 <form action="{{ route('student.students.destroy', $student->id) }}" method="POST" class="d-inline">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this student only if no school history exists? For existing records, change status to Inactive instead.')">
                                         <i class="fas fa-trash"></i> Delete
                                     </button>
                                 </form>
                             </td>
                         </tr>
-                        @endforeach
+                        @empty
+                        <tr><td colspan="7">No students match these filters.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
+            <div class="mt-3">{{ $students->links() }}</div>
         </div>
     </div>
 </div>

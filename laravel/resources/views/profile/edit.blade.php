@@ -19,15 +19,20 @@
                     class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
             </div>
 
+            <div class="pt-3 border-t border-gray-100">
+                <label for="current_password" class="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
+                <input id="current_password" type="password" name="current_password" autocomplete="current-password" maxlength="72" class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
+                <p class="text-sm text-gray-600 mt-1">Required to change your email or password. Credential changes sign you out and revoke previous sessions.</p>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-gray-100">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">New Password (optional)</label>
-                    <input type="password" name="password" minlength="10" placeholder="Leave blank to keep current"
+                    <input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Leave blank to keep current"
                         class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                    <input type="password" name="password_confirmation" minlength="10"
+                    <input type="password" name="password_confirmation" autocomplete="new-password" minlength="10" maxlength="72"
                         class="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm">
                 </div>
             </div>
