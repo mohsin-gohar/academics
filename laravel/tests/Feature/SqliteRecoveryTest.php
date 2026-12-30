@@ -37,7 +37,9 @@ class SqliteRecoveryTest extends TestCase
             $this->artisan('academics:sqlite-backup', ['name' => '../bad', '--disposable' => true])->assertExitCode(1);
             $this->artisan('academics:sqlite-backup', ['name' => $name, '--disposable' => true])->assertExitCode(0);
             $this->assertFileExists($archive);
-            $this->assertSame(0600, fileperms($archive) & 0777);
+            if (PHP_OS_FAMILY !== 'Windows') {
+                $this->assertSame(0600, fileperms($archive) & 0777);
+            }
             $this->assertStringNotContainsString('Synthetic A', file_get_contents($archive));
             $hash = hash_file('sha256', $archive);
             $this->artisan('academics:sqlite-backup', ['name' => $name, '--disposable' => true])->assertExitCode(1);
@@ -48,7 +50,9 @@ class SqliteRecoveryTest extends TestCase
             $this->assertSame(2, (int) $copy->query('SELECT COUNT(*) FROM schools')->fetchColumn());
             $this->assertSame($payload, $copy->query('SELECT payload FROM users')->fetchColumn());
             $copy = null;
-            $this->assertSame(0600, fileperms($restored) & 0777);
+            if (PHP_OS_FAMILY !== 'Windows') {
+                $this->assertSame(0600, fileperms($restored) & 0777);
+            }
             $this->artisan('academics:sqlite-restore', ['archive' => $name, 'name' => $name, '--disposable' => true])->assertExitCode(1);
             config(['academics_recovery.key' => 'base64:'.base64_encode(random_bytes(32))]);
             $this->artisan('academics:sqlite-restore', ['archive' => $name, 'name' => $name.'-other', '--disposable' => true])->assertExitCode(1);
