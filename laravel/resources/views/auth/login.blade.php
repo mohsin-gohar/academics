@@ -37,6 +37,10 @@
             Launching a new school? <a href="{{ route('register') }}" class="font-semibold text-[#315EAA] hover:underline">Start your 30-day free trial</a>
         </p>
     </form>
+    <div class="mt-4 p-3 rounded-lg border border-[#DDE5E9] text-center">
+        <p class="text-xs text-[#667085] mb-1">Synthetic demo dashboards — visual previews only</p>
+        <a href="{{ url('/qa-dashboard-preview/index.html') }}" class="font-semibold text-[#315EAA] hover:underline">Explore demo school &amp; role dashboards</a>
+    </div>
     @if(app(\App\Services\ClerkAuthentication::class)->configured())
         <a href="{{ route('clerk.sign-in') }}" class="btn btn-outline-secondary w-100 mt-3">Sign in with Clerk</a>
     @endif
