@@ -7,6 +7,8 @@ use App\Models\{ActivityLog,School,SchoolEvent};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use App\Services\InstitutionProfile;
 
 class SchoolSettingsController extends Controller
 {
@@ -22,7 +24,8 @@ class SchoolSettingsController extends Controller
         $school=School::findOrFail($id);
         $settings=DB::table('school_settings')->where('school_id',$id)->first();
         $events=SchoolEvent::where('school_id',$id)->orderByDesc('event_date')->paginate(20);
-        return view('school-admin.settings',compact('school','settings','events'));
+        $currencyLocked = InstitutionProfile::hasFinancialRecords($id);
+        return view('school-admin.settings',compact('school','settings','events','currencyLocked'));
     }
     public function update(Request $request)
     {
@@ -48,7 +51,15 @@ class SchoolSettingsController extends Controller
             if ($request->has('certificate_verification_public')) {
                 $schoolUpdate['certificate_verification_public'] = $request->boolean('certificate_verification_public');
             }
-            School::lockForUpdate()->findOrFail($id)->update($schoolUpdate);
+            $school = School::lockForUpdate()->findOrFail($id);
+            if (isset($schoolUpdate['currency_code'])
+                && $schoolUpdate['currency_code'] !== InstitutionProfile::currency($school)
+                && InstitutionProfile::hasFinancialRecords($id, true)) {
+                throw ValidationException::withMessages([
+                    'currency_code' => 'Currency cannot be changed after financial records exist. Existing amounts are not converted.',
+                ]);
+            }
+            $school->update($schoolUpdate);
             $setting=collect($data)->only(['public_page_title','public_page_description','primary_color','secondary_color'])->all();
             $existing=DB::table('school_settings')->where('school_id',$id);
             if ($existing->exists()) $existing->update($setting+['updated_at'=>now()]);

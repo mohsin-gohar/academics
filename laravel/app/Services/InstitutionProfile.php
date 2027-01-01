@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\School;
+use Illuminate\Support\Facades\DB;
 
 final class InstitutionProfile
 {
@@ -54,6 +55,35 @@ final class InstitutionProfile
         $code = strtoupper(trim((string) ($school?->currency_code ?? 'PKR')));
 
         return in_array($code, self::CURRENCIES, true) ? $code : 'PKR';
+    }
+
+    /**
+     * A campus's currency cannot relabel existing monetary records. Include
+     * zero-value rows conservatively, since they can be amended later.
+     * For a currency change, the caller must hold the school's write lock;
+     * the locking reads avoid a stale transaction snapshot on MariaDB.
+     */
+    public static function hasFinancialRecords(int $schoolId, bool $locking = false): bool
+    {
+        foreach ([
+            'fee_structures', 'invoices', 'payments', 'invoice_installments',
+            'expenses', 'salary_structures', 'payroll_items', 'library_issues',
+            'transport_routes', 'transport_fuel_records', 'transport_maintenance',
+            'school_subscriptions', 'campus_targets',
+        ] as $table) {
+            $query = DB::table($table)->where('school_id', $schoolId);
+            if ($table === 'campus_targets') {
+                $query->where('metric', 'fees_collected');
+            }
+            if ($locking) {
+                $query->lockForUpdate();
+            }
+            if ($query->first(['id']) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function formatMoney(float|int|string $amount, ?School $school = null): string

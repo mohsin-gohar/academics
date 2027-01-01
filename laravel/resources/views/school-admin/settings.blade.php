@@ -16,11 +16,17 @@
             </div>
             <div>
                 <label for="currency_code" class="form-label">Currency</label>
-                <select id="currency_code" name="currency_code" class="form-select">
+                <select id="currency_code" name="currency_code" class="form-select" @disabled($currencyLocked)>
                     @foreach(\App\Services\InstitutionProfile::CURRENCIES as $code)
-                        <option value="{{ $code }}" @selected(old('currency_code', $school->currency_code ?? 'PKR') === $code)>{{ $code }}</option>
+                        <option value="{{ $code }}" @selected(($currencyLocked ? $school->currencyCode() : old('currency_code', $school->currencyCode())) === $code)>{{ $code }}</option>
                     @endforeach
                 </select>
+                @if($currencyLocked)
+                    <p class="text-sm text-amber-700">Currency is locked because financial records exist. Existing amounts are not converted.</p>
+                @else
+                    <p class="text-sm text-slate-600">Choose your currency before creating financial records.</p>
+                @endif
+                @error('currency_code') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
             </div>
             <div>
                 <label for="grading_mode" class="form-label">Default grading scale</label>
