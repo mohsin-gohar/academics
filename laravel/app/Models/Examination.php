@@ -22,7 +22,10 @@ class Examination extends Model
         'created_by',
         'roster_frozen_at',
         'academic_term_id',
+        'publication_policy',
     ];
+
+    protected $casts = ['publication_policy' => 'array'];
 
     public function school(): BelongsTo
     {

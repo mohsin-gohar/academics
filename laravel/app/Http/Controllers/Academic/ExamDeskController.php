@@ -160,7 +160,7 @@ class ExamDeskController extends Controller
     public function record(Request $request,int $id,int $resultId)
     {
         $school = $this->school();
-        $data = $request->validate(['outcome_status'=>'required|in:marked,absent','total_marks'=>'nullable|required_if:outcome_status,marked|prohibited_if:outcome_status,absent|numeric|decimal:0,2|min:0','grade'=>'nullable|prohibited_if:outcome_status,absent|string|max:10','comments'=>'nullable|string|max:2000']);
+        $data = $request->validate(['outcome_status'=>'required|in:marked,absent','total_marks'=>'nullable|required_if:outcome_status,marked|prohibited_if:outcome_status,absent|numeric|decimal:0,2|min:0','grade'=>'nullable|prohibited_if:outcome_status,absent|string|max:25','comments'=>'nullable|string|max:2000']);
         DB::transaction(function() use($school,$id,$resultId,$data) {
             $exam = $this->exam($school,$id,true);
             abort_unless($exam->status === 'Scheduled',409,'Exam is no longer editable.');
@@ -185,6 +185,8 @@ class ExamDeskController extends Controller
         $school = $this->school();
         abort_unless(in_array(auth()->user()->role,['school_admin','admin'],true),403);
         DB::transaction(function() use($school,$id) {
+            // Same lock order as school settings and scale mutations.
+            $this->lockSchool($school);
             $exam = $this->exam($school,$id,true);
             if ($exam->status === 'Completed') return;
             abort_unless($exam->status === 'Scheduled',409);
@@ -196,8 +198,21 @@ class ExamDeskController extends Controller
                     || ($r->outcome_status==='absent' && $r->total_marks!==null))) {
                 throw ValidationException::withMessages(['exam'=>'Resolve every roster result before publication.']);
             }
+            $schoolModel = School::whereKey($school)->firstOrFail();
+            $subject = Subject::where('school_id', $school)->findOrFail($exam->subject_id);
+            $policy = app(\App\Services\AcademicTranscriptService::class)->publicationPolicy(
+                $school, (string) ($schoolModel->grading_mode ?? 'percentage'), (int) $subject->credits, (float) $exam->max_marks
+            );
+            foreach ($results as $result) {
+                if ($result->outcome_status === 'marked' && trim((string) $result->grade) === '') {
+                    $grade = app(\App\Services\AcademicTranscriptService::class)->resolveGrade(
+                        $school, ((float) $result->total_marks / (float) $exam->max_marks) * 100, $policy['grading_mode']
+                    )['grade_letter'];
+                    $result->update(['grade' => $grade]);
+                }
+            }
             $this->results($exam)->update(['published'=>true]);
-            $exam->update(['status'=>'Completed']);
+            $exam->update(['status'=>'Completed', 'publication_policy'=>$policy]);
             $this->log('exam_results_published','Examination',$exam->id);
             $studentUserIds = Student::where('school_id', $school)->whereIn('id', $results->pluck('student_id'))->whereNotNull('user_id')->pluck('user_id')->all();
             \App\Services\InAppNotifier::send($school, $studentUserIds, 'Exam results published', "Results for {$exam->title} are now available.", route('credentials.transcript'), 'fa-graduation-cap', 'success');

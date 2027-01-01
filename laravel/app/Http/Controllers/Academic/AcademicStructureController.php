@@ -171,8 +171,14 @@ class AcademicStructureController extends Controller
             'remarks' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $scale = GradingScale::create($data + ['school_id' => $schoolId, 'sort_order' => 0]);
-        $this->log('grading_scale_created', 'GradingScale', $scale->id);
+        DB::transaction(function () use ($schoolId, $data) {
+            School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+            if (GradingScale::where('school_id', $schoolId)->where('grade_letter', $data['grade_letter'])->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['grade_letter' => 'This grading band already exists.']);
+            }
+            $scale = GradingScale::create($data + ['school_id' => $schoolId, 'sort_order' => 0]);
+            $this->log('grading_scale_created', 'GradingScale', $scale->id);
+        });
 
         return back()->with('success', 'Grading band added.');
     }
@@ -199,9 +205,12 @@ class AcademicStructureController extends Controller
     public function destroyScale(int $id): RedirectResponse
     {
         $schoolId = $this->school();
-        $scale = GradingScale::where('school_id', $schoolId)->findOrFail($id);
-        $scale->delete();
-        $this->log('grading_scale_deleted', 'GradingScale', $id);
+        DB::transaction(function () use ($schoolId, $id) {
+            School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+            $scale = GradingScale::where('school_id', $schoolId)->findOrFail($id);
+            $scale->delete();
+            $this->log('grading_scale_deleted', 'GradingScale', $id);
+        });
 
         return back()->with('success', 'Grading band removed.');
     }

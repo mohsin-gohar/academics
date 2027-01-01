@@ -71,10 +71,19 @@
             <div><dt>Enrollment Date</dt><dd>{{ $transcript['student']->enrollment_date?->format('d M Y') ?? '—' }}</dd></div>
         </dl>
 
+        @if($transcript['has_legacy_estimates'])
+            <p class="note"><strong>Historical policy not recorded:</strong> older grades are preserved when recorded; derived credits, points and outcomes use the current scale as estimates, not verified historical values. A conflicting recorded grade has no verified points or outcome.</p>
+        @endif
+        @if($transcript['mixed_policies'])
+            <p class="note">Different grading policies are present. Combined GPA and overall grade are not calculated across incomparable policies.</p>
+        @endif
+        @if($transcript['has_recorded_overrides'])
+            <p class="note">A recorded grade differs from the numeric grading band. The recorded grade is retained; an overall mark-derived grade is withheld.</p>
+        @endif
         <div class="summary">
             <div class="box"><div class="lbl">CGPA / Points</div><div class="val">{{ $transcript['summary']['cgpa'] !== null ? number_format($transcript['summary']['cgpa'], 2) : '—' }}</div></div>
             <div class="box"><div class="lbl">Overall %</div><div class="val">{{ $transcript['summary']['overall_percentage'] !== null ? number_format($transcript['summary']['overall_percentage'], 1).'%' : '—' }}</div></div>
-            <div class="box"><div class="lbl">Credits Earned</div><div class="val">{{ $transcript['summary']['credits_earned'] }} / {{ $transcript['summary']['credits_attempted'] }}</div></div>
+            <div class="box"><div class="lbl">Credits Earned</div><div class="val">{{ $transcript['summary']['credits_earned'] ?? '—' }} / {{ $transcript['summary']['credits_attempted'] }}</div></div>
             <div class="box"><div class="lbl">Overall Grade</div><div class="val">{{ $transcript['summary']['overall_grade'] ?? '—' }}</div></div>
         </div>
 
@@ -83,7 +92,7 @@
                 <span style="float:right;font-weight:600;font-size:12px;color:#475569;">
                     @if($termGroup['sgpa'] !== null) SGPA: {{ number_format($termGroup['sgpa'], 2) }} · @endif
                     @if($termGroup['percentage'] !== null) {{ number_format($termGroup['percentage'], 1) }}% · @endif
-                    Credits: {{ $termGroup['credits_earned'] }}/{{ $termGroup['credits_attempted'] }}
+                    Credits: {{ $termGroup['credits_earned'] ?? '—' }}/{{ $termGroup['credits_attempted'] }}
                 </span>
             </h2>
             <table>
@@ -98,8 +107,8 @@
                             <td>{{ $row['credits'] }}</td>
                             <td>{{ $row['marks_obtained'] !== null ? number_format($row['marks_obtained'], 2).' / '.number_format($row['max_marks'], 2) : 'AB' }}</td>
                             <td>{{ $row['percentage'] !== null ? number_format($row['percentage'], 1).'%' : '—' }}</td>
-                            <td><strong>{{ $row['grade_letter'] }}</strong></td>
-                            <td>{{ number_format($row['grade_points'], 2) }}</td>
+                            <td><strong>{{ $row['grade_letter'] }}</strong>@if(!$row['policy_frozen']) <small>(legacy)</small>@elseif($row['recorded_override']) <small>(recorded)</small>@endif</td>
+                            <td>{{ $row['grade_points'] !== null ? number_format($row['grade_points'], 2) : '—' }}</td>
                             <td>{{ $row['status_label'] }}</td>
                         </tr>
                     @endforeach
@@ -129,7 +138,7 @@
             <div><div class="sig-line">Official Seal</div></div>
         </div>
 
-        <p class="note">Only published, completed examination records are included above. Generated {{ now()->format('d M Y H:i') }} UTC from Academics ERP.</p>
+        <p class="note">Only published, completed examination records are included above. For new publications, grading scales and credits are retained as published. Generated {{ now()->format('d M Y H:i') }} UTC from Academics ERP.</p>
     </main>
 </body>
 </html>

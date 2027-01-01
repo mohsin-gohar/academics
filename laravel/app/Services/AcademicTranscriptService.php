@@ -84,6 +84,23 @@ final class AcademicTranscriptService
         return $this->resolveFromRows($this->scaleRows($schoolId, $mode), $percentage);
     }
 
+    public function publicationPolicy(int $schoolId, string $mode, int $credits, float $maxMarks): array
+    {
+        return [
+            'version' => 1,
+            'grading_mode' => $mode,
+            'scale_rows' => $this->scaleRows($schoolId, $mode),
+            'credits' => max(1, $credits),
+            'max_marks' => $maxMarks,
+        ];
+    }
+
+    private function comparablePolicy($entries): bool
+    {
+        return $entries->pluck('policy_key')->unique()->count() === 1
+            && ! $entries->contains(fn ($row) => $row['grade_points'] === null);
+    }
+
     public function buildForStudent(Student $student, ?int $termId = null): array
     {
         $schoolId = (int) $student->school_id;
@@ -107,16 +124,34 @@ final class AcademicTranscriptService
             ])
             ->orderBy('id');
 
-        $entries = $resultsQuery->get()->map(function (Result $result) use ($scaleRows) {
+        $entries = $resultsQuery->get()->map(function (Result $result) use ($scaleRows, $mode) {
             $exam = $result->examination;
-            $max = (float) ($exam?->max_marks ?? 0);
+            $policy = $exam?->publication_policy;
+            $frozen = is_array($policy) && ($policy['version'] ?? null) === 1
+                && ! empty($policy['scale_rows']) && isset($policy['credits'], $policy['max_marks'], $policy['grading_mode']);
+            // Older records lack a publication policy. Show the stored grade, not a new grade
+            // invented from today's scale. Any derived legacy metrics are clearly estimates.
+            $rows = $frozen ? $policy['scale_rows'] : $scaleRows;
+            $rowMode = $frozen ? $policy['grading_mode'] : $mode;
+            $max = (float) ($frozen ? $policy['max_marks'] : ($exam?->max_marks ?? 0));
             $scored = $result->total_marks !== null ? (float) $result->total_marks : null;
-            $credits = max(0, (int) ($exam?->subject?->credits ?? 1));
-            $effectiveCredits = $credits > 0 ? $credits : 1;
+            $effectiveCredits = max(1, (int) ($frozen ? $policy['credits'] : ($exam?->subject?->credits ?? 1)));
             $pct = ($scored !== null && $max > 0) ? round(($scored / $max) * 100, 2) : null;
-            $resolved = $pct !== null ? $this->resolveFromRows($scaleRows, $pct) : null;
+            $resolved = $pct !== null ? $this->resolveFromRows($rows, $pct) : null;
             $outcome = strtolower((string) ($result->outcome_status ?? ''));
             $isAbsent = $outcome === 'absent' || $scored === null;
+            $stored = trim((string) $result->grade);
+            $grade = $isAbsent ? 'AB' : ($stored !== '' ? $stored : ($resolved['grade_letter'] ?? '—'));
+            $differs = ! $isAbsent && $stored !== '' && $stored !== ($resolved['grade_letter'] ?? null);
+            // At publication the recorded label is authoritative. A recognized override uses
+            // the matching frozen band. For pre-snapshot records a disagreement is unknown.
+            $mapped = $resolved;
+            if ($differs) {
+                $mapped = $frozen ? collect($rows)->first(fn ($band) => $band['grade_letter'] === $stored) : null;
+            }
+            $points = $isAbsent ? 0.0 : (isset($mapped['grade_points']) ? (float) $mapped['grade_points'] : null);
+            $status = $isAbsent ? 'Absent' : ($mapped['status_label'] ?? 'Unverified');
+            $earned = $isAbsent || $status === 'Fail' ? 0 : ($status === 'Pass' ? $effectiveCredits : null);
 
             return [
                 'result' => $result,
@@ -131,13 +166,18 @@ final class AcademicTranscriptService
                 'max_marks' => $max,
                 'marks_obtained' => $isAbsent ? null : $scored,
                 'percentage' => $isAbsent ? 0.0 : $pct,
-                'grade_letter' => $isAbsent ? 'AB' : ($resolved['grade_letter'] ?? ($result->grade ?: '—')),
-                'grade_points' => $isAbsent ? 0.0 : (float) ($resolved['grade_points'] ?? 0.0),
-                'status_label' => $isAbsent ? 'Absent' : ($resolved['status_label'] ?? 'Pass'),
-                'remarks' => $result->comments ?: ($resolved['remarks'] ?? ''),
-                'quality_points' => $isAbsent ? 0.0 : round(((float) ($resolved['grade_points'] ?? 0.0)) * $effectiveCredits, 2),
-                'earned_credits' => (! $isAbsent && ($resolved['status_label'] ?? 'Pass') !== 'Fail') ? $effectiveCredits : 0,
+                'grade_letter' => $grade,
+                'grade_points' => $points,
+                'status_label' => $status,
+                'remarks' => $result->comments ?: ($mapped['remarks'] ?? ''),
+                'quality_points' => $points === null ? null : round($points * $effectiveCredits, 2),
+                'earned_credits' => $earned,
                 'counted_in_gpa' => $isAbsent || $pct !== null,
+                'policy_key' => ($frozen ? 'frozen:' : 'legacy:').hash('sha256', json_encode([$rowMode, $rows])),
+                'policy_mode' => $rowMode,
+                'policy_rows' => $rows,
+                'policy_frozen' => $frozen,
+                'recorded_override' => $differs,
             ];
         });
 
@@ -145,7 +185,7 @@ final class AcademicTranscriptService
             $first = $group->first();
             $gpaRows = $group->where('counted_in_gpa', true);
             $attempted = (int) $gpaRows->sum('credits');
-            $earned = (int) $gpaRows->sum('earned_credits');
+            $earned = $gpaRows->contains(fn ($r) => $r['earned_credits'] === null) ? null : (int) $gpaRows->sum('earned_credits');
             $quality = (float) $gpaRows->sum('quality_points');
             $totalScored = (float) $group->sum(fn ($r) => $r['marks_obtained'] ?? 0.0);
             $totalMax = (float) $group->sum('max_marks');
@@ -155,20 +195,27 @@ final class AcademicTranscriptService
                 'rows' => $group->values(),
                 'credits_attempted' => $attempted,
                 'credits_earned' => $earned,
-                'sgpa' => $attempted > 0 ? round($quality / $attempted, 2) : null,
+                'sgpa' => $attempted > 0 && $this->comparablePolicy($gpaRows) ? round($quality / $attempted, 2) : null,
                 'percentage' => $totalMax > 0 ? round(($totalScored / $totalMax) * 100, 2) : null,
             ];
         })->values();
 
         $allGpaRows = $entries->where('counted_in_gpa', true);
         $totalAttempted = (int) $allGpaRows->sum('credits');
-        $totalEarned = (int) $allGpaRows->sum('earned_credits');
+        $totalEarned = $allGpaRows->contains(fn ($r) => $r['earned_credits'] === null) ? null : (int) $allGpaRows->sum('earned_credits');
         $totalQuality = (float) $allGpaRows->sum('quality_points');
         $sumObtained = (float) $entries->sum(fn ($r) => $r['marks_obtained'] ?? 0.0);
         $sumMax = (float) $entries->sum('max_marks');
         $overallPct = $sumMax > 0 ? round(($sumObtained / $sumMax) * 100, 2) : null;
-        $cgpa = $totalAttempted > 0 ? round($totalQuality / $totalAttempted, 2) : null;
-        $overallGrade = $overallPct !== null ? $this->resolveFromRows($scaleRows, $overallPct) : null;
+        $comparable = $this->comparablePolicy($allGpaRows);
+        $cgpa = $totalAttempted > 0 && $comparable ? round($totalQuality / $totalAttempted, 2) : null;
+        $hasOverrides = $entries->contains(fn ($row) => $row['recorded_override']);
+        $overallGrade = $overallPct !== null && $comparable && ! $hasOverrides
+            ? $this->resolveFromRows($allGpaRows->first()['policy_rows'], $overallPct)
+            : null;
+        $distinctModes = $entries->pluck('policy_mode')->unique();
+        $hasLegacy = $entries->contains(fn ($r) => ! $r['policy_frozen']);
+        $mixedPolicies = $entries->pluck('policy_key')->unique()->count() > 1;
 
         // Attendance summary (daily + optional course/lecture), scoped to term dates if selected
         $dailyQuery = Attendance::where('school_id', $schoolId)->where('student_id', $student->id);
@@ -189,7 +236,10 @@ final class AcademicTranscriptService
         return [
             'school' => $school,
             'student' => $student,
-            'grading_mode' => $mode,
+            'grading_mode' => $distinctModes->count() > 1 ? 'mixed policies' : ($distinctModes->first() ?? $mode),
+            'has_legacy_estimates' => $hasLegacy,
+            'mixed_policies' => $mixedPolicies,
+            'has_recorded_overrides' => $hasOverrides,
             'terms' => $terms,
             'entries' => $entries,
             'coursework' => $academicRecord['assessments'],
