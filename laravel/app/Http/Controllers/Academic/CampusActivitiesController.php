@@ -92,6 +92,26 @@ final class CampusActivitiesController extends Controller
         });
         return back()->with('success','Reservation cancelled.');
     }
+    public function releaseDeparted(Request $r,int $id,int $bookingId)
+    {
+        $sid=$this->school($r);abort_unless($this->staff($r),403);
+        DB::transaction(function()use($r,$sid,$id,$bookingId){
+            // Serialize against reservation, cancellation and Student Desk status updates.
+            $this->lockSchool($r,$sid);
+            $session=$this->record($sid,$id);
+            abort_unless($session->status==='scheduled'&&$session->starts_at->isFuture(),422);
+            $booking=CampusActivityBooking::where('school_id',$sid)->where('session_id',$id)
+                ->whereKey($bookingId)->lockForUpdate()->firstOrFail();
+            $student=Student::where('school_id',$sid)->whereKey($booking->student_id)->firstOrFail();
+            if($booking->status==='cancelled')return;
+            abort_unless($booking->status==='reserved'&&in_array($student->status,['Inactive','Graduated'],true),422);
+            $booking->update(['status'=>'cancelled','cancelled_at'=>now()]);
+            ActivityLog::create(['user_id'=>$r->user()->id,'action'=>'campus_activity.staff_seat_released',
+                'entity_type'=>'campus_activity_booking','entity_id'=>$booking->id,
+                'description'=>'Organizer released a future seat for an inactive or graduated student. Session #'.$session->id]);
+        });
+        return back()->with('success','Seat released. The activity and booking history are preserved.');
+    }
     public function cancel(Request $r,int $id)
     {
         $sid=$this->school($r);abort_unless($this->staff($r),403);
@@ -109,7 +129,7 @@ final class CampusActivitiesController extends Controller
         $sid=$this->school($r);abort_unless($this->staff($r),403);
         $session=CampusActivitySession::where('school_id',$sid)->whereKey($id)->firstOrFail();
         $bookings=CampusActivityBooking::where('school_id',$sid)->where('session_id',$id)->whereHas('student',fn($q)=>$q->where('school_id',$sid))
-            ->with(['student'=>fn($q)=>$q->where('school_id',$sid)->select(['id','school_id','full_name','student_number'])])->latest('id')->paginate(30);
+            ->with(['student'=>fn($q)=>$q->where('school_id',$sid)->select(['id','school_id','full_name','student_number','status'])])->latest('id')->paginate(30);
         return view('academic.activity-roster',compact('session','bookings'));
     }
 }

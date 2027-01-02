@@ -99,7 +99,7 @@ class ParentController extends Controller
 
         // Get attendance
         $attendance = $student->attendances()->where('school_id', $schoolId)->orderByDesc('attendance_date')->get();
-        $attendanceData = ['present' => $attendance->where('status', 'present')->count(), 'absent' => $attendance->where('status', 'absent')->count(), 'total' => $attendance->count(), 'attendances' => $attendance];
+        $attendanceData = $this->summarizeAttendance($attendance);
 
         // Get grades
         $record = \App\Services\StudentAcademicRecord::forStudent($student);
@@ -137,11 +137,7 @@ class ParentController extends Controller
             $attendanceData = [
                 'studentId' => $student->id,
                 'studentName' => $student->full_name,
-                'present' => $attendance->where('status', 'present')->count(),
-                'absent' => $attendance->where('status', 'absent')->count(),
-                'total' => $attendance->count(),
-                'attendances' => $attendance,
-            ];
+            ] + $this->summarizeAttendance($attendance);
         }
 
         return view('parent.attendance', compact('user', 'linkedStudents', 'attendanceData', 'studentId'));
@@ -213,6 +209,18 @@ class ParentController extends Controller
         }
 
         return view('parent.fees', compact('user', 'linkedStudents', 'invoiceData', 'studentId'));
+    }
+
+    private function summarizeAttendance($attendance): array
+    {
+        return [
+            'present' => $attendance->where('status', 'present')->count(),
+            'late' => $attendance->where('status', 'late')->count(),
+            'absent' => $attendance->where('status', 'absent')->count(),
+            'excused' => $attendance->where('status', 'excused')->count(),
+            'total' => $attendance->count(),
+            'attendances' => $attendance,
+        ];
     }
 
     private function summarizeInvoices($invoices): array

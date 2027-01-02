@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Academic;
 
 use App\Http\Controllers\Controller;
-use App\Models\{ActivityLog, Course, CourseAttendance, Enrollment, ParentStudent, Student};
+use App\Models\{ActivityLog, Course, CourseAttendance, Enrollment, ParentStudent, School, Student};
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,7 +64,7 @@ class CourseAttendanceController extends Controller
             abort(403);
         }
 
-        $sessionDate = $request->validate(['session_date' => ['nullable', 'date_format:Y-m-d']])['session_date'] ?? today()->toDateString();
+        $sessionDate = $request->validate(['session_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today']])['session_date'] ?? today()->toDateString();
         $sessionLabel = trim((string) $request->query('session_label', 'Regular Session')) ?: 'Regular Session';
 
         $roster = collect();
@@ -72,23 +72,27 @@ class CourseAttendanceController extends Controller
         $records = collect();
 
         if ($selectedCourse) {
-            $roster = Enrollment::where('school_id', $schoolId)
-                ->where('course_id', $selectedCourse->id)
-                ->where('status', 'Enrolled')
-                ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId)->active())
-                ->with('student')
-                ->get()
-                ->pluck('student')
-                ->filter()
-                ->sortBy('full_name')
-                ->values();
-
             $existing = CourseAttendance::where('school_id', $schoolId)
                 ->where('course_id', $selectedCourse->id)
                 ->whereDate('session_date', $sessionDate)
                 ->where('session_label', $sessionLabel)
                 ->get()
                 ->keyBy('student_id');
+
+            // A later enrollment cannot create attendance for a prior session.
+            // Retain already-saved rows in the current roster for explicit corrections.
+            $roster = Enrollment::where('school_id', $schoolId)
+                ->where('course_id', $selectedCourse->id)
+                ->where('status', 'Enrolled')
+                ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId)->active())
+                ->where(fn ($q) => $q->whereDate('enrollment_date', '<=', $sessionDate)
+                    ->orWhereIn('student_id', $existing->keys()))
+                ->with('student')
+                ->get()
+                ->pluck('student')
+                ->filter()
+                ->sortBy('full_name')
+                ->values();
 
             $records = CourseAttendance::where('school_id', $schoolId)
                 ->where('course_id', $selectedCourse->id)
@@ -123,55 +127,81 @@ class CourseAttendanceController extends Controller
             'session_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'session_label' => ['nullable', 'string', 'max:60'],
             'entries' => ['required', 'array', 'min:1'],
-            'entries.*.status' => ['required', Rule::in(CourseAttendance::STATUSES)],
+            'entries.*.status' => ['nullable', Rule::in(CourseAttendance::STATUSES)],
+            'bulk_present' => ['nullable', 'boolean'],
             'entries.*.remarks' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $courseQuery = Course::where('school_id', $schoolId)->active()->whereKey($data['course_id']);
-        if ($user->role === 'teacher') {
-            $courseQuery->where('instructor_id', $user->id);
-        }
-        $course = $courseQuery->firstOrFail();
-
         $sessionLabel = trim((string) ($data['session_label'] ?? '')) ?: 'Regular Session';
-        $enrolledIds = Enrollment::where('school_id', $schoolId)
-            ->where('course_id', $course->id)
-            ->where('status', 'Enrolled')
-            ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId)->active())
-            ->pluck('student_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
+        $bulkPresent = (bool) ($data['bulk_present'] ?? false);
         $saved = 0;
-        DB::transaction(function () use ($schoolId, $course, $data, $sessionLabel, $enrolledIds, $user, &$saved) {
-            foreach ($data['entries'] as $studentId => $entry) {
-                $sid = (int) $studentId;
-                abort_unless(in_array($sid, $enrolledIds, true), 403, 'Student is not currently enrolled in this course.');
 
-                CourseAttendance::updateOrCreate(
-                    [
-                        'school_id' => $schoolId,
-                        'course_id' => $course->id,
-                        'student_id' => $sid,
-                        'session_date' => $data['session_date'],
-                        'session_label' => $sessionLabel,
-                    ],
-                    [
-                        'status' => $entry['status'],
-                        'remarks' => $entry['remarks'] ?? null,
-                        'marked_by' => $user->id,
-                    ]
-                );
+        DB::transaction(function () use ($schoolId, $data, $sessionLabel, $bulkPresent, $user, &$saved) {
+            // Serialize with enrollment lifecycle changes and other attendance saves.
+            School::whereKey($schoolId)->lockForUpdate()->firstOrFail();
+            $courseQuery = Course::where('school_id', $schoolId)->active()->whereKey($data['course_id']);
+            if ($user->role === 'teacher') {
+                $courseQuery->where('instructor_id', $user->id);
+            }
+            $course = $courseQuery->lockForUpdate()->firstOrFail();
+            $enrollments = Enrollment::where('school_id', $schoolId)
+                ->where('course_id', $course->id)->active()
+                ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId)->active())
+                ->get()->keyBy('student_id');
+
+            foreach ($data['entries'] as $studentId => $entry) {
+                $status = $entry['status'] ?? null;
+                if ($status === null && ! $bulkPresent) {
+                    continue; // Unmarked / keep saved: not a database operation.
+                }
+
+                abort_unless(ctype_digit((string) $studentId), 403);
+                $sid = (int) $studentId;
+                $enrollment = $enrollments->get($sid);
+                abort_unless($enrollment, 403, 'Student is not currently enrolled in this course.');
+
+                $identity = [
+                    'school_id' => $schoolId,
+                    'course_id' => $course->id,
+                    'student_id' => $sid,
+                    'session_label' => $sessionLabel,
+                ];
+                $record = CourseAttendance::where($identity)->whereDate('session_date', $data['session_date'])->first();
+
+                if ($status === null && $bulkPresent) {
+                    if ($record) {
+                        continue; // Bulk present never overwrites a saved mark.
+                    }
+                    $status = 'present';
+                }
+                if (! $record) {
+                    abort_unless($enrollment->enrollment_date
+                        && $enrollment->enrollment_date->toDateString() <= $data['session_date'],
+                        403, 'Student was not enrolled on the session date.');
+                }
+
+                $remarks = array_key_exists('remarks', $entry) ? $entry['remarks'] : $record?->remarks;
+                if ($record && $record->status === $status && $record->remarks === $remarks) {
+                    continue; // Preserve author and timestamp of unchanged entries.
+                }
+                $values = ['status' => $status, 'remarks' => $remarks, 'marked_by' => $user->id];
+                if ($record) {
+                    $record->update($values);
+                } else {
+                    CourseAttendance::create($identity + ['session_date' => $data['session_date']] + $values);
+                }
                 $saved++;
             }
 
-            ActivityLog::create([
-                'user_id' => $user->id,
-                'action' => 'course_attendance_recorded',
-                'entity_type' => 'Course',
-                'entity_id' => $course->id,
-                'description' => "{$data['session_date']} ({$sessionLabel}): {$saved} entries",
-            ]);
+            if ($saved > 0) {
+                ActivityLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'course_attendance_recorded',
+                    'entity_type' => 'Course',
+                    'entity_id' => $course->id,
+                    'description' => "{$data['session_date']} ({$sessionLabel}): {$saved} entries",
+                ]);
+            }
         });
 
         return back()->with('success', "Saved {$saved} lecture/course attendance entries.");

@@ -36,7 +36,7 @@
                     </div>
 
                     @if($roster->isEmpty())
-                        <p class="text-muted mb-0">No active enrolled students found for this course.</p>
+                        <p class="text-muted mb-0">No eligible active enrolled students found for this session.</p>
                     @else
                         <form method="POST" action="{{ route('course-attendance.store') }}" class="space-y-4">
                             @csrf
@@ -44,6 +44,7 @@
                             <input type="hidden" name="session_date" value="{{ $sessionDate }}">
                             <input type="hidden" name="session_label" value="{{ $sessionLabel }}">
 
+                            <p class="text-muted small mb-0">Choose a status only for students you want to mark or correct. Unmarked and Keep saved leave records unchanged. Choose a status again to edit remarks. Bulk Present marks only unmarked eligible students.</p>
                             <div class="overflow-x-auto">
                                 <table class="table table-sm align-middle mb-0">
                                     <thead><tr><th>ID</th><th>Student</th><th>Status</th><th>Remarks</th></tr></thead>
@@ -54,9 +55,11 @@
                                                 <td>{{ $st->student_number }}</td>
                                                 <td class="font-semibold">{{ $st->full_name }}</td>
                                                 <td>
-                                                    <select name="entries[{{ $st->id }}][status]" class="form-select form-select-sm" style="max-width:150px;">
+                                                    @if($prev)<span class="small d-block text-muted">Saved: {{ ucfirst($prev->status) }}</span>@endif
+                                                    <select aria-label="Attendance for {{ $st->full_name }}" name="entries[{{ $st->id }}][status]" class="form-select form-select-sm" style="max-width:150px;">
+                                                        <option value="">{{ $prev ? 'Keep saved' : 'Unmarked' }}</option>
                                                         @foreach(\App\Models\CourseAttendance::STATUSES as $status)
-                                                            <option value="{{ $status }}" @selected(($prev?->status ?? 'present') === $status)>{{ ucfirst($status) }}</option>
+                                                            <option value="{{ $status }}">{{ ucfirst($status) }}</option>
                                                         @endforeach
                                                     </select>
                                                 </td>
@@ -69,7 +72,8 @@
                                 </table>
                             </div>
                             <div class="text-end">
-                                <button class="btn btn-primary">Save Session Attendance</button>
+                                <button type="submit" class="btn btn-primary">Save Session Attendance</button>
+                                <button type="submit" name="bulk_present" value="1" class="btn btn-outline-primary">Mark unmarked eligible students present</button>
                             </div>
                         </form>
                     @endif

@@ -56,7 +56,7 @@
                             <h5 class="mb-1">{{ $student->full_name }}</h5>
                             <small>{{ $student->student_number }}</small>
                         </div>
-                        <p class="mb-2">{{ optional($student->attendances)->where('status', 'present')->count() ?? 0 }} present / {{ optional($student->attendances)->where('status', 'absent')->count() ?? 0 }} absent</p>
+                        <p class="mb-2"><small class="text-muted">Recorded daily attendance:</small><br>{{ $student->attendances->where('status', 'present')->count() }} present / {{ $student->attendances->where('status', 'late')->count() }} late / {{ $student->attendances->where('status', 'absent')->count() }} absent / {{ $student->attendances->where('status', 'excused')->count() }} excused</p>
                     </a>
                     <div class="d-flex gap-2">
                         <a href="{{ route('credentials.transcript', $student->id) }}" target="_blank" class="btn btn-sm btn-outline-primary">Transcript</a>

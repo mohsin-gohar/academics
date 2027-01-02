@@ -52,10 +52,13 @@
             <div class="tab-content">
                 <!-- Attendance Tab -->
                 <div class="tab-pane fade show active" id="attendance">
-                    <h5>Attendance Summary</h5>
+                    <h5>Daily Attendance Summary</h5>
+                    <p class="text-muted">Only recorded days are counted. <a href="{{ route('course-attendance.index') }}">Course / lecture attendance</a> is reported separately.</p>
                     <p>Present: {{ $attendanceData['present'] ?? 0 }}</p>
+                    <p>Late: {{ $attendanceData['late'] ?? 0 }}</p>
                     <p>Absent: {{ $attendanceData['absent'] ?? 0 }}</p>
-                    <p>Total: {{ $attendanceData['total'] ?? 0 }}</p>
+                    <p>Excused: {{ $attendanceData['excused'] ?? 0 }}</p>
+                    <p>Recorded days: {{ $attendanceData['total'] ?? 0 }}</p>
                     
                     <div class="mt-3">
                         <h6>Attendance History</h6>
@@ -71,7 +74,7 @@
                                     @foreach ($attendanceData['attendances'] ?? collect() as $att)
                                     <tr>
                                         <td>{{ $att->attendance_date->format('M d, Y') }}</td>
-                                        <td><span class="badge bg-{{ $att->status == 'present' ? 'success' : 'danger' }}">{{ ucfirst($att->status) }}</span></td>
+                                        <td><span class="badge bg-{{ match($att->status) { 'present' => 'success', 'late' => 'warning text-dark', 'absent' => 'danger', default => 'secondary' } }}">{{ ucfirst($att->status) }}</span></td>
                                     </tr>
                                     @endforeach
                                 </tbody>

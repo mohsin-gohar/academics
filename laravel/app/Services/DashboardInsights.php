@@ -112,7 +112,7 @@ final class DashboardInsights
         $followups = \App\Models\AdmissionFollowup::where('school_id',$school)->whereIn('status',\App\Models\AdmissionFollowup::OPEN_STATUSES);
         $metrics = [
             $this->metric('Follow-ups due',(clone $followups)->whereDate('next_followup_on','<=',today())->count(),'Open enquiries due now'),
-            $this->metric('Unassigned enquiries',(clone $followups)->whereNull('owner_id')->count(),'Assign a campus owner'),
+            $this->metric('Unassigned enquiries',(clone $followups)->needsAssignment()->count(),'No active eligible campus owner'),
             $this->metric('Admissions to review', $pendingAdmissions, 'Submitted or under review'),
             $this->metric('Enrolled this month', $enroll, 'Through admissions desk'),
             $this->metric('Leave requests', $leave, 'Pending'),
@@ -247,9 +247,9 @@ final class DashboardInsights
         $recentAbsent=Attendance::where('school_id',$school)->whereIn('student_id',$ids)->where('status','absent')->whereDate('attendance_date','>=',today()->subDays(6))->whereDate('attendance_date','<=',today())->count();
         return $this->panel('Family overview', 'A private view of your linked children only.', [
             $this->metric('Linked children', $children->count(), 'Your family'),
-            $this->metric('Absences this week', $recentAbsent, 'Last 7 calendar days'),
+            $this->metric('Daily absences this week', $recentAbsent, 'Last 7 calendar days'),
             $this->metric('Outstanding fees', $this->currency($school).' '.number_format($this->outstanding($school,$ids),2), 'After recorded payments'),
-        ], 'Attendance by child · last 30 days', $series, [$this->action('Attendance','parent.attendance'),$this->action('Results','parent.grades'),$this->action('Fee statements','parent.fees'),$this->action('Course progress','curriculum.index'),$this->action('Support requests','student-support.index')], 'Only linked children and school-scoped recorded attendance.');
+        ], 'Daily attendance by child · last 30 days', $series, [$this->action('Daily attendance','parent.attendance'),$this->action('Course / lecture attendance','course-attendance.index'),$this->action('Results','parent.grades'),$this->action('Fee statements','parent.fees'),$this->action('Course progress','curriculum.index'),$this->action('Support requests','student-support.index')], 'Recorded daily days only: present and late count as attended. Missing days are not absences. Course / lecture sessions are reported separately.');
     }
 
     private function hr(int $school): array

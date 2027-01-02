@@ -5,7 +5,7 @@
             <a href="{{ route('admissions.index') }}" class="btn btn-outline-primary">Admissions desk</a>
         </div>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            @foreach(['open'=>'Open follow-ups','due'=>'Due now','unassigned'=>'Unassigned','converted'=>'Linked applications'] as $key=>$label)
+            @foreach(['open'=>'Open follow-ups','due'=>'Due now','unassigned'=>'Needs assignment','converted'=>'Linked applications'] as $key=>$label)
                 <a href="{{ route('admission-followups.index', ['filter'=>$key]) }}" class="bg-white rounded-xl border border-slate-200 p-4">
                     <div class="text-sm text-slate-600">{{ $label }}</div><strong class="text-2xl text-[#14243B]">{{ $counts[$key] }}</strong>
                 </a>
@@ -23,20 +23,22 @@
         </details>
         <form method="GET" action="{{ route('admission-followups.index') }}" class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap gap-2 items-end">
             <div><label for="lead-search" class="form-label">Search enquiries</label><input id="lead-search" name="q" value="{{ $search }}" class="form-control" maxlength="100"></div>
-            <div><label for="lead-filter" class="form-label">Filter</label><select id="lead-filter" name="filter" class="form-select"><option value="">All</option>@foreach(['due','unassigned','open','converted','closed'] as $option)<option value="{{ $option }}" @selected($filter===$option)>{{ ucfirst($option) }}</option>@endforeach</select></div>
+            <div><label for="lead-filter" class="form-label">Filter</label><select id="lead-filter" name="filter" class="form-select"><option value="">All</option>@foreach(['due','unassigned','open','converted','closed'] as $option)<option value="{{ $option }}" @selected($filter===$option)>{{ $option==='unassigned' ? 'Needs assignment' : ucfirst($option) }}</option>@endforeach</select></div>
             <button class="btn btn-outline-primary">Apply filters</button>
         </form>
         @forelse($leads as $lead)
             <section class="bg-white rounded-xl border border-slate-200 p-4">
                 <div class="flex flex-wrap justify-between items-start gap-2 mb-3">
                     <div><h3 class="text-lg font-bold">{{ $lead->contact_name }}</h3><p class="text-sm text-slate-600">{{ $lead->contact_email ?? 'No email' }} · {{ $lead->contact_phone ?? 'No phone' }}<br>{{ $lead->interest ?? 'Not specified' }}</p></div>
-                    <div class="text-right text-sm"><span class="badge text-bg-light">{{ ucfirst($lead->status) }}</span><p>{{ $lead->owner?->full_name ?? 'Unassigned' }}<br>Due: {{ $lead->next_followup_on?->format('d M Y') ?? 'Not scheduled' }}</p></div>
+                    <div class="text-right text-sm"><span class="badge text-bg-light">{{ ucfirst($lead->status) }}</span><p>{{ $lead->owner?->full_name ?? ($lead->owner_id ? 'Previous owner' : 'Unassigned') }}
+                    @if($lead->owner_id && !$lead->hasAvailableOwner())<span class="badge bg-warning text-dark">Unavailable</span>@endif
+                    <br>Due: {{ $lead->next_followup_on?->format('d M Y') ?? 'Not scheduled' }}</p></div>
                 </div>
                 @if($lead->status!=='converted')
                 <details class="border border-slate-200 rounded-lg p-3 my-2">
                     <summary class="font-semibold cursor-pointer">Assign, schedule or record follow-up</summary>
                     <form action="{{ route('admission-followups.update',$lead->id) }}" method="POST" class="row g-2 mt-2">@csrf @method('PATCH')
-                        <div class="col-md-4"><label class="form-label">Owner<select name="owner_id" class="form-select"><option value="">Unassigned</option>@foreach($owners as $owner)<option value="{{ $owner->id }}" @selected($lead->owner_id===$owner->id)>{{ $owner->full_name }}</option>@endforeach</select></label></div>
+                        <div class="col-md-4"><label class="form-label">Owner<select name="owner_id" class="form-select"><option value="keep" selected>Keep current assignment</option><option value="">Explicitly unassign</option>@foreach($owners as $owner)<option value="{{ $owner->id }}">{{ $owner->full_name }}</option>@endforeach</select></label></div>
                         <div class="col-md-4"><label class="form-label">Next follow-up date<input name="next_followup_on" type="date" value="{{ $lead->next_followup_on?->format('Y-m-d') }}" class="form-control"></label></div>
                         <div class="col-md-4"><label class="form-label">Status<select name="status" class="form-select">@foreach(['open','contacted','waiting','closed'] as $status)<option value="{{ $status }}" @selected($lead->status===$status)>{{ ucfirst($status) }}</option>@endforeach</select></label></div>
                         <div class="col-12"><label class="form-label">Private follow-up note<textarea name="note" class="form-control" rows="2" maxlength="1000"></textarea></label></div>

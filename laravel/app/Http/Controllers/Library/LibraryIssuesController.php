@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Library;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\LibraryIssue;
 use App\Models\LibraryCopy;
 use App\Models\User;
@@ -104,6 +105,43 @@ class LibraryIssuesController extends Controller
         });
 
         return back()->with('success', 'Book returned successfully.');
+    }
+
+    public function markLost(Request $request, string $id)
+    {
+        $user = $request->user();
+        $schoolId = $user->school_id;
+        $issue = LibraryIssue::where('school_id', $schoolId)->findOrFail($id);
+        $request->validate(['confirm_lost' => ['required', 'accepted']]);
+
+        DB::transaction(function () use ($issue, $schoolId, $user) {
+            // Same lock order as issuing and returning: physical copy, then loan.
+            $copy = LibraryCopy::where('school_id', $schoolId)
+                ->whereHas('book', fn ($q) => $q->where('school_id', $schoolId))
+                ->whereKey($issue->copy_id)->lockForUpdate()->firstOrFail();
+            $current = LibraryIssue::where('school_id', $schoolId)->whereKey($issue->id)
+                ->where('copy_id', $copy->id)->lockForUpdate()->firstOrFail();
+            abort_unless($current->status === 'active' && $current->returned_at === null,
+                409, 'Only an active, unreturned loan may be closed as lost.');
+            // The relation intentionally includes all active loans for this copy.
+            // Multiple legacy loans need reconciliation, not silent closure.
+            $active = $copy->issues()->active()->lockForUpdate()->get(['id']);
+            abort_unless($copy->status === 'issued' && $active->count() === 1 && $active->first()->id === $current->id,
+                409, 'The copy and loan records require reconciliation before closing as lost.');
+
+            $current->update(['status' => 'lost']);
+            $copy->update(['status' => 'lost']);
+            ActivityLog::create([
+                'user_id' => $user->id,
+                'action' => 'library.loan_lost',
+                'entity_type' => 'library_issue',
+                'entity_id' => $current->id,
+                'description' => 'Loan closed as lost; copy #'.$copy->id.' removed from available inventory. No return or fine recorded.',
+            ]);
+        });
+
+        return redirect()->route('library.issues.index', ['status' => 'lost'])
+            ->with('success', 'Loan and copy marked lost. No return or fine was recorded.');
     }
 
     public function edit(string $id): View

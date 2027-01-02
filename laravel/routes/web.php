@@ -52,6 +52,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/', 'create')->name('create');
         Route::post('/{id}/reserve','reserve')->whereNumber('id')->name('reserve');
         Route::post('/{id}/release','release')->whereNumber('id')->name('release');
+        Route::post('/{id}/bookings/{bookingId}/release','releaseDeparted')->whereNumber('id')->whereNumber('bookingId')->name('release-departed');
         Route::post('/{id}/cancel','cancel')->whereNumber('id')->name('cancel');
         Route::get('/{id}/roster','roster')->whereNumber('id')->name('roster');
     });
@@ -174,6 +175,7 @@ Route::middleware(['auth'])->group(function () {
         });
 
         Route::post('/issues/{issue}/return', [\App\Http\Controllers\Library\LibraryIssuesController::class, 'returnBook'])->middleware('role:library.manage')->name('issues.return');
+        Route::post('/issues/{issue}/lost', [\App\Http\Controllers\Library\LibraryIssuesController::class, 'markLost'])->whereNumber('issue')->middleware('role:library.manage')->name('issues.lost');
         Route::resource('issues', \App\Http\Controllers\Library\LibraryIssuesController::class)->middleware('role:library.manage');
     });
 

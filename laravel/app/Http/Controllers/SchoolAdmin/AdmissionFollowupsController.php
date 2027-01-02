@@ -27,7 +27,7 @@ final class AdmissionFollowupsController extends Controller
     }
     private function owners(int $sid)
     {
-        return User::where('school_id',$sid)->where('is_active',true)->whereIn('role',['school_admin','admin','principal']);
+        return User::where('school_id',$sid)->where('is_active',true)->whereIn('role',AdmissionFollowup::OWNER_ROLES);
     }
     private function audit(Request $r,AdmissionFollowup $lead,string $event,?string $note=null): void
     {
@@ -41,13 +41,13 @@ final class AdmissionFollowupsController extends Controller
         $filter=$data['filter']??null;$search=trim($data['q']??'');
         $base=AdmissionFollowup::where('school_id',$sid);
         $open=(clone $base)->whereIn('status',AdmissionFollowup::OPEN_STATUSES);
-        $counts=['open'=>(clone $open)->count(),'due'=>(clone $open)->whereDate('next_followup_on','<=',today())->count(),'unassigned'=>(clone $open)->whereNull('owner_id')->count(),'converted'=>(clone $base)->where('status','converted')->count()];
+        $counts=['open'=>(clone $open)->count(),'due'=>(clone $open)->whereDate('next_followup_on','<=',today())->count(),'unassigned'=>(clone $base)->needsAssignment()->count(),'converted'=>(clone $base)->where('status','converted')->count()];
         $leads=(clone $base)->with([
-            'owner'=>fn($q)=>$q->where('school_id',$sid)->select(['id','full_name','school_id']),
+            'owner'=>fn($q)=>$q->where('school_id',$sid)->select(['id','full_name','school_id','is_active','role']),
             'application'=>fn($q)=>$q->where('school_id',$sid)->select(['id','school_id','applicant_name','status']),
             'notes'=>fn($q)=>$q->where('school_id',$sid)->latest('id')->limit(5),
         ])->when($filter==='due',fn($q)=>$q->whereIn('status',AdmissionFollowup::OPEN_STATUSES)->whereDate('next_followup_on','<=',today()))
-          ->when($filter==='unassigned',fn($q)=>$q->whereIn('status',AdmissionFollowup::OPEN_STATUSES)->whereNull('owner_id'))
+          ->when($filter==='unassigned',fn($q)=>$q->needsAssignment())
           ->when($filter==='open',fn($q)=>$q->whereIn('status',AdmissionFollowup::OPEN_STATUSES))
           ->when(in_array($filter,['converted','closed'],true),fn($q)=>$q->where('status',$filter))
           ->when($search!=='',fn($q)=>$q->where(fn($q)=>$q->where('contact_name','like','%'.$search.'%')->orWhere('contact_email','like','%'.$search.'%')->orWhere('interest','like','%'.$search.'%')))
@@ -86,13 +86,21 @@ final class AdmissionFollowupsController extends Controller
     public function update(Request $r,int $id)
     {
         $sid=$this->school($r);
-        $data=$r->validate(['owner_id'=>'nullable|integer','next_followup_on'=>'nullable|date_format:Y-m-d','status'=>'required|in:open,contacted,waiting,closed','note'=>'nullable|string|max:1000']);
+        $data=$r->validate(['owner_id'=>['nullable','regex:/^(?:keep|[1-9][0-9]*)$/D'],'next_followup_on'=>'nullable|date_format:Y-m-d','status'=>'required|in:open,contacted,waiting,closed','note'=>'nullable|string|max:1000']);
         DB::transaction(function()use($r,$sid,$id,$data){
             $this->lockSchool($r,$sid);$lead=$this->item($sid,$id);
             if($lead->status==='converted')throw ValidationException::withMessages(['status'=>'A converted follow-up is retained as history.']);
-            if(!empty($data['owner_id'])&&!$this->owners($sid)->whereKey($data['owner_id'])->exists())throw ValidationException::withMessages(['owner_id'=>'Choose an active authorized staff member of this campus.']);
+            $oldOwner=$lead->owner_id;
+            $ownerId=$oldOwner;
+            if(array_key_exists('owner_id',$data) && $data['owner_id']!=='keep'){
+                $ownerId=$data['owner_id']===null ? null : (int)$data['owner_id'];
+                if($ownerId!==null&&!$this->owners($sid)->whereKey($ownerId)->exists())throw ValidationException::withMessages(['owner_id'=>'Choose an active authorized staff member of this campus.']);
+            }
             if($data['status']==='waiting'&&empty($data['next_followup_on']))throw ValidationException::withMessages(['next_followup_on'=>'Waiting follow-ups need a next date.']);
-            $lead->update(['owner_id'=>$data['owner_id']??null,'next_followup_on'=>$data['status']==='closed'?null:($data['next_followup_on']??null),'status'=>$data['status']]);
+            $lead->update(['owner_id'=>$ownerId,'next_followup_on'=>$data['status']==='closed'?null:($data['next_followup_on']??null),'status'=>$data['status']]);
+            if((string)$oldOwner!==(string)$ownerId){
+                $this->audit($r,$lead,'owner_changed','Owner changed from '.($oldOwner===null?'unassigned':'#'.$oldOwner).' to '.($ownerId===null?'unassigned':'#'.$ownerId).'.');
+            }
             $this->audit($r,$lead,'updated',$data['note']??null);
         });
         return back()->with('success','Follow-up updated.');

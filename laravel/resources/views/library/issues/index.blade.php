@@ -37,6 +37,7 @@
                             <td class="text-nowrap">
                                 @if ($issue->status === 'active')
                                 <form action="{{ route('library.issues.return', $issue->id) }}" method="POST" class="d-inline">@csrf<button type="submit" class="btn btn-sm btn-outline-success">Return</button></form>
+                                <a href="{{ route('library.issues.edit', $issue->id) }}#close-as-lost" class="btn btn-sm btn-outline-danger">Close as lost</a>
                                 @endif
                                 <a href="{{ route('library.issues.edit', $issue->id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                             </td>
